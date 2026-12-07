@@ -1,0 +1,18 @@
+{"command":"cell.set","params":{"cell":"A1","input":"الشهر"}}
+{"command":"cell.set","params":{"cell":"B1","input":"المبيعات"}}
+{"command":"cell.set","params":{"cell":"A2","input":"يناير"}}
+{"command":"cell.set","params":{"cell":"B2","input":"1200"}}
+{"command":"cell.set","params":{"cell":"A3","input":"فبراير"}}
+{"command":"cell.set","params":{"cell":"B3","input":"1850"}}
+{"command":"cell.set","params":{"cell":"A4","input":"مارس"}}
+{"command":"cell.set","params":{"cell":"B4","input":"900"}}
+{"command":"cell.set","params":{"cell":"A5","input":"الإجمالي"}}
+{"command":"cell.set","params":{"cell":"B5","input":"=SUM(B2:B4)"}}
+{"command":"cell.set","params":{"cell":"A7","input":"لا إله الأعمال لأن الآن"}}
+{"command":"cell.set","params":{"cell":"A8","input":"مَرْحَبًا بِكُمْ فِي جَدَاوِلِ وَرَق"}}
+{"command":"cell.set","params":{"cell":"A9","input":"إصدار Waraq Sheets رقم 2.5 (2026)"}}
+{"command":"cell.set","params":{"cell":"A10","input":"=\"المجموع: \"&TEXT(B5,\"#,##0\")&\" ريال\""}}
+{"command":"cell.set","params":{"cell":"A11","input":"=IF(B5>3000,\"ممتاز\",\"ضعيف\")"}}
+{"command":"cell.set","params":{"cell":"A12","input":"١٢٣٤ و 5678 – ٪50"}}
+{"command":"home.formatCells","params":{"range":"A1:A12","style":{"align":{"h":"General"}}}}
+{"command":"insert.chart","params":{"range":"A1:B4","type":"column","title":"مبيعات الربع الأول","at":"C1","width":420,"height":260}}
