@@ -2,9 +2,9 @@
 //! its icon does.
 
 use egui::{Event, Shape, vec2};
-use gridcraft_engine::Session;
-use gridcraft_ui_egui::SheetApp;
-use gridcraft_ui_egui::i18n::Language;
+use sheetswaraq_engine::Session;
+use sheetswaraq_ui_egui::SheetApp;
+use sheetswaraq_ui_egui::i18n::Language;
 use serde_json::json;
 
 #[test]

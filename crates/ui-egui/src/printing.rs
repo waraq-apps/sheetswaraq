@@ -1,6 +1,6 @@
-//! The print page's printer controls (craft-print's `PrintPanel` over its `State`) and their
+//! The print page's printer controls (waraq-print's `PrintPanel` over its `State`) and their
 //! localized feedback. The panel's own words come from the framework host.
-pub use craft_print::ui::{Destination, Discover, Duplex, Feedback, Printer, Settings, State, Submit};
+pub use waraq_print::ui::{Destination, Discover, Duplex, Feedback, Printer, Settings, State, Submit};
 
 /// Draws the shared print controls and the feedback of the last discovery or job.
 ///
@@ -8,7 +8,7 @@ pub use craft_print::ui::{Destination, Discover, Duplex, Feedback, Printer, Sett
 /// That poll is idempotent (it only drains worker messages into the same state), and the
 /// logic-side poll is what lets a hidden window and a logic-only frame see completion, so it stays.
 pub fn show(state: &mut State, ui: &mut egui::Ui, discover: &Discover, translate: impl Fn(&str) -> String) {
-    ui.push_id("gridcraft_print_settings", |ui| state.run(ui, discover));
+    ui.push_id("sheetswaraq_print_settings", |ui| state.run(ui, discover));
     if let Some(message) = &state.message {
         ui.label(feedback(message, crate::i18n::current(ui.ctx()), translate));
     }

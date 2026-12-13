@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Stage the GridCraft Nightly-only handoff for the Arch packager.
+# Stage the SheetsWaraq Nightly-only handoff for the Arch packager.
 set -euo pipefail
 
 here="$(cd "$(dirname "$0")" && pwd)"
@@ -11,9 +11,9 @@ stage="$work/$basename"
 
 mkdir -p "$work"
 cp -R "$source_tree" "$stage"
-mkdir "$stage/bin/.gridcraft-nightly"
-mv "$stage/bin/gridcraft" "$stage/bin/.gridcraft-nightly/gridcraft"
-cp "$here/nightly-arch-launch.sh" "$stage/bin/gridcraft"
-chmod 755 "$stage/bin/gridcraft"
+mkdir "$stage/bin/.sheetswaraq-nightly"
+mv "$stage/bin/sheetswaraq" "$stage/bin/.sheetswaraq-nightly/sheetswaraq"
+cp "$here/nightly-arch-launch.sh" "$stage/bin/sheetswaraq"
+chmod 755 "$stage/bin/sheetswaraq"
 tar -C "$work" -czf "$destination/$basename.tar.gz" "$basename"
 echo "wrote $destination/$basename.tar.gz"

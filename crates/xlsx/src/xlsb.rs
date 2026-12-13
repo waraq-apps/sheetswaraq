@@ -1,4 +1,4 @@
-//! XLSB import, delegated to `craft_xlsx::Package`.
+//! XLSB import, delegated to `waraq_xlsx::Package`.
 //! Cell values, formulas, defined names, and merged cells are imported; formatting, charts,
 //! images, macros and other workbook features are not imported.
 
@@ -6,74 +6,74 @@ use std::collections::BTreeMap;
 use std::fmt::Write as _;
 use std::sync::Arc;
 
-use gridcraft_core::{CellError, CellRef, DateSystem, RangeRef, Value};
-use gridcraft_model::{Cell, DefinedName, Formula, Preserved, PreservedPart, PreservedRel, PreservedXml, Sheet, StyleId, Visibility, Workbook};
+use sheetswaraq_core::{CellError, CellRef, DateSystem, RangeRef, Value};
+use sheetswaraq_model::{Cell, DefinedName, Formula, Preserved, PreservedPart, PreservedRel, PreservedXml, Sheet, StyleId, Visibility, Workbook};
 
 use crate::write::{NS_MAIN, NS_REL, XML_DECL};
 use crate::xml::{esc, esc_attr};
 use crate::{IoError, ReadReport};
 
-fn map_error(err: craft_xlsx::Error) -> IoError {
+fn map_error(err: waraq_xlsx::Error) -> IoError {
     match err {
-        craft_xlsx::Error::Zip(m) => IoError::Zip(m),
-        craft_xlsx::Error::Xml(m) => IoError::Xml(m),
-        craft_xlsx::Error::Invalid(m) => IoError::Format(m),
-        craft_xlsx::Error::TooLarge(m) => IoError::TooLarge(m),
+        waraq_xlsx::Error::Zip(m) => IoError::Zip(m),
+        waraq_xlsx::Error::Xml(m) => IoError::Xml(m),
+        waraq_xlsx::Error::Invalid(m) => IoError::Format(m),
+        waraq_xlsx::Error::TooLarge(m) => IoError::TooLarge(m),
     }
 }
 
-fn map_cell_error(err: craft_xlsx::CellError) -> CellError {
+fn map_cell_error(err: waraq_xlsx::CellError) -> CellError {
     match err {
-        craft_xlsx::CellError::Null => CellError::Null,
-        craft_xlsx::CellError::Div0 => CellError::Div0,
-        craft_xlsx::CellError::Value => CellError::Value,
-        craft_xlsx::CellError::Ref => CellError::Ref,
-        craft_xlsx::CellError::Name => CellError::Name,
-        craft_xlsx::CellError::Num => CellError::Num,
-        craft_xlsx::CellError::NA => CellError::NA,
-        craft_xlsx::CellError::GettingData => CellError::GettingData,
-        craft_xlsx::CellError::Spill => CellError::Spill,
-        craft_xlsx::CellError::Calc => CellError::Calc,
-        craft_xlsx::CellError::Blocked => CellError::Blocked,
-        craft_xlsx::CellError::Python => CellError::Python,
-        craft_xlsx::CellError::Busy => CellError::Busy,
-        craft_xlsx::CellError::Timeout => CellError::Timeout,
+        waraq_xlsx::CellError::Null => CellError::Null,
+        waraq_xlsx::CellError::Div0 => CellError::Div0,
+        waraq_xlsx::CellError::Value => CellError::Value,
+        waraq_xlsx::CellError::Ref => CellError::Ref,
+        waraq_xlsx::CellError::Name => CellError::Name,
+        waraq_xlsx::CellError::Num => CellError::Num,
+        waraq_xlsx::CellError::NA => CellError::NA,
+        waraq_xlsx::CellError::GettingData => CellError::GettingData,
+        waraq_xlsx::CellError::Spill => CellError::Spill,
+        waraq_xlsx::CellError::Calc => CellError::Calc,
+        waraq_xlsx::CellError::Blocked => CellError::Blocked,
+        waraq_xlsx::CellError::Python => CellError::Python,
+        waraq_xlsx::CellError::Busy => CellError::Busy,
+        waraq_xlsx::CellError::Timeout => CellError::Timeout,
         _ => CellError::Value,
     }
 }
 
-fn map_value(value: craft_xlsx::Value) -> Value {
+fn map_value(value: waraq_xlsx::Value) -> Value {
     match value {
-        craft_xlsx::Value::Empty => Value::Empty,
-        craft_xlsx::Value::Number(n) => Value::number(n),
-        craft_xlsx::Value::Text(t) => Value::Text(t),
-        craft_xlsx::Value::Bool(b) => Value::Bool(b),
-        craft_xlsx::Value::Error(e) => Value::Error(map_cell_error(e)),
+        waraq_xlsx::Value::Empty => Value::Empty,
+        waraq_xlsx::Value::Number(n) => Value::number(n),
+        waraq_xlsx::Value::Text(t) => Value::Text(t),
+        waraq_xlsx::Value::Bool(b) => Value::Bool(b),
+        waraq_xlsx::Value::Error(e) => Value::Error(map_cell_error(e)),
     }
 }
 
-fn map_visibility(visibility: craft_xlsx::Visibility) -> Visibility {
+fn map_visibility(visibility: waraq_xlsx::Visibility) -> Visibility {
     match visibility {
-        craft_xlsx::Visibility::Visible => Visibility::Visible,
-        craft_xlsx::Visibility::Hidden => Visibility::Hidden,
-        craft_xlsx::Visibility::VeryHidden => Visibility::VeryHidden,
+        waraq_xlsx::Visibility::Visible => Visibility::Visible,
+        waraq_xlsx::Visibility::Hidden => Visibility::Hidden,
+        waraq_xlsx::Visibility::VeryHidden => Visibility::VeryHidden,
     }
 }
 
-pub(super) fn import_limits() -> craft_xlsx::Limits {
-    let limits = craft_xlsx::Limits::default();
+pub(super) fn import_limits() -> waraq_xlsx::Limits {
+    let limits = waraq_xlsx::Limits::default();
     // Keep the lower decoded-text budget in the browser's WebAssembly heap.
-    if cfg!(target_arch = "wasm32") { craft_xlsx::Limits { binary_text: 64 << 20, ..limits } } else { limits }
+    if cfg!(target_arch = "wasm32") { waraq_xlsx::Limits { binary_text: 64 << 20, ..limits } } else { limits }
 }
 
-fn map_formula(f: &craft_xlsx::CellFormula, at: craft_xlsx::CellRef, report: &mut ReadReport) -> Option<Formula> {
+fn map_formula(f: &waraq_xlsx::CellFormula, at: waraq_xlsx::CellRef, report: &mut ReadReport) -> Option<Formula> {
     let text = crate::fmla::from_file(f.text.trim());
     if text.is_empty() {
         return None;
     }
     match f.kind {
-        craft_xlsx::FormulaKind::Normal | craft_xlsx::FormulaKind::Shared => Some(Formula::new(&text)),
-        craft_xlsx::FormulaKind::Array => {
+        waraq_xlsx::FormulaKind::Normal | waraq_xlsx::FormulaKind::Shared => Some(Formula::new(&text)),
+        waraq_xlsx::FormulaKind::Array => {
             let pos = CellRef::new(at.row, at.col);
             let mut fm = Formula::new(&text);
             fm.array = Some(
@@ -83,14 +83,14 @@ fn map_formula(f: &craft_xlsx::CellFormula, at: craft_xlsx::CellRef, report: &mu
             );
             Some(fm)
         }
-        craft_xlsx::FormulaKind::DataTable => {
+        waraq_xlsx::FormulaKind::DataTable => {
             report.warn("what-if data tables are not supported; kept their values");
             None
         }
     }
 }
 
-fn import_defined_names(book: &craft_xlsx::Workbook, file_to_model: &[Option<usize>], wb: &mut Workbook) {
+fn import_defined_names(book: &waraq_xlsx::Workbook, file_to_model: &[Option<usize>], wb: &mut Workbook) {
     for d in &book.defined_names {
         let scope = match d.local_sheet_id {
             Some(i) => match file_to_model.get(i as usize).copied().flatten() {
@@ -117,7 +117,7 @@ fn import_defined_names(book: &craft_xlsx::Workbook, file_to_model: &[Option<usi
 /// omitted; dates remain serial numbers with the workbook's original date system. Inspect warnings.
 pub fn read_xlsb(bytes: &[u8]) -> Result<(Workbook, ReadReport), IoError> {
     let limits = import_limits();
-    let mut package = craft_xlsx::Package::open(bytes, &limits).map_err(map_error)?;
+    let mut package = waraq_xlsx::Package::open(bytes, &limits).map_err(map_error)?;
     if !package.is_binary() {
         return Err(IoError::Format("XLSB: not a binary workbook".into()));
     }
@@ -126,13 +126,13 @@ pub fn read_xlsb(bytes: &[u8]) -> Result<(Workbook, ReadReport), IoError> {
         .read("[Content_Types].xml")
         .map_err(|e| IoError::Format(format!("XLSB: {e}")))?
         .ok_or_else(|| IoError::Format("XLSB: missing [Content_Types].xml".into()))?;
-    let canonical = craft_xml::Canonical::new(&[("ct", craft_opc::NS_CONTENT_TYPES)]);
-    let ct_el = craft_xml::Options::canonical(&canonical).strict().parse(&ct_bytes).map_err(|e| IoError::Xml(e.to_string()))?;
+    let canonical = waraq_xml::Canonical::new(&[("ct", waraq_opc::NS_CONTENT_TYPES)]);
+    let ct_el = waraq_xml::Options::canonical(&canonical).strict().parse(&ct_bytes).map_err(|e| IoError::Xml(e.to_string()))?;
     if ct_el.name != "ct:Types" {
         return Err(IoError::Format("XLSB: wrong [Content_Types].xml namespace".into()));
     }
     if let Some(root_rels) = package.opc().read("_rels/.rels").map_err(|e| IoError::Format(format!("XLSB: {e}")))? {
-        craft_xml::Options::local().strict().parse(&root_rels).map_err(|e| IoError::Xml(e.to_string()))?;
+        waraq_xml::Options::local().strict().parse(&root_rels).map_err(|e| IoError::Xml(e.to_string()))?;
     }
     let book_part = package
         .opc()
@@ -144,9 +144,9 @@ pub fn read_xlsb(bytes: &[u8]) -> Result<(Workbook, ReadReport), IoError> {
     let book_rels_path =
         if let Some((dir, file)) = book_part.rsplit_once('/') { format!("{dir}/_rels/{file}.rels") } else { format!("_rels/{book_part}.rels") };
     if let Some(book_rels) = package.opc().read(&book_rels_path).map_err(|e| IoError::Format(format!("XLSB: {e}")))? {
-        craft_xml::Options::local().strict().parse(&book_rels).map_err(|e| IoError::Xml(e.to_string()))?;
+        waraq_xml::Options::local().strict().parse(&book_rels).map_err(|e| IoError::Xml(e.to_string()))?;
     }
-    let ct = craft_opc::ContentTypes::parse(&ct_bytes);
+    let ct = waraq_opc::ContentTypes::parse(&ct_bytes);
     let book = package.workbook().map_err(map_error)?;
     let strings = package.shared_strings().map_err(map_error)?;
     let mut wb = Workbook::new();
@@ -156,8 +156,8 @@ pub fn read_xlsb(bytes: &[u8]) -> Result<(Workbook, ReadReport), IoError> {
     report.warn("XLSB import: formatting, charts, images, macros and other features are not imported; dates, currency and percentages may display as numbers. Save a new .xlsx file; XLSB saving is not supported.");
     let mut file_to_model = Vec::with_capacity(book.sheets.len());
     for entry in &book.sheets {
-        if entry.kind != craft_xlsx::SheetKind::Worksheet {
-            if !matches!(entry.kind, craft_xlsx::SheetKind::Chartsheet | craft_xlsx::SheetKind::Dialogsheet | craft_xlsx::SheetKind::Macrosheet) {
+        if entry.kind != waraq_xlsx::SheetKind::Worksheet {
+            if !matches!(entry.kind, waraq_xlsx::SheetKind::Chartsheet | waraq_xlsx::SheetKind::Dialogsheet | waraq_xlsx::SheetKind::Macrosheet) {
                 return Err(IoError::Format("XLSB: unknown sheet relationship type".into()));
             }
             report.warn("XLSB non-worksheet sheets were skipped.");
@@ -212,11 +212,11 @@ pub fn read_xlsb(bytes: &[u8]) -> Result<(Workbook, ReadReport), IoError> {
 }
 
 pub(crate) fn is_xlsb(bytes: &[u8]) -> bool {
-    craft_xlsx::is_xlsb(bytes)
+    waraq_xlsx::is_xlsb(bytes)
 }
 
 fn preserve_external_links(
-    links: &[(String, Option<craft_xlsx::ExternalLink>)],
+    links: &[(String, Option<waraq_xlsx::ExternalLink>)],
     report: &mut ReadReport,
 ) -> (Option<Preserved>, Option<Vec<Option<usize>>>) {
     if links.is_empty() {
@@ -229,7 +229,7 @@ fn preserve_external_links(
     let mut next_ordinal = 0usize;
     let mut had_unpreserved = false;
     for (i, (_, link)) in links.iter().enumerate() {
-        let Some(craft_xlsx::ExternalLink::Book(book)) = link else {
+        let Some(waraq_xlsx::ExternalLink::Book(book)) = link else {
             had_unpreserved = true;
             continue;
         };
@@ -380,7 +380,7 @@ fn is_external_ordinal(text: &str, open: usize, close: usize) -> bool {
     k > start && bytes.get(k) == Some(&b'!')
 }
 
-fn external_link_part_xml(book: &craft_xlsx::ExternalBook) -> (String, Vec<PreservedRel>) {
+fn external_link_part_xml(book: &waraq_xlsx::ExternalBook) -> (String, Vec<PreservedRel>) {
     let mut xml = format!("{XML_DECL}<externalLink xmlns=\"{NS_MAIN}\" xmlns:r=\"{NS_REL}\">");
     let mut rels = Vec::new();
     xml.push_str("<externalBook");
@@ -418,7 +418,7 @@ fn external_link_part_xml(book: &craft_xlsx::ExternalBook) -> (String, Vec<Prese
                 xml.push_str(" refreshError=\"1\"");
             }
             xml.push('>');
-            let mut rows: BTreeMap<u32, Vec<(craft_xlsx::CellRef, &craft_xlsx::Value)>> = BTreeMap::new();
+            let mut rows: BTreeMap<u32, Vec<(waraq_xlsx::CellRef, &waraq_xlsx::Value)>> = BTreeMap::new();
             for (pos, val) in &sd.cells {
                 rows.entry(pos.row).or_default().push((*pos, val));
             }
@@ -427,19 +427,19 @@ fn external_link_part_xml(book: &craft_xlsx::ExternalBook) -> (String, Vec<Prese
                 for (pos, val) in cells {
                     let r_attr = CellRef::new(pos.row, pos.col);
                     match val {
-                        craft_xlsx::Value::Empty => {
+                        waraq_xlsx::Value::Empty => {
                             let _ = write!(xml, "<cell r=\"{r_attr}\"/>");
                         }
-                        craft_xlsx::Value::Number(n) => {
+                        waraq_xlsx::Value::Number(n) => {
                             let _ = write!(xml, "<cell r=\"{r_attr}\"><v>{n}</v></cell>");
                         }
-                        craft_xlsx::Value::Text(t) => {
+                        waraq_xlsx::Value::Text(t) => {
                             let _ = write!(xml, "<cell r=\"{r_attr}\" t=\"str\"><v>{}</v></cell>", esc(t));
                         }
-                        craft_xlsx::Value::Bool(b) => {
+                        waraq_xlsx::Value::Bool(b) => {
                             let _ = write!(xml, "<cell r=\"{r_attr}\" t=\"b\"><v>{}</v></cell>", if *b { "1" } else { "0" });
                         }
-                        craft_xlsx::Value::Error(e) => {
+                        waraq_xlsx::Value::Error(e) => {
                             let _ = write!(xml, "<cell r=\"{r_attr}\" t=\"e\"><v>{}</v></cell>", esc(map_cell_error(*e).as_str()));
                         }
                     }

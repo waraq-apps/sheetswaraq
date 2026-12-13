@@ -9,7 +9,7 @@ use crate::write::NS_MAIN;
 
 /// `rels` maps relationship ids to relationships (the first of duplicate ids). `budget` counts the
 /// cells and bytes this sheet's hyperlinks have copied so far, across `<hyperlinks>` blocks.
-pub(super) fn from_craft_table(cx: &mut Ctx<'_>, t: &craft_xlsx::Table) -> Table {
+pub(super) fn from_waraq_table(cx: &mut Ctx<'_>, t: &waraq_xlsx::Table) -> Table {
     let columns = t
         .columns
         .iter()
@@ -49,7 +49,7 @@ pub(super) fn from_craft_table(cx: &mut Ctx<'_>, t: &craft_xlsx::Table) -> Table
         .collect();
     let xml_table = t.table_type.as_deref() == Some("xml");
     let si = t.style.as_ref();
-    let filter = t.auto_filter.as_ref().and_then(|af| read_autofilter(cx, &super::from_craft_el(af))).map(|af| af.criteria).unwrap_or_default();
+    let filter = t.auto_filter.as_ref().and_then(|af| read_autofilter(cx, &super::from_waraq_el(af))).map(|af| af.criteria).unwrap_or_default();
     Table {
         id: t.id.unwrap_or(0),
         name: t.display_name.as_deref().or(t.name.as_deref()).unwrap_or("Table").to_string(),
@@ -70,7 +70,7 @@ pub(super) fn from_craft_table(cx: &mut Ctx<'_>, t: &craft_xlsx::Table) -> Table
     }
 }
 
-pub(super) fn apply_craft_comments(comments: &craft_xlsx::Comments, sheet: &mut Sheet) {
+pub(super) fn apply_waraq_comments(comments: &waraq_xlsx::Comments, sheet: &mut Sheet) {
     for c in &comments.comments {
         let cell = CellRef::new(c.at.row, c.at.col);
         let author = comments.author(c).unwrap_or("").to_string();
@@ -86,7 +86,7 @@ pub(super) fn apply_craft_comments(comments: &craft_xlsx::Comments, sheet: &mut 
     }
 }
 
-pub(super) fn apply_craft_note_shapes(shapes: &[craft_xlsx::NoteShape], sheet: &mut Sheet) {
+pub(super) fn apply_waraq_note_shapes(shapes: &[waraq_xlsx::NoteShape], sheet: &mut Sheet) {
     for s in shapes {
         let cell = CellRef::new(s.at.row, s.at.col);
         let Some(c) = sheet.comments.get_mut(&cell) else { continue };
@@ -122,7 +122,7 @@ fn filter_op(s: Option<&str>) -> &'static str {
 
 const GC_FILTER_EXT_URI: &str = "{D7C4E9A1-2943-4B8E-9A11-6F8B2C4D5E01}";
 
-/// Parses an `<autoFilter>` element into model criteria, restoring any GridCraft checklist identity extension.
+/// Parses an `<autoFilter>` element into model criteria, restoring any SheetsWaraq checklist identity extension.
 pub fn read_autofilter(cx: &mut Ctx<'_>, e: &El) -> Option<AutoFilter> {
     let range = e.attr("ref").and_then(RangeRef::parse)?;
     let mut ext_identities: HashMap<u32, Vec<String>> = HashMap::new();
@@ -187,7 +187,7 @@ const MAX_QUERY_TABLE: u64 = 1024 * 1024;
 
 /// Keeps the query table part a table of type `queryTable` points to. Without the part the table
 /// is written as a plain table, so a file that names none stays valid.
-pub(super) fn read_query_table(cx: &mut Ctx<'_>, part: &str, source: &craft_xlsx::Table, t: &mut Table) {
+pub(super) fn read_query_table(cx: &mut Ctx<'_>, part: &str, source: &waraq_xlsx::Table, t: &mut Table) {
     if source.table_type.as_deref() != Some("queryTable") {
         return;
     }

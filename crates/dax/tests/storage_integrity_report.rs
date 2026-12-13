@@ -6,10 +6,10 @@
 //! truncation counts. Both entry points are covered, and they are required to agree on a model the
 //! store can materialize faithfully.
 
-use gridcraft_dax::model::{DataModel, ModelColumn, ModelTable, Relationship};
-use gridcraft_dax::storage::ModelStorage;
-use gridcraft_dax::value::Scalar;
-use gridcraft_dax::{Cardinality, IntegrityCheck, IntegrityFinding, MAX_REPORTED_KEYS, MAX_REPORTED_ROWS, Severity, validate_model};
+use sheetswaraq_dax::model::{DataModel, ModelColumn, ModelTable, Relationship};
+use sheetswaraq_dax::storage::ModelStorage;
+use sheetswaraq_dax::value::Scalar;
+use sheetswaraq_dax::{Cardinality, IntegrityCheck, IntegrityFinding, MAX_REPORTED_KEYS, MAX_REPORTED_ROWS, Severity, validate_model};
 
 fn key_column(name: &str) -> ModelColumn {
     ModelColumn { name: name.into(), data_type: Some("Int64".into()) }
@@ -228,7 +228,7 @@ fn a_clean_star_schema_reports_nothing() {
     assert!(storage_agrees(&model, &report));
 }
 
-fn storage_agrees(model: &DataModel, report: &gridcraft_dax::IntegrityReport) -> bool {
+fn storage_agrees(model: &DataModel, report: &sheetswaraq_dax::IntegrityReport) -> bool {
     ModelStorage::from_model(model).is_ok_and(|storage| storage.validate() == *report)
 }
 

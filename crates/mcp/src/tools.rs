@@ -108,7 +108,7 @@ const BORDER_PRESETS: &[&str] = &[
 
 /// Tools that don't act on one workbook, so they take no `window`/`doc` target.
 const UNTARGETED: &[&str] =
-    &["list_commands", "list_functions", "list_windows", "new_workbook", "open_workbook", "screenshot", craft_control::agents::FOLDERS_TOOL];
+    &["list_commands", "list_functions", "list_windows", "new_workbook", "open_workbook", "screenshot", waraq_control::agents::FOLDERS_TOOL];
 
 /// All tools, in `tools/list` order. Tools that act on a workbook take an optional `window` or
 /// `doc` id (from list_windows) and default to the active window.
@@ -133,7 +133,7 @@ fn base_tool_definitions() -> Vec<Value> {
         tool(
             "execute_command",
             "Execute command",
-            "Run ANY GridCraft command by id with JSON params — every ribbon/menu action is a command. Find ids and parameter \
+            "Run ANY SheetsWaraq command by id with JSON params — every ribbon/menu action is a command. Find ids and parameter \
              docs with list_commands. Examples: {\"command\":\"cell.set\",\"params\":{\"cell\":\"B2\",\"input\":\"=SUM(A1:A9)\"}}; \
              {\"command\":\"home.bold\",\"params\":{\"range\":\"A1:C1\"}}; {\"command\":\"sheet.insert\"}; \
              {\"command\":\"data.removeDuplicates\",\"params\":{\"range\":\"A1:C20\"}}. Most commands act on the current selection \
@@ -155,7 +155,7 @@ fn base_tool_definitions() -> Vec<Value> {
         tool(
             "list_commands",
             "List commands",
-            "List GridCraft commands: id, label, ribbon path, shortcut, a parameter description (`params`) and whether it can run \
+            "List SheetsWaraq commands: id, label, ribbon path, shortcut, a parameter description (`params`) and whether it can run \
              right now. Use it to discover what execute_command can do (e.g. search \"sort\", \"border\", \"chart\", \"sheet\").",
             obj(json!({"search": string("Case-insensitive substring matched against id, label and ribbon path")}), &[]),
             true,
@@ -389,7 +389,7 @@ fn base_tool_definitions() -> Vec<Value> {
         tool(
             "screenshot",
             "Screenshot",
-            "Save a PNG screenshot of the GridCraft window to `path` (inside the agent folders: see agent_folders). Needs the open              window: AI agents on in ArtCraft Launcher › Settings › AI agents.",
+            "Save a PNG screenshot of the SheetsWaraq window to `path` (inside the agent folders: see agent_folders). Needs the open              window: AI agents on in Waraq Hub › Settings › AI agents.",
             obj(json!({"path": string("Output PNG path")}), &["path"]),
             true,
         ),
@@ -403,7 +403,7 @@ fn base_tool_definitions() -> Vec<Value> {
             ),
             true,
         ),
-        tool(craft_control::agents::FOLDERS_TOOL, "Agent folders", craft_control::agents::FOLDERS_TOOL_DESCRIPTION, obj(json!({}), &[]), true),
+        tool(waraq_control::agents::FOLDERS_TOOL, "Agent folders", waraq_control::agents::FOLDERS_TOOL_DESCRIPTION, obj(json!({}), &[]), true),
     ]
 }
 
@@ -665,7 +665,7 @@ fn dispatch(b: &mut dyn Backend, name: &str, a: &Args) -> Result<Value, String> 
         "redo" => exec(b, "edit.redo", pick(a, &["steps"])),
         "screenshot" => screenshot(b, a),
         "list_functions" => exec(b, "formulas.functions", pick(a, &["search", "category"])),
-        craft_control::agents::FOLDERS_TOOL => b.call(crate::agents::FOLDERS_METHOD, json!({})),
+        waraq_control::agents::FOLDERS_TOOL => b.call(crate::agents::FOLDERS_METHOD, json!({})),
         other => Err(format!("unknown tool `{other}`")),
     }
 }
@@ -680,7 +680,7 @@ impl Backend for Targeted<'_> {
     fn call(&mut self, method: &str, params: Value) -> Result<Value, String> {
         let envelope = if method == "engine.execute" {
             params
-        } else if gridcraft_engine::find_command(method).is_some() {
+        } else if sheetswaraq_engine::find_command(method).is_some() {
             json!({"command": method, "params": params})
         } else {
             return self.inner.call(method, params);

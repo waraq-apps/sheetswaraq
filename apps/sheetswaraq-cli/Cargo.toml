@@ -1,0 +1,26 @@
+[package]
+name = "sheetswaraq-cli"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "SheetsWaraq command line: inspect, convert, evaluate, script and serve MCP without a window"
+publish = false
+
+[lints]
+workspace = true
+
+[[bin]]
+name = "sheetswaraq-cli"
+path = "src/main.rs"
+
+[dependencies]
+sheetswaraq-sandbox = { workspace = true }
+sheetswaraq-engine = { workspace = true }
+sheetswaraq-mcp = { workspace = true }
+# `mcp`: the closed-app choice and starting the desktop app beside the CLI.
+waraq-control = { workspace = true, features = ["agents"] }
+serde_json = { workspace = true }
+log = { workspace = true }
+# `check`: validating the packages SheetsWaraq writes (content types, relationships).
+zip = { workspace = true }
+quick-xml = { workspace = true }

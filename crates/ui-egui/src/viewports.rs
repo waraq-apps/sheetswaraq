@@ -7,7 +7,7 @@
 
 use std::collections::HashMap;
 
-use craft_window::{WindowId, WindowList};
+use waraq_window::{WindowId, WindowList};
 use egui::{Context, Pos2, Rect, Ui, Vec2, ViewportBuilder, ViewportCommand, ViewportId};
 
 /// How far right and down a new window opens from the window used last, in points: about one
@@ -166,7 +166,7 @@ impl Viewports {
         let frame = seen.and_then(|s| s.inner_size).map(|inner| previous.size() - inner).unwrap_or_default();
         let size = viewport.inner_size.map(|s| s + frame).unwrap_or(previous.size());
         let bounds = monitor_bounds(previous, seen?.monitor_size?);
-        Some(craft_behavior::placement::cascade(previous, size, bounds, CASCADE_STEP).min)
+        Some(waraq_behavior::placement::cascade(previous, size, bounds, CASCADE_STEP).min)
     }
 }
 
@@ -196,7 +196,7 @@ impl Snapshot {
 
 /// The egui viewport of a window that is not in the root viewport.
 pub fn child_viewport_id(id: WindowId) -> ViewportId {
-    ViewportId::from_hash_of(("craft_window", id.get()))
+    ViewportId::from_hash_of(("waraq_window", id.get()))
 }
 
 /// The monitor `window` is on, for a desktop of monitors of one `monitor` size side by side: egui

@@ -891,7 +891,7 @@ fn ascii_info_strings_stay_literal_and_escaped() {
     doc.info.title = r"Q1 (draft) a\b".into();
     let pdf = doc.finish().unwrap();
     assert!(find(&pdf, br"/Title (Q1 \(draft\) a\\b)").is_some());
-    assert!(find(&pdf, b"/Producer (GridCraft PDF)").is_some());
+    assert!(find(&pdf, b"/Producer (SheetsWaraq PDF)").is_some());
 }
 
 #[test]
@@ -1236,7 +1236,7 @@ fn explicit_rtl_standard_text_reorders_without_an_arabic_font() {
     let page = doc.add_page(300.0, 100.0);
     page.text_with_direction(Point::new(10.0, 30.0), 12.0, Font::Helvetica, [0, 0, 0], source, TextDirection::RightToLeft);
     assert!(page.content.contains("(! ABC) Tj"), "{}", page.content);
-    let mut objects = craft_pdf::classic::Writer::with_capacity(0).unwrap();
+    let mut objects = waraq_pdf::classic::Writer::with_capacity(0).unwrap();
     let mut next = 4;
     assert!(page.arabic.write_objects(&mut next, &mut objects).unwrap().is_empty());
     assert_eq!(next, 4, "Latin-only RTL text must not allocate Arabic font objects");

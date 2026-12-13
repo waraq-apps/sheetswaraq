@@ -1,15 +1,15 @@
-//! GridCraft's MCP server.
+//! SheetsWaraq's MCP server.
 //!
 //! [Model Context Protocol](https://modelcontextprotocol.io) over stdio: newline-delimited
-//! JSON-RPC 2.0, hand-written (no async runtime). The server exposes GridCraft as MCP tools and
+//! JSON-RPC 2.0, hand-written (no async runtime). The server exposes SheetsWaraq as MCP tools and
 //! resources and forwards everything to a [`Backend`]:
 //!
 //! - [`agents::Window`] talks to the open desktop app through its loopback JSON-lines control
 //!   channel (the framework's server, found through the agent connection file, or a
-//!   `gridcraft --control 7979` app): one `{"id","method","params"}` line in, one
+//!   `sheetswaraq --control 7979` app): one `{"id","method","params"}` line in, one
 //!   `{"id","ok","result"|"error"}` line out, after the challenge handshake (see
 //!   `docs/control-protocol.md`).
-//! - [`Headless`] hosts an in-process [`gridcraft_engine::Session`] and implements the
+//! - [`Headless`] hosts an in-process [`sheetswaraq_engine::Session`] and implements the
 //!   engine-level control-channel methods itself, so agents can build workbooks without a window.
 //!
 //! Entry points: [`Server::serve`] (stdio loop) and [`Server::handle_line`] (one message).

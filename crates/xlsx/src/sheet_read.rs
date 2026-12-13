@@ -3,14 +3,14 @@
 use std::collections::HashMap;
 use std::sync::Arc;
 
-use craft_xlsx::{
-    CellFormula as CraftFormula, CellValue as CraftValue, FormulaKind as CraftFormulaKind, Row as CraftRow, SheetEntry as CraftSheetEntry,
-    SheetKind as CraftSheetKind, SheetPart as CraftSheetPart, Visibility as CraftVisibility,
+use waraq_xlsx::{
+    CellFormula as WaraqFormula, CellValue as WaraqValue, FormulaKind as WaraqFormulaKind, Row as WaraqRow, SheetEntry as WaraqSheetEntry,
+    SheetKind as WaraqSheetKind, SheetPart as WaraqSheetPart, Visibility as WaraqVisibility,
 };
-use gridcraft_core::date::{serial_from_ymd, time_fraction};
-use gridcraft_core::{CellError, CellRef, DateSystem, MAX_COLS, MAX_ROWS, RangeRef, Value};
-use gridcraft_formula::Expr;
-use gridcraft_model::{
+use sheetswaraq_core::date::{serial_from_ymd, time_fraction};
+use sheetswaraq_core::{CellError, CellRef, DateSystem, MAX_COLS, MAX_ROWS, RangeRef, Value};
+use sheetswaraq_formula::Expr;
+use sheetswaraq_model::{
     AutoFilter, Cell, CfOperator, CfRule, CfValueKind, Comment, CondFormat, EditRange, ErrorStyle, FilterCriterion, Formula, Hyperlink, LineInfo,
     NoteBox, NoteCorner, Orientation, PageOrder, PasswordHash, Sheet, SheetProtection, Sparkline, SparklineKind, Style, Table, TableColumn, TotalsFn,
     Validation, ValidationKind, XmlColumnPr,
@@ -18,7 +18,7 @@ use gridcraft_model::{
 
 use crate::IoError;
 use crate::fmla::{from_file, unwrap_google_sheets};
-use crate::package::{Rel, craft_error};
+use crate::package::{Rel, waraq_error};
 use crate::read::Ctx;
 use crate::styles::read_color;
 use crate::tables::{col_width_to_px, paper_name, pt_to_px, px_to_col_width};
@@ -61,7 +61,7 @@ struct RowState {
     /// The cell being read lost its shared formula to a copy limit: its cached value is kept, even
     /// inside an array range (where a formula's cached values otherwise give way to the spill).
     shared_copy_refused: bool,
-    /// Cells and row properties read again where one was already read (see `read_craft_row`).
+    /// Cells and row properties read again where one was already read (see `read_waraq_row`).
     repeated: u64,
     /// Cells placed out of column order or in another row's element.
     elsewhere: u64,
@@ -74,7 +74,7 @@ struct RowState {
     seen_row: Option<u32>,
     /// How many of `seen`'s words, from the first, may hold a bit.
     seen_words: usize,
-    /// Cell texts longer than Excel allows, counted as they are read (see `read_craft_cell`).
+    /// Cell texts longer than Excel allows, counted as they are read (see `read_waraq_cell`).
     long: u64,
 }
 
@@ -132,7 +132,7 @@ fn record_python_spill(st: &mut RowState, sheet: &mut Sheet, pos: CellRef) {
     }
     st.dynamic_checks = st.dynamic_checks.saturating_add(st.dynamic.len() as u64);
     let Some(r) = st.dynamic.iter().rev().find(|r| r.start == pos).copied() else { return };
-    if r.count() > 1 && r.count() <= gridcraft_model::python::MAX_RESULT_CELLS as u64 {
+    if r.count() > 1 && r.count() <= sheetswaraq_model::python::MAX_RESULT_CELLS as u64 {
         sheet.spill_ranges.insert(pos, r);
     }
 }
@@ -185,37 +185,37 @@ const MAX_DYNAMIC_CHECKS: u64 = 16_000_000;
 /// rule copies its element's whole range list, so rules × ranges must stay bounded.
 const MAX_COND_CELLS: u64 = 4_000_000;
 
-fn from_craft_el(e: &craft_xml::El) -> El {
+fn from_waraq_el(e: &waraq_xml::El) -> El {
     let name = e.name.split_once(':').map_or(e.name.as_str(), |(_, local)| local).to_string();
     let attrs = e.attrs.iter().map(|(k, v)| (k.split_once(':').map_or(k.as_str(), |(_, local)| local).to_string(), v.clone())).collect();
     let mut children = Vec::new();
     let mut text = String::new();
     for node in &e.children {
         match node {
-            craft_xml::Node::El(c) => children.push(from_craft_el(c)),
-            craft_xml::Node::Text(t) | craft_xml::Node::CData(t) => text.push_str(t),
-            craft_xml::Node::Pi { .. } | craft_xml::Node::Comment(_) => {}
+            waraq_xml::Node::El(c) => children.push(from_waraq_el(c)),
+            waraq_xml::Node::Text(t) | waraq_xml::Node::CData(t) => text.push_str(t),
+            waraq_xml::Node::Pi { .. } | waraq_xml::Node::Comment(_) => {}
         }
     }
     El { name, attrs, children, text, ..El::default() }
 }
 
-fn to_range_ref(r: craft_xlsx::Range) -> RangeRef {
+fn to_range_ref(r: waraq_xlsx::Range) -> RangeRef {
     RangeRef::new(CellRef::new(r.first.row, r.first.col), CellRef::new(r.last.row, r.last.col))
 }
 
-fn map_craft_error(e: craft_xlsx::CellError) -> CellError {
+fn map_waraq_error(e: waraq_xlsx::CellError) -> CellError {
     match e {
-        craft_xlsx::CellError::Null => CellError::Null,
-        craft_xlsx::CellError::Div0 => CellError::Div0,
-        craft_xlsx::CellError::Value => CellError::Value,
-        craft_xlsx::CellError::Ref => CellError::Ref,
-        craft_xlsx::CellError::Name => CellError::Name,
-        craft_xlsx::CellError::Num => CellError::Num,
-        craft_xlsx::CellError::NA => CellError::NA,
-        craft_xlsx::CellError::GettingData => CellError::GettingData,
-        craft_xlsx::CellError::Spill => CellError::Spill,
-        craft_xlsx::CellError::Calc => CellError::Calc,
+        waraq_xlsx::CellError::Null => CellError::Null,
+        waraq_xlsx::CellError::Div0 => CellError::Div0,
+        waraq_xlsx::CellError::Value => CellError::Value,
+        waraq_xlsx::CellError::Ref => CellError::Ref,
+        waraq_xlsx::CellError::Name => CellError::Name,
+        waraq_xlsx::CellError::Num => CellError::Num,
+        waraq_xlsx::CellError::NA => CellError::NA,
+        waraq_xlsx::CellError::GettingData => CellError::GettingData,
+        waraq_xlsx::CellError::Spill => CellError::Spill,
+        waraq_xlsx::CellError::Calc => CellError::Calc,
         _ => CellError::Value,
     }
 }
@@ -229,34 +229,34 @@ pub fn read_sheet(cx: &mut Ctx<'_>, part: &str, name: &str) -> Result<(Sheet, cr
     let rels = cx.pkg.rels(part)?;
     let mut sheet = Sheet::new(name);
     let mut st = RowState::default();
-    let entry = CraftSheetEntry {
+    let entry = WaraqSheetEntry {
         name: name.to_string(),
         sheet_id: 0,
         rel_id: String::new(),
-        kind: CraftSheetKind::Worksheet,
-        visibility: CraftVisibility::Visible,
+        kind: WaraqSheetKind::Worksheet,
+        visibility: WaraqVisibility::Visible,
         part: Some(part.to_string()),
     };
-    let prev_warnings = cx.pkg.craft_mut().warnings().len();
+    let prev_warnings = cx.pkg.waraq_mut().warnings().len();
     let mut remaining_cells = MAX_CELLS.saturating_sub(cx.cells);
     let mut rows = Vec::new();
     let sheet_part = cx
         .pkg
-        .craft_mut()
+        .waraq_mut()
         .sheet(&entry, |row| {
             let n = row.cells.len() as u64;
             if n > remaining_cells {
-                return Err(craft_xlsx::Error::TooLarge(format!("the workbook has more than {MAX_CELLS} cells")));
+                return Err(waraq_xlsx::Error::TooLarge(format!("the workbook has more than {MAX_CELLS} cells")));
             }
             remaining_cells -= n;
             rows.push(row);
             Ok(())
         })
         .map_err(|e| match e {
-            craft_xlsx::Error::TooLarge(m) if m.contains("XML") || m.contains("node") || m.contains("nested") => {
+            waraq_xlsx::Error::TooLarge(m) if m.contains("XML") || m.contains("node") || m.contains("nested") => {
                 IoError::Format(format!("sheet \"{name}\" is damaged ({m})"))
             }
-            other => craft_error(other),
+            other => waraq_error(other),
         })?;
     let total_cells: u64 = rows.iter().map(|r| r.cells.len() as u64).sum();
     if sheet_part.dropped_cells > 0 && sheet_part.dropped_cells.saturating_add(total_cells) > crate::xml::MAX_XML_NODES as u64 {
@@ -268,26 +268,26 @@ pub fn read_sheet(cx: &mut Ctx<'_>, part: &str, name: &str) -> Result<(Sheet, cr
         cx.warn(format!("sheet \"{name}\" is damaged: more than {} merge cells", crate::xml::MAX_XML_NODES));
     }
     for row in &rows {
-        read_craft_row(cx, &mut sheet, &mut st, row).map_err(craft_error)?;
+        read_waraq_row(cx, &mut sheet, &mut st, row).map_err(waraq_error)?;
     }
     charge_cells(cx, sheet_part.dropped_cells)?;
-    let new_warnings: Vec<String> = cx.pkg.craft_mut().warnings().get(prev_warnings..).unwrap_or_default().to_vec();
+    let new_warnings: Vec<String> = cx.pkg.waraq_mut().warnings().get(prev_warnings..).unwrap_or_default().to_vec();
     for w in new_warnings {
         cx.warn(w);
     }
     settle_python_spills_past_budget(&st, &mut sheet);
     warn_row_state(cx, name, &st);
 
-    apply_craft_sheet_part(cx, &sheet_part, &rels, name, too_many_merges, &mut sheet)?;
-    let root = from_craft_el(&sheet_part.root);
+    apply_waraq_sheet_part(cx, &sheet_part, &rels, name, too_many_merges, &mut sheet)?;
+    let root = from_waraq_el(&sheet_part.root);
     let read_controls = read_form_controls(cx, &root, &rels, &mut sheet);
     read_sheet_notes_and_tables(cx, &sheet_part, &rels, &mut sheet)?;
     Ok((sheet, read_controls))
 }
 
-fn apply_craft_sheet_part(
+fn apply_waraq_sheet_part(
     cx: &mut Ctx<'_>,
-    sp: &CraftSheetPart,
+    sp: &WaraqSheetPart,
     rels: &[Rel],
     name: &str,
     skip_merges: bool,
@@ -308,7 +308,7 @@ fn apply_craft_sheet_part(
             let px = col_width_to_px(w);
             if px > 0.0 {
                 sheet.default_col_width = px;
-                if (0.0..65_536.0).contains(&w) && (px == gridcraft_model::DEFAULT_COL_WIDTH || px_to_col_width(px) != w) {
+                if (0.0..65_536.0).contains(&w) && (px == sheetswaraq_model::DEFAULT_COL_WIDTH || px_to_col_width(px) != w) {
                     sheet.xlsx_default_col_width = Some(w);
                 }
             }
@@ -317,11 +317,11 @@ fn apply_craft_sheet_part(
             sheet.default_col_width = px as f32;
         }
     }
-    let cols_blocks = sp.root.children.iter().filter(|n| matches!(n, craft_xml::Node::El(e) if e.name == "cols")).count();
+    let cols_blocks = sp.root.children.iter().filter(|n| matches!(n, waraq_xml::Node::El(e) if e.name == "cols")).count();
     if cols_blocks > 1 {
         apply_xml_cols(cx, sp, sheet)?;
     } else {
-        apply_craft_cols(cx, &sp.columns, sheet)?;
+        apply_waraq_cols(cx, &sp.columns, sheet)?;
     }
     if !skip_merges {
         for m in &sp.merges {
@@ -331,26 +331,26 @@ fn apply_craft_sheet_part(
         }
     }
     if let Some(v) = sp.features.views.first() {
-        apply_craft_view(v, sheet);
+        apply_waraq_view(v, sheet);
     }
     let mut fit_to_page = false;
     let mut cf_kept_cells = 0u64;
     cx.cf_ext_ids.clear();
     for cf in &sp.features.conditional_formats {
-        read_cf(cx, &from_craft_el(&cf.to_el()), sheet, &mut cf_kept_cells);
+        read_cf(cx, &from_waraq_el(&cf.to_el()), sheet, &mut cf_kept_cells);
     }
     if let Some(vals) = &sp.features.validations {
         for v in &vals.items {
-            if let Some(val) = read_validation(&from_craft_el(&v.to_el())) {
+            if let Some(val) = read_validation(&from_waraq_el(&v.to_el())) {
                 sheet.validations.push(val);
             }
         }
     }
     for node in &sp.root.children {
-        let craft_xml::Node::El(child) = node else { continue };
+        let waraq_xml::Node::El(child) = node else { continue };
         match child.name.as_str() {
             "sheetPr" => {
-                let e = from_craft_el(child);
+                let e = from_waraq_el(child);
                 if let Some(t) = e.child("tabColor") {
                     sheet.tab_color = Some(read_color(t, &cx.palette));
                 }
@@ -361,7 +361,7 @@ fn apply_craft_sheet_part(
                 fit_to_page = e.child("pageSetUpPr").is_some_and(|p| p.flag("fitToPage", false));
             }
             "sheetProtection" => {
-                let e = from_craft_el(child);
+                let e = from_waraq_el(child);
                 if e.flag("sheet", false) {
                     sheet.protection = Some(SheetProtection {
                         password: read_password(&e, ""),
@@ -380,20 +380,20 @@ fn apply_craft_sheet_part(
                     });
                 }
             }
-            "protectedRanges" => read_protected_ranges(&from_craft_el(child), sheet),
-            "autoFilter" => sheet.autofilter = read_autofilter(cx, &from_craft_el(child)),
-            "extLst" => read_ext(cx, &from_craft_el(child), sheet, &mut cf_kept_cells),
+            "protectedRanges" => read_protected_ranges(&from_waraq_el(child), sheet),
+            "autoFilter" => sheet.autofilter = read_autofilter(cx, &from_waraq_el(child)),
+            "extLst" => read_ext(cx, &from_waraq_el(child), sheet, &mut cf_kept_cells),
             _ => {}
         }
     }
     let mut link_budget = LinkBudget::default();
-    let hyperlink_blocks = sp.root.children.iter().filter(|n| matches!(n, craft_xml::Node::El(e) if e.name == "hyperlinks")).count();
+    let hyperlink_blocks = sp.root.children.iter().filter(|n| matches!(n, waraq_xml::Node::El(e) if e.name == "hyperlinks")).count();
     if hyperlink_blocks > 1 {
         for node in &sp.root.children {
-            if let craft_xml::Node::El(hl) = node
+            if let waraq_xml::Node::El(hl) = node
                 && hl.name == "hyperlinks"
             {
-                let hl_el = from_craft_el(hl);
+                let hl_el = from_waraq_el(hl);
                 for h in hl_el.kids("hyperlink") {
                     let Some(range) = h.attr("ref").and_then(RangeRef::parse) else { continue };
                     let raw = RawHyperlink { range, rel_id: h.attr("id"), location: h.attr("location"), tooltip: h.attr("tooltip") };
@@ -404,9 +404,9 @@ fn apply_craft_sheet_part(
             }
         }
     } else {
-        read_craft_hyperlinks(cx, name, &sp.features.hyperlinks, &rel_by_id, sheet, &mut link_budget);
+        read_waraq_hyperlinks(cx, name, &sp.features.hyperlinks, &rel_by_id, sheet, &mut link_budget);
     }
-    apply_craft_print(&sp.features.print, fit_to_page, sheet);
+    apply_waraq_print(&sp.features.print, fit_to_page, sheet);
     if let Some(id) = &sp.features.drawing
         && let Some(rel) = rel_by_id.get(id.as_str()).copied()
     {
@@ -416,16 +416,16 @@ fn apply_craft_sheet_part(
     Ok(())
 }
 
-fn read_sheet_notes_and_tables(cx: &mut Ctx<'_>, sp: &CraftSheetPart, rels: &[Rel], sheet: &mut Sheet) -> Result<(), IoError> {
-    let tables = cx.pkg.craft_mut().tables(sp).map_err(craft_error)?;
+fn read_sheet_notes_and_tables(cx: &mut Ctx<'_>, sp: &WaraqSheetPart, rels: &[Rel], sheet: &mut Sheet) -> Result<(), IoError> {
+    let tables = cx.pkg.waraq_mut().tables(sp).map_err(waraq_error)?;
     for (part, t) in tables {
-        let mut model = parts::from_craft_table(cx, &t);
+        let mut model = parts::from_waraq_table(cx, &t);
         parts::read_query_table(cx, &part, &t, &mut model);
         model.id = cx.next_object_id();
         sheet.tables.push(model);
     }
-    if let Some(comments) = cx.pkg.craft_mut().comments(sp).map_err(craft_error)? {
-        parts::apply_craft_comments(&comments, sheet);
+    if let Some(comments) = cx.pkg.waraq_mut().comments(sp).map_err(waraq_error)? {
+        parts::apply_waraq_comments(&comments, sheet);
     }
     for rel in rels.iter().filter(|r| r.kind == "threadedComment") {
         if let Some(x) = cx.optional_xml(&rel.target)? {
@@ -433,8 +433,8 @@ fn read_sheet_notes_and_tables(cx: &mut Ctx<'_>, sp: &CraftSheetPart, rels: &[Re
         }
     }
     if !sheet.comments.is_empty() {
-        match cx.pkg.craft_mut().note_shapes(sp) {
-            Ok(shapes) => parts::apply_craft_note_shapes(&shapes, sheet),
+        match cx.pkg.waraq_mut().note_shapes(sp) {
+            Ok(shapes) => parts::apply_waraq_note_shapes(&shapes, sheet),
             Err(e) => cx.warn(format!("sheet \"{}\": note drawing could not be read ({e})", sheet.name)),
         }
     }
@@ -478,7 +478,7 @@ fn apply_col_entry(cx: &Ctx<'_>, c: RawCol, remaining: &mut u64, sheet: &mut She
     info.collapsed = c.collapsed;
     if let Some(s) = c.style {
         let id = cx.style(Some(s));
-        if id != gridcraft_model::StyleId::DEFAULT {
+        if id != sheetswaraq_model::StyleId::DEFAULT {
             info.style = Some(id);
         }
     }
@@ -494,7 +494,7 @@ fn apply_col_entry(cx: &Ctx<'_>, c: RawCol, remaining: &mut u64, sheet: &mut She
     Ok(())
 }
 
-fn apply_craft_cols(cx: &Ctx<'_>, cols: &[craft_xlsx::Column], sheet: &mut Sheet) -> Result<(), IoError> {
+fn apply_waraq_cols(cx: &Ctx<'_>, cols: &[waraq_xlsx::Column], sheet: &mut Sheet) -> Result<(), IoError> {
     let mut remaining = MAX_COLUMN_ASSIGNMENTS;
     for c in cols {
         let raw = RawCol {
@@ -513,13 +513,13 @@ fn apply_craft_cols(cx: &Ctx<'_>, cols: &[craft_xlsx::Column], sheet: &mut Sheet
     Ok(())
 }
 
-fn apply_xml_cols(cx: &Ctx<'_>, sp: &CraftSheetPart, sheet: &mut Sheet) -> Result<(), IoError> {
+fn apply_xml_cols(cx: &Ctx<'_>, sp: &WaraqSheetPart, sheet: &mut Sheet) -> Result<(), IoError> {
     let mut remaining = MAX_COLUMN_ASSIGNMENTS;
     for node in &sp.root.children {
-        if let craft_xml::Node::El(cols_el) = node
+        if let waraq_xml::Node::El(cols_el) = node
             && cols_el.name == "cols"
         {
-            let cols = from_craft_el(cols_el);
+            let cols = from_waraq_el(cols_el);
             for c in cols.kids("col") {
                 let raw = RawCol {
                     min: c.attr_u32("min").unwrap_or(0),
@@ -539,14 +539,14 @@ fn apply_xml_cols(cx: &Ctx<'_>, sp: &CraftSheetPart, sheet: &mut Sheet) -> Resul
     Ok(())
 }
 
-fn apply_craft_view(v: &craft_xlsx::SheetView, sheet: &mut Sheet) {
+fn apply_waraq_view(v: &waraq_xlsx::SheetView, sheet: &mut Sheet) {
     sheet.show_gridlines = v.show_grid_lines.unwrap_or(true);
     sheet.show_headings = v.show_row_col_headers.unwrap_or(true);
     sheet.show_formulas = v.show_formulas.unwrap_or(false);
     sheet.show_zeros = v.show_zeros.unwrap_or(true);
     sheet.show_outline_symbols = v.show_outline_symbols.unwrap_or(true);
     sheet.right_to_left = v.right_to_left.unwrap_or(false);
-    sheet.view = v.view.as_deref().and_then(gridcraft_model::SheetViewMode::parse).unwrap_or_default();
+    sheet.view = v.view.as_deref().and_then(sheetswaraq_model::SheetViewMode::parse).unwrap_or_default();
     if let Some(z) = v.zoom_scale {
         sheet.zoom = z.clamp(10, 400) as u16;
     }
@@ -573,7 +573,7 @@ fn apply_craft_view(v: &craft_xlsx::SheetView, sheet: &mut Sheet) {
     }
 }
 
-fn apply_craft_print(print: &craft_xlsx::Print, fit_to_page: bool, sheet: &mut Sheet) {
+fn apply_waraq_print(print: &waraq_xlsx::Print, fit_to_page: bool, sheet: &mut Sheet) {
     if let Some(o) = &print.options {
         sheet.print.gridlines = o.grid_lines.unwrap_or(false);
         sheet.print.headings = o.headings.unwrap_or(false);
@@ -601,7 +601,7 @@ fn apply_craft_print(print: &craft_xlsx::Print, fit_to_page: bool, sheet: &mut S
         // OOXML gives a complete custom size precedence over the paper ID. An unknown custom
         // size cannot be represented by this model; leave the default rather than use the ID.
         let paper = match dimensions {
-            Some((w, h)) => gridcraft_model::paper::for_size(w, h),
+            Some((w, h)) => sheetswaraq_model::paper::for_size(w, h),
             None => ps.paper_size.and_then(paper_name),
         };
         if let Some(p) = paper {
@@ -682,10 +682,10 @@ fn push_hyperlink(cx: &mut Ctx<'_>, name: &str, h: RawHyperlink<'_>, rels: &Hash
     true
 }
 
-fn read_craft_hyperlinks(
+fn read_waraq_hyperlinks(
     cx: &mut Ctx<'_>,
     name: &str,
-    links: &[craft_xlsx::Hyperlink],
+    links: &[waraq_xlsx::Hyperlink],
     rels: &HashMap<&str, &Rel>,
     sheet: &mut Sheet,
     budget: &mut LinkBudget,
@@ -778,7 +778,7 @@ fn warn_row_state(cx: &mut Ctx<'_>, name: &str, st: &RowState) {
         cx.warn(format!(
             "sheet \"{name}\": {} cell text(s) longer than Excel's limit of {} UTF-16 units were read; they were not cut to that length",
             st.long,
-            gridcraft_core::MAX_CELL_CHARS
+            sheetswaraq_core::MAX_CELL_CHARS
         ));
     }
 }
@@ -792,7 +792,7 @@ fn charge_cells(cx: &mut Ctx<'_>, n: u64) -> Result<(), IoError> {
     Ok(())
 }
 
-fn read_craft_row(cx: &mut Ctx<'_>, sheet: &mut Sheet, st: &mut RowState, row: &CraftRow) -> Result<(), craft_xlsx::Error> {
+fn read_waraq_row(cx: &mut Ctx<'_>, sheet: &mut Sheet, st: &mut RowState, row: &WaraqRow) -> Result<(), waraq_xlsx::Error> {
     let r = row.index;
     let mut info = LineInfo::default();
     if let Some(ht) = row.height {
@@ -826,7 +826,7 @@ fn read_craft_row(cx: &mut Ctx<'_>, sheet: &mut Sheet, st: &mut RowState, row: &
         st.seen_words = 0;
     }
     for c in &row.cells {
-        charge_cells(cx, 1).map_err(|e| craft_xlsx::Error::TooLarge(e.to_string()))?;
+        charge_cells(cx, 1).map_err(|e| waraq_xlsx::Error::TooLarge(e.to_string()))?;
         let pos = CellRef::new(c.at.row, c.at.col);
         // Every cell is placed where its address says. A cell of this row element's own row at a
         // column held already, by this element or by an element for the same row right before it,
@@ -865,7 +865,7 @@ fn read_craft_row(cx: &mut Ctx<'_>, sheet: &mut Sheet, st: &mut RowState, row: &
             st.furthest = Some(pos);
         }
         rightmost = rightmost.max(Some(pos.col));
-        read_craft_cell(cx, sheet, st, c, pos);
+        read_waraq_cell(cx, sheet, st, c, pos);
     }
     // The words up to the rightmost cell's hold every bit this element's cells set.
     if let Some(m) = rightmost {
@@ -874,17 +874,17 @@ fn read_craft_row(cx: &mut Ctx<'_>, sheet: &mut Sheet, st: &mut RowState, row: &
     Ok(())
 }
 
-fn read_craft_cell(cx: &mut Ctx<'_>, sheet: &mut Sheet, st: &mut RowState, c: &craft_xlsx::Cell, pos: CellRef) {
+fn read_waraq_cell(cx: &mut Ctx<'_>, sheet: &mut Sheet, st: &mut RowState, c: &waraq_xlsx::Cell, pos: CellRef) {
     let style = cx.style((c.style != 0).then_some(c.style));
     // Text longer than Excel allows is kept whole, since cutting it would lose the user's data at
     // the next save; it is counted for the warning as the cell is read (see below).
     let mut long = false;
     let value = match &c.value {
-        CraftValue::Empty => Value::Empty,
-        CraftValue::Shared(i) => match cx.sst.get(*i as usize).and_then(Option::as_ref) {
+        WaraqValue::Empty => Value::Empty,
+        WaraqValue::Shared(i) => match cx.sst.get(*i as usize).and_then(Option::as_ref) {
             Some(s) => {
                 // A text within the limit in bytes is within it in units; only longer ones are looked up.
-                long = s.len() > gridcraft_core::MAX_CELL_CHARS as usize && cx.long_strings.contains(&(*i as usize));
+                long = s.len() > sheetswaraq_core::MAX_CELL_CHARS as usize && cx.long_strings.contains(&(*i as usize));
                 Value::Text(s.clone())
             }
             // Past the table, or a string that lost text at the element cap and kept none.
@@ -893,25 +893,25 @@ fn read_craft_cell(cx: &mut Ctx<'_>, sheet: &mut Sheet, st: &mut RowState, c: &c
                 Value::Empty
             }
         },
-        CraftValue::Text(t) => {
+        WaraqValue::Text(t) => {
             long = xml::exceeds_cell_text(t);
             Value::Text(t.as_ref().into())
         }
-        CraftValue::Inline(s) => {
+        WaraqValue::Inline(s) => {
             long = xml::exceeds_cell_text(&s.text);
             Value::Text(s.text.as_ref().into())
         }
-        CraftValue::Bool(b) => Value::Bool(*b),
-        CraftValue::Error(e) => Value::Error(map_craft_error(*e)),
-        CraftValue::Date(d) => match parse_iso_datetime(d, cx.date_system) {
+        WaraqValue::Bool(b) => Value::Bool(*b),
+        WaraqValue::Error(e) => Value::Error(map_waraq_error(*e)),
+        WaraqValue::Date(d) => match parse_iso_datetime(d, cx.date_system) {
             Some(n) => Value::number(n),
             None => {
                 cx.warn("some date cells could not be read");
                 Value::Empty
             }
         },
-        CraftValue::Number(n) => Value::Number(*n),
-        CraftValue::Invalid(_) => {
+        WaraqValue::Number(n) => Value::Number(*n),
+        WaraqValue::Invalid(_) => {
             cx.warn("some numeric cells could not be read");
             Value::Empty
         }
@@ -936,7 +936,7 @@ fn read_craft_cell(cx: &mut Ctx<'_>, sheet: &mut Sheet, st: &mut RowState, c: &c
     }
     let dynamic = c.cell_metadata.is_some();
     st.shared_copy_refused = false;
-    let formula = c.formula.as_ref().and_then(|f| read_craft_formula(cx, st, f, pos, dynamic));
+    let formula = c.formula.as_ref().and_then(|f| read_waraq_formula(cx, st, f, pos, dynamic));
     let py = match (&formula, &c.formula) {
         (Some(fm), Some(f)) => crate::python_part::cell_code(&mut cx.python, fm, &f.text),
         _ => crate::python_part::PyFormula::Not,
@@ -958,7 +958,7 @@ fn read_craft_cell(cx: &mut Ctx<'_>, sheet: &mut Sheet, st: &mut RowState, c: &c
     let spilled_from = if formula.is_none() && py.is_none() && !st.shared_copy_refused { dynamic_range(st, pos) } else { None };
     let python_anchor = spilled_from.is_some_and(|r| sheet.cells.get(r.start).is_some_and(|a| a.py.is_some()));
     let value = match spilled_from {
-        Some(r) if python_anchor && r.count() <= gridcraft_model::python::MAX_RESULT_CELLS as u64 => {
+        Some(r) if python_anchor && r.count() <= sheetswaraq_model::python::MAX_RESULT_CELLS as u64 => {
             // A Python cell's spilled text is kept and saved, so a long one counts.
             if long && matches!(value, Value::Text(_)) {
                 st.long = st.long.saturating_add(1);
@@ -990,17 +990,17 @@ fn read_craft_cell(cx: &mut Ctx<'_>, sheet: &mut Sheet, st: &mut RowState, c: &c
     sheet.cells.set(pos, Cell { value, formula: formula.map(Arc::new), style, py });
 }
 
-fn read_craft_formula(cx: &mut Ctx<'_>, st: &mut RowState, f: &CraftFormula, pos: CellRef, dynamic: bool) -> Option<Formula> {
+fn read_waraq_formula(cx: &mut Ctx<'_>, st: &mut RowState, f: &WaraqFormula, pos: CellRef, dynamic: bool) -> Option<Formula> {
     let mut unwrapped = false;
-    let fm = read_craft_formula_text(cx, st, f, pos, dynamic, &mut unwrapped)?;
+    let fm = read_waraq_formula_text(cx, st, f, pos, dynamic, &mut unwrapped)?;
     let dynamic = dynamic || unwrapped;
     Some(Formula { dynamic, ..fm })
 }
 
-fn read_craft_formula_text(
+fn read_waraq_formula_text(
     cx: &mut Ctx<'_>,
     st: &mut RowState,
-    f: &CraftFormula,
+    f: &WaraqFormula,
     pos: CellRef,
     dynamic: bool,
     unwrapped: &mut bool,
@@ -1014,10 +1014,10 @@ fn read_craft_formula_text(
     }
     let text = model.as_str();
     match f.kind {
-        CraftFormulaKind::Shared => {
+        WaraqFormulaKind::Shared => {
             let si = f.shared_index?;
             if !text.is_empty() {
-                let expr = gridcraft_formula::parse(text).ok();
+                let expr = sheetswaraq_formula::parse(text).ok();
                 let cost = shared_cost(text, expr.as_ref());
                 st.shared.insert(si, Shared { anchor: pos, expr, text: text.to_string(), unwrapped: *unwrapped, cost });
                 Some(Formula::new(text))
@@ -1027,12 +1027,12 @@ fn read_craft_formula_text(
                     return None;
                 };
                 if sh.expr.is_none()
-                    && sh.text.len() > gridcraft_formula::MAX_FORMULA_LEN
-                    && sh.text.chars().count() > gridcraft_formula::MAX_FORMULA_LEN
+                    && sh.text.len() > sheetswaraq_formula::MAX_FORMULA_LEN
+                    && sh.text.chars().count() > sheetswaraq_formula::MAX_FORMULA_LEN
                 {
                     cx.warn(format!(
                         "a shared formula is longer than {} characters; kept the cached values of the cells that share it",
-                        gridcraft_formula::MAX_FORMULA_LEN
+                        sheetswaraq_formula::MAX_FORMULA_LEN
                     ));
                     st.shared_copy_refused = true;
                     return None;
@@ -1047,13 +1047,13 @@ fn read_craft_formula_text(
                     Some(e) => {
                         let dr = pos.row as i64 - sh.anchor.row as i64;
                         let dc = pos.col as i64 - sh.anchor.col as i64;
-                        Formula::from_expr(gridcraft_formula::adjust::shift_relative(e.clone(), dr, dc))
+                        Formula::from_expr(sheetswaraq_formula::adjust::shift_relative(e.clone(), dr, dc))
                     }
                     None => Formula::new(&sh.text),
                 })
             }
         }
-        CraftFormulaKind::Array => {
+        WaraqFormulaKind::Array => {
             if text.is_empty() {
                 return None;
             }
@@ -1067,11 +1067,11 @@ fn read_craft_formula_text(
             }
             Some(fm)
         }
-        CraftFormulaKind::DataTable => {
+        WaraqFormulaKind::DataTable => {
             cx.warn("what-if data tables are not supported; kept their values");
             None
         }
-        CraftFormulaKind::Normal => {
+        WaraqFormulaKind::Normal => {
             if text.is_empty() {
                 None
             } else {
@@ -1203,8 +1203,8 @@ mod tests {
     #[test]
     fn custom_paper_dimensions_take_precedence_over_the_id() {
         let mut sheet = Sheet::new("S");
-        let mut print = craft_xlsx::Print {
-            setup: Some(craft_xlsx::PageSetup {
+        let mut print = waraq_xlsx::Print {
+            setup: Some(waraq_xlsx::PageSetup {
                 paper_size: Some(9),
                 paper_width: Some("140.315pc".into()),
                 paper_height: Some("198.6617pi".into()),
@@ -1212,16 +1212,16 @@ mod tests {
             }),
             ..Default::default()
         };
-        apply_craft_print(&print, false, &mut sheet);
+        apply_waraq_print(&print, false, &mut sheet);
         assert_eq!(sheet.print.paper, "A1");
         print.setup.as_mut().unwrap().paper_width = None;
-        apply_craft_print(&print, false, &mut sheet);
+        apply_waraq_print(&print, false, &mut sheet);
         assert_eq!(sheet.print.paper, "A4");
     }
 
     #[test]
     fn shared_formula_budget_stops_expansion() {
-        let expr = gridcraft_formula::parse("SUM(1,2,3)").ok();
+        let expr = sheetswaraq_formula::parse("SUM(1,2,3)").ok();
         let cost = shared_cost("SUM(1,2,3)", expr.as_ref());
         assert!(cost > 64 + 4 * std::mem::size_of::<Expr>() as u64);
         let cap = cost * 3;
@@ -1235,11 +1235,11 @@ mod tests {
     #[test]
     fn ordinary_shared_formulas_are_free_and_long_ones_pay_their_excess() {
         let text = r#"IF(AND(A1>0,B1<>""),VLOOKUP(C1,Sheet2!$A$1:$D$500,4,FALSE)*SUM(D1:D10)/COUNT(D1:D10),IFERROR(E1/F1,0))"#;
-        let expr = gridcraft_formula::parse(text).ok();
+        let expr = sheetswaraq_formula::parse(text).ok();
         assert!(expr.is_some());
         assert_eq!(extra_shared_cost(shared_cost(text, expr.as_ref())), 0, "an ordinary formula costs nothing extra");
         let long = vec![format!("SUM({}1)", "1,".repeat(199)); 10].join("+");
-        let expr = gridcraft_formula::parse(&long).ok();
+        let expr = sheetswaraq_formula::parse(&long).ok();
         assert!(expr.is_some());
         let cost = shared_cost(&long, expr.as_ref());
         assert_eq!(extra_shared_cost(cost), cost - SHARED_FORMULA_FREE_COST);

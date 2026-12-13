@@ -6,10 +6,10 @@ use std::path::{Path, PathBuf};
 use std::sync::mpsc::Receiver;
 use std::time::Duration;
 
-use craft_automation::agents::{Connection, TOKEN_FILE, write_connection};
-use craft_automation::control::ControlRequest;
-use craft_automation::server::Listening;
-use craft_control::agents::WhenAppClosed;
+use waraq_automation::agents::{Connection, TOKEN_FILE, write_connection};
+use waraq_automation::control::ControlRequest;
+use waraq_automation::server::Listening;
+use waraq_control::agents::WhenAppClosed;
 use serde_json::{Value, json};
 
 use crate::Backend;
@@ -18,7 +18,7 @@ use crate::agents::{LiveBackend, LiveConfig, Window, write_settings};
 fn temp(label: &str) -> PathBuf {
     #[allow(clippy::disallowed_methods)] // native-only fixture
     let stamp = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap().as_nanos();
-    let dir = std::env::temp_dir().join(format!("gridcraft-agents-{label}-{}-{stamp}", std::process::id()));
+    let dir = std::env::temp_dir().join(format!("sheetswaraq-agents-{label}-{}-{stamp}", std::process::id()));
     std::fs::create_dir_all(&dir).unwrap();
     dir
 }
@@ -43,10 +43,10 @@ fn no() -> bool {
 /// app publishes it. The returned receiver gets the requests the "app" runs.
 fn window(dir: &Path) -> (Listening, Receiver<ControlRequest>) {
     let token_file = dir.join(TOKEN_FILE);
-    let token = craft_automation::security::server_token(None, Some(&token_file)).unwrap();
-    let host = craft_ui::runtime::windows::WindowHost::of(&egui::Context::default());
-    let (requests, server) = craft_automation::server::listen(0, token, host).unwrap();
-    write_connection(dir, &Connection::new(server.addr.port(), token_file, "GridCraft test")).unwrap();
+    let token = waraq_automation::security::server_token(None, Some(&token_file)).unwrap();
+    let host = waraq_ui::runtime::windows::WindowHost::of(&egui::Context::default());
+    let (requests, server) = waraq_automation::server::listen(0, token, host).unwrap();
+    write_connection(dir, &Connection::new(server.addr.port(), token_file, "SheetsWaraq test")).unwrap();
     (server, requests)
 }
 
@@ -65,7 +65,7 @@ fn switch_off_serves_headless_without_the_apps_folders_or_a_start() {
     let dir = temp("off");
     // The person chose to start the app and set agent folders; with the switch off neither applies
     // (the app doesn't listen then either: `agents_link_follows_the_switch` in the app).
-    let mut settings = craft_control::agents::AgentSettings::default();
+    let mut settings = waraq_control::agents::AgentSettings::default();
     settings.read_root = dir.display().to_string();
     write_settings(&dir, &settings).unwrap();
     let mut cfg = config(&dir, no, WhenAppClosed::Launch);
@@ -94,14 +94,14 @@ fn a_closed_app_follows_the_closed_app_choice() {
     let dir = temp("closed");
     // A connection file a crashed app left behind: nothing listens on its port.
     let port = std::net::TcpListener::bind("127.0.0.1:0").unwrap().local_addr().unwrap().port();
-    write_connection(&dir, &Connection::new(port, dir.join(TOKEN_FILE), "GridCraft test")).unwrap();
+    write_connection(&dir, &Connection::new(port, dir.join(TOKEN_FILE), "SheetsWaraq test")).unwrap();
     let err = LiveBackend::new(config(&dir, yes, WhenAppClosed::Error)).call("ping", json!({})).unwrap_err();
     assert!(err.contains("isn't running"), "{err}");
 
     // Headless with the app's agent folders: file commands stay inside them.
     let folder = dir.join("agent folder");
     std::fs::create_dir_all(&folder).unwrap();
-    let mut settings = craft_control::agents::AgentSettings::default();
+    let mut settings = waraq_control::agents::AgentSettings::default();
     settings.read_root = folder.display().to_string();
     settings.write_root = folder.display().to_string();
     write_settings(&dir, &settings).unwrap();

@@ -1,7 +1,7 @@
 //! Legacy `.xls` (BIFF8) import. Every test file is assembled here from the [MS-CFB] and
 //! [MS-XLS] structures; no Excel-produced file is used.
 
-use gridcraft_core::{CellError, CellRef, DateSystem, RangeRef, Value};
+use sheetswaraq_core::{CellError, CellRef, DateSystem, RangeRef, Value};
 
 use crate::{Format, IoError, read_xls, read_xlsx, sniff, write_xlsx};
 
@@ -285,11 +285,11 @@ fn sample(date1904: bool) -> Vec<u8> {
     cat(&[&globals([p1, p2, p3]), &sheet1, &data, &chart])
 }
 
-fn v(wb: &gridcraft_model::Workbook, sheet: usize, a1: &str) -> Value {
+fn v(wb: &sheetswaraq_model::Workbook, sheet: usize, a1: &str) -> Value {
     wb.sheets[sheet].value(CellRef::parse(a1).unwrap())
 }
 
-fn ftext(wb: &gridcraft_model::Workbook, a1: &str) -> Option<String> {
+fn ftext(wb: &sheetswaraq_model::Workbook, a1: &str) -> Option<String> {
     wb.sheets[0].cell(CellRef::parse(a1).unwrap()).and_then(|c| c.formula.as_ref()).map(|f| f.text.clone())
 }
 
@@ -316,7 +316,7 @@ fn reads_values_formulas_formats_and_layout() {
     assert_eq!(wb.date_system, DateSystem::D1904);
 }
 
-fn assert_values_roundtrip(wb: &gridcraft_model::Workbook) {
+fn assert_values_roundtrip(wb: &sheetswaraq_model::Workbook) {
     assert_eq!(v(wb, 0, "A1"), Value::from("Hello"));
     assert_eq!(v(wb, 0, "B1"), Value::Number(1.5));
     assert_eq!(v(wb, 0, "C1"), Value::Number(42.0));
@@ -327,7 +327,7 @@ fn assert_values_roundtrip(wb: &gridcraft_model::Workbook) {
     assert_eq!(v(wb, 0, "D2"), Value::Number(1.5));
 }
 
-fn assert_formula_roundtrip(wb: &gridcraft_model::Workbook) {
+fn assert_formula_roundtrip(wb: &sheetswaraq_model::Workbook) {
     // Formulas: text plus the cached result.
     assert_eq!(ftext(wb, "A3").as_deref(), Some("B1*2"));
     assert_eq!(v(wb, 0, "A3"), Value::Number(3.0));
@@ -351,7 +351,7 @@ fn assert_formula_roundtrip(wb: &gridcraft_model::Workbook) {
     assert_eq!(v(wb, 0, "C6"), Value::Empty);
 }
 
-fn assert_layout_roundtrip(wb: &gridcraft_model::Workbook) {
+fn assert_layout_roundtrip(wb: &sheetswaraq_model::Workbook) {
     // Number formats, merges, sizes, names, print area; embedded chart records ignored.
     let sh = &wb.sheets[0];
     assert_eq!(wb.styles.get(sh.style_id(CellRef::parse("A4").unwrap())).num_fmt.as_str(), "yyyy-mm-dd");
@@ -368,7 +368,7 @@ fn assert_layout_roundtrip(wb: &gridcraft_model::Workbook) {
     assert_eq!(wb.date_system, DateSystem::D1900);
 }
 
-fn assert_xlsx_conversion(wb: &gridcraft_model::Workbook) {
+fn assert_xlsx_conversion(wb: &sheetswaraq_model::Workbook) {
     // The import saves as .xlsx and reads back.
     let (back, _) = read_xlsx(&write_xlsx(wb).unwrap()).unwrap();
     assert_eq!(back.sheets[0].cell(CellRef::parse("A3").unwrap()).unwrap().formula.as_ref().unwrap().text, "B1*2");
@@ -548,11 +548,11 @@ fn sheets_share_one_record_budget() {
     let file = compound("Workbook", &stream);
     // About n × 2,000 records in all: over a 100,000 shared allowance, though each sheet alone fits.
     assert!(matches!(
-        crate::xls::read_xls_budgeted(&file, craft_xls::Limits { max_records: 100_000, ..Default::default() }, crate::FunctionInfo::default()),
+        crate::xls::read_xls_budgeted(&file, waraq_xls::Limits { max_records: 100_000, ..Default::default() }, crate::FunctionInfo::default()),
         Err(IoError::TooLarge(_))
     ));
     assert!(
-        crate::xls::read_xls_budgeted(&file, craft_xls::Limits { max_records: 10_000_000, ..Default::default() }, crate::FunctionInfo::default())
+        crate::xls::read_xls_budgeted(&file, waraq_xls::Limits { max_records: 10_000_000, ..Default::default() }, crate::FunctionInfo::default())
             .is_ok()
     );
 
@@ -627,11 +627,11 @@ fn reads_iterative_calculation_settings() {
     let (wb, _) = read_xls(&compound("Workbook", &cat(&[&globals(p1, p2), &sheet1, &sheet2]))).unwrap();
     assert!(wb.calc.iterative);
     assert_eq!((wb.calc.max_iterations, wb.calc.max_change), (50, 0.01));
-    assert_eq!(wb.calc.mode, gridcraft_model::CalcMode::Manual);
+    assert_eq!(wb.calc.mode, sheetswaraq_model::CalcMode::Manual);
     assert!(wb.calc.precision_as_displayed);
     // Without the records: Excel's defaults, iteration off.
     let (wb, _) = read_xls(&compound("Workbook", &sample(false))).unwrap();
-    assert_eq!(wb.calc, gridcraft_model::CalcSettings::default());
+    assert_eq!(wb.calc, sheetswaraq_model::CalcSettings::default());
 }
 
 #[test]
@@ -733,7 +733,7 @@ fn legacy_formulas_book() -> Vec<u8> {
 #[test]
 fn legacy_formulas_read_with_implicit_intersection() {
     let bytes = compound("Workbook", &legacy_formulas_book());
-    let formula = |wb: &gridcraft_model::Workbook, a1: &str| {
+    let formula = |wb: &sheetswaraq_model::Workbook, a1: &str| {
         let f = wb.sheets[1].cell(CellRef::parse(a1).unwrap()).and_then(|c| c.formula.clone()).unwrap();
         (f.text.clone(), f.array)
     };
@@ -795,7 +795,7 @@ fn xls_window2_right_to_left_sheet_opens_right_to_left() {
 }
 
 /// COLINFO's fUserSet marks a width set by hand, which a wider number format leaves alone (#1077).
-/// craft-xls does not report fBestFit, so fUserSet with fBestFit also reads as set by hand.
+/// waraq-xls does not report fBestFit, so fUserSet with fBestFit also reads as set by hand.
 #[test]
 fn xls_column_widths_set_by_hand() {
     let colinfo = |col: u16, flags: u16| rec(0x007D, &u16s(&[col, col, 20 * 256, 0, flags, 0]));
@@ -824,9 +824,9 @@ fn shared_formula_text_counts_against_the_text_allowance() {
     let file = compound("Workbook", &sample(false));
     // The smallest allowance that reads every string: nothing is left for expanded formulas.
     let left = (0..1000)
-        .find(|n| crate::xls::read_xls_budgeted(&file, craft_xls::Limits { max_text: *n, ..Default::default() }, Default::default()).is_ok())
+        .find(|n| crate::xls::read_xls_budgeted(&file, waraq_xls::Limits { max_text: *n, ..Default::default() }, Default::default()).is_ok())
         .unwrap();
-    let (wb, report) = crate::xls::read_xls_budgeted(&file, craft_xls::Limits { max_text: left, ..Default::default() }, Default::default()).unwrap();
+    let (wb, report) = crate::xls::read_xls_budgeted(&file, waraq_xls::Limits { max_text: left, ..Default::default() }, Default::default()).unwrap();
     assert_eq!(ftext(&wb, "B6"), None);
     assert_eq!(v(&wb, 0, "B6"), Value::Number(20.0));
     assert!(report.warnings.iter().any(|w| w.contains("shared-formula text")), "{:?}", report.warnings);
@@ -856,9 +856,9 @@ fn shared_formulas_do_not_starve_a_later_sheets_text() {
     let file = compound("Workbook", &cat(&[&globals([p1, p1 + one.len() as u32]), &one, &two]));
     // The smallest allowance that reads every string leaves nothing for expanded formulas.
     let left = (0..1000)
-        .find(|n| crate::xls::read_xls_budgeted(&file, craft_xls::Limits { max_text: *n, ..Default::default() }, Default::default()).is_ok())
+        .find(|n| crate::xls::read_xls_budgeted(&file, waraq_xls::Limits { max_text: *n, ..Default::default() }, Default::default()).is_ok())
         .unwrap();
-    let (wb, _) = crate::xls::read_xls_budgeted(&file, craft_xls::Limits { max_text: left, ..Default::default() }, Default::default()).unwrap();
+    let (wb, _) = crate::xls::read_xls_budgeted(&file, waraq_xls::Limits { max_text: left, ..Default::default() }, Default::default()).unwrap();
     assert_eq!(v(&wb, 1, "A1"), Value::text("abcdefgh"));
     assert_eq!(ftext(&wb, "B6"), None);
     assert_eq!(v(&wb, 0, "B6"), Value::Number(20.0));

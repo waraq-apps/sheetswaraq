@@ -2,8 +2,8 @@
 //! assembled here from the spec's structures; no Excel-produced file is used. The expected
 //! rules are what the `.xlsx` reader gives for the same rule.
 
-use gridcraft_core::{CellRef, RangeRef};
-use gridcraft_model::{CfOperator, ErrorStyle, Validation, ValidationKind, Workbook};
+use sheetswaraq_core::{CellRef, RangeRef};
+use sheetswaraq_model::{CfOperator, ErrorStyle, Validation, ValidationKind, Workbook};
 
 use super::xls_tests::{cat, compound, rec, u16s};
 use crate::{ReadReport, read_xls};
@@ -288,7 +288,7 @@ fn malformed_rules_are_repaired_or_skipped() {
         ),
         ("truncated message", rec(0x01BE, &cat(&[&flags(1, 0, 4, DEFAULTS).to_le_bytes(), &u16s(&[40]), &[0], b"short"])), None),
         ("empty record", rec(0x01BE, &[]), None),
-        // A formula GridCraft can't decode (an unknown token).
+        // A formula SheetsWaraq can't decode (an unknown token).
         ("unknown token", rule(7, 0, 0, &[0xFF], &[], &[[1, 5, 1, 1]]), None),
         // No ranges at all.
         ("no ranges", rule(1, 0, 4, &hex("1e0000"), &[], &[]), None),
@@ -340,7 +340,7 @@ fn hostile_validation_records_never_panic() {
     assert_eq!(wb.sheets[0].validations[199].ranges, vec![RangeRef::cell(CellRef::new(199, 0))]);
 }
 
-/// Rules with no messages cost no text, so a crafted file could otherwise keep millions of them:
+/// Rules with no messages cost no text, so a built file could otherwise keep millions of them:
 /// the workbook keeps 65,536 and says it skipped the rest.
 #[test]
 fn rules_past_the_workbook_limit_are_skipped() {
@@ -349,7 +349,7 @@ fn rules_past_the_workbook_limit_are_skipped() {
     records.extend(std::iter::repeat_n(one, 65_537));
     let (wb, report) = workbook(&[], &records);
     assert_eq!(wb.sheets[0].validations.len(), 65_536);
-    // craft-xls counts the rules past its cap with the ones it could not read.
+    // waraq-xls counts the rules past its cap with the ones it could not read.
     assert_eq!(report.warnings.iter().filter(|w| *w == SKIPPED).count(), 1, "{:?}", report.warnings);
     assert!(!report.warnings.iter().any(|w| w == IGNORED), "{:?}", report.warnings);
 }

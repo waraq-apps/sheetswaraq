@@ -1,8 +1,8 @@
 //! The 100% stacked line charts: `insert.chart` and `chart.set` take type `line` with subtype
 //! `stacked100` or `stacked100Markers`.
 
-use gridcraft_engine::Session;
-use gridcraft_model::ChartKind;
+use sheetswaraq_engine::Session;
+use sheetswaraq_model::ChartKind;
 use serde_json::json;
 
 fn session() -> Session {

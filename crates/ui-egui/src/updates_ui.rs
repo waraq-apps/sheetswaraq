@@ -1,11 +1,11 @@
 //! One background check at startup (and on Help ▸ Check for Updates…) and the modal prompt that
 //! offers the new release: Update and Restart (direct self-update), Download or Later. The flow
-//! itself is `craft_update::updater::Updater`; its dialogs run on the app's
-//! [`DialogHost`](craft_ui::dialog::DialogHost).
+//! itself is `waraq_update::updater::Updater`; its dialogs run on the app's
+//! [`DialogHost`](waraq_ui::dialog::DialogHost).
 
-use craft_ui::dialog::DialogResult;
-use craft_update::stack_dialogs::{CheckChoice, UpdateCheckDialog};
-use craft_update::updater::{Action, Status, Updater};
+use waraq_ui::dialog::DialogResult;
+use waraq_update::stack_dialogs::{CheckChoice, UpdateCheckDialog};
+use waraq_update::updater::{Action, Status, Updater};
 
 use crate::SheetApp;
 

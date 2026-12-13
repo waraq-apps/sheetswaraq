@@ -4,9 +4,9 @@
 //! bundled faces and the operating system at runtime: the UI uses the platform UI font, cells use
 //! the best available match for the workbook font (Calibri/Carlito/Aptos/Arial…), and egui's
 //! bundled Ubuntu/Hack/egui-icons and monochrome emoji faces are the last resort. A build with
-//! `CRAFT_FONTS_DIR` also embeds the permitted OFL craft-fonts faces (barred Adobe/Source/Noto CJK
+//! `WARAQ_FONTS_DIR` also embeds the permitted OFL waraq-fonts faces (barred Adobe/Source/Noto CJK
 //! families never enter it, and a web build keeps only its explicit allowlist). Native builds opt
-//! into craft-fonts' OFL LXGW Chinese face, so a host without a Han system face still draws Chinese
+//! into waraq-fonts' OFL LXGW Chinese face, so a host without a Han system face still draws Chinese
 //! interface text; no font file is stored in this repo.
 //!
 //! Chrome colours belong in [`Tokens`], each with a light and a dark value; colours
@@ -33,12 +33,12 @@ use font_fallback::{
 use font_fallback::{covers_arabic, fontconfig_arabic, parse_fc_match};
 use font_setup::pick;
 pub use font_setup::{
-    CELL, CELL_BOLD, CELL_BOLD_ITALIC, CELL_ITALIC, CraftFont, HanOrder, MATH, MATH_BOLD, MATH_ITALIC, MONO, SERIF, UI, UI_BOLD, available_text,
-    cell_family, cell_text_width, chinese_font_loaded, craft_font_scripts, craft_fonts_cover, craft_fonts_loaded, craft_fonts_required,
+    CELL, CELL_BOLD, CELL_BOLD_ITALIC, CELL_ITALIC, WaraqFont, HanOrder, MATH, MATH_BOLD, MATH_ITALIC, MONO, SERIF, UI, UI_BOLD, available_text,
+    cell_family, cell_text_width, chinese_font_loaded, waraq_font_scripts, waraq_fonts_cover, waraq_fonts_loaded, waraq_fonts_required,
     font_definitions, font_definitions_for_language, font_definitions_with, pinned_font_definitions, symbol_fallback, ui_bold, ui_font,
 };
 #[cfg(test)]
-use font_setup::{candidates, craft_font_faces, font_definitions_impl, try_load};
+use font_setup::{candidates, waraq_font_faces, font_definitions_impl, try_load};
 #[cfg(test)]
 pub(crate) use font_setup::{drop_unparseable_fonts, font_parses};
 
@@ -355,7 +355,7 @@ pub fn apply(ctx: &egui::Context, dark: bool) {
         v.widgets.hovered.weak_bg_fill = t.hover;
         v.widgets.active.weak_bg_fill = t.pressed;
         v.widgets.inactive.bg_stroke = Stroke::new(1.0, t.input_border);
-        // 0.37 raises the default widget corner radii; GridCraft keeps its 0.36 shape (#8617).
+        // 0.37 raises the default widget corner radii; SheetsWaraq keeps its 0.36 shape (#8617).
         v.widgets.noninteractive.corner_radius = egui::CornerRadius::same(2);
         v.widgets.inactive.corner_radius = egui::CornerRadius::same(2);
         v.widgets.hovered.corner_radius = egui::CornerRadius::same(3);

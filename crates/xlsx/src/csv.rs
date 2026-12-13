@@ -1,20 +1,20 @@
 //! CSV import and export (RFC 4180 with the usual real-world leniency). Decoding, delimiter
-//! sniffing, the record parser and field quoting are `craft-csv`'s; this module turns records into
+//! sniffing, the record parser and field quoting are `waraq-csv`'s; this module turns records into
 //! typed cells (with each column's date order) and writes a sheet.
 
 use std::sync::Arc;
 
-use gridcraft_core::date::{days_in_month_in, serial_from_ymd};
-use gridcraft_core::parse::{Parsed, parse_input};
-use gridcraft_core::{CellRef, DateSystem, MAX_COLS, MAX_ROWS, Value, col_to_letters};
-use gridcraft_model::{Cell, NumFmt, Sheet, StyleId, Workbook};
+use sheetswaraq_core::date::{days_in_month_in, serial_from_ymd};
+use sheetswaraq_core::parse::{Parsed, parse_input};
+use sheetswaraq_core::{CellRef, DateSystem, MAX_COLS, MAX_ROWS, Value, col_to_letters};
+use sheetswaraq_model::{Cell, NumFmt, Sheet, StyleId, Workbook};
 
 use crate::{CsvOptions, IoError, ReadReport};
 
 /// The largest CSV or tab-separated file written (bytes).
 pub const MAX_CSV_BYTES: usize = 512 << 20;
 
-pub use craft_csv::{decode_text, sniff_delimiter};
+pub use waraq_csv::{decode_text, sniff_delimiter};
 
 /// Excel's `sep=` line: a first line `sep=` plus one character names the delimiter and isn't data.
 /// Returns the delimiter it names (`None`: the line names none, so nothing is split) and the bytes
@@ -40,13 +40,13 @@ pub(crate) fn sep_line(text: &str, quote: char) -> Option<(Option<char>, usize)>
     }
 }
 
-/// [`craft_csv::parse_records`] with a record kept to one field past the grid's [`MAX_COLS`], so a
+/// [`waraq_csv::parse_records`] with a record kept to one field past the grid's [`MAX_COLS`], so a
 /// wider record can be told from one that fits; readers use the first `MAX_COLS`.
 fn parse_records(text: &str, delim: char, quote: char, on_record: impl FnMut(Vec<String>) -> bool) {
-    craft_csv::parse_records(text, delim, quote, MAX_COLS as usize + 1, on_record);
+    waraq_csv::parse_records(text, delim, quote, MAX_COLS as usize + 1, on_record);
 }
 
-/// The delimiter and quote character to read `text` with. craft-csv always splits and unquotes, so
+/// The delimiter and quote character to read `text` with. waraq-csv always splits and unquotes, so
 /// for a `sep=` line that names no delimiter (each line is one field) or names the quote (nothing is
 /// quoted), a character `text` doesn't hold stands in: a Unicode noncharacter (U+FDD0 to U+FDEF,
 /// which exchanged text doesn't use), else any other. A text that holds every character leaves
@@ -387,9 +387,9 @@ pub fn read_csv_with_report(bytes: &[u8], opts: &CsvOptions) -> Result<(Workbook
                     },
                     None => StyleId::DEFAULT,
                 };
-                Cell { value: gridcraft_core::cap_value(p.value), formula: None, style, py: None }
+                Cell { value: sheetswaraq_core::cap_value(p.value), formula: None, style, py: None }
             } else {
-                Cell::value(Value::Text(Arc::from(gridcraft_core::cap_text(f))))
+                Cell::value(Value::Text(Arc::from(sheetswaraq_core::cap_text(f))))
             };
             sheet.cells.set(pos, cell);
         }
@@ -481,17 +481,17 @@ fn write_delimited(
             let t = cell_text(CellRef::new(row, col));
             // The exact size of the field as written (the delimiter was pushed above), so a row
             // never grows past the cap unseen.
-            if out.len().saturating_add(craft_csv::field_len(&t, delim)) > limit {
+            if out.len().saturating_add(waraq_csv::field_len(&t, delim)) > limit {
                 return Err(too_large(format!("more than {} MiB (stopped at row {})", limit >> 20, row + 1)));
             }
-            craft_csv::push_field(&mut out, &t, delim);
+            waraq_csv::push_field(&mut out, &t, delim);
         }
         out.push_str("\r\n");
         if out.len() > limit {
             return Err(too_large(format!("more than {} MiB (stopped at row {})", limit >> 20, row + 1)));
         }
     }
-    // A `sep=` line naming the delimiter, which GridCraft and Excel both drop on opening, goes first
+    // A `sep=` line naming the delimiter, which SheetsWaraq and Excel both drop on opening, goes first
     // when the file wouldn't reopen in the same columns without it: a first row that would read as
     // Excel's `sep=` line (a lone `sep=;` cell) stays data, and output that detection would read
     // with another delimiter (`a,b;x` once `"a,b"` lost its quotes) keeps its own.

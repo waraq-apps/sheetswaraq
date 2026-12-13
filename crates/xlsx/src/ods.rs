@@ -1,11 +1,11 @@
-//! Data-only OpenDocument Spreadsheet import backed by `craft-ods`.
+//! Data-only OpenDocument Spreadsheet import backed by `waraq-ods`.
 //! Formula caches become constants; styles and other ODF features are deliberately not translated.
 
 use std::io::{Cursor, Read};
 use std::sync::Arc;
 
-use gridcraft_core::{CellError, CellRef, RangeRef, Value};
-use gridcraft_model::{Cell, NumFmt, Sheet, StyleId, Workbook};
+use sheetswaraq_core::{CellError, CellRef, RangeRef, Value};
+use sheetswaraq_model::{Cell, NumFmt, Sheet, StyleId, Workbook};
 
 use crate::package::MAX_ENTRIES;
 use crate::read::SheetNames;
@@ -33,11 +33,11 @@ pub(crate) fn has_mimetype(bytes: &[u8]) -> bool {
 /// imported as constants, so editing their inputs does not recalculate the original formula.
 /// Always inspect the returned warnings. Saving to ODS is not supported.
 pub fn read_ods(bytes: &[u8]) -> Result<(Workbook, ReadReport), IoError> {
-    // The exact mimetype, as `sniff` requires: craft-ods alone accepts some near misses.
+    // The exact mimetype, as `sniff` requires: waraq-ods alone accepts some near misses.
     if !has_mimetype(bytes) {
         return Err(IoError::Format("missing or invalid ODS mimetype".into()));
     }
-    let book = craft_ods::read(bytes, &craft_ods::Options::default()).map_err(map_error)?;
+    let book = waraq_ods::read(bytes, &waraq_ods::Options::default()).map_err(map_error)?;
     if book.sheets.is_empty() {
         return Err(IoError::Format("ODS contains no worksheets".into()));
     }
@@ -89,13 +89,13 @@ pub fn read_ods(bytes: &[u8]) -> Result<(Workbook, ReadReport), IoError> {
             };
 
             let format = match src_cell.value_type {
-                Some(craft_ods::ValueType::Date) => {
-                    let with_time = src_cell.raw.as_deref().and_then(craft_ods::date_serial).is_some_and(|(_, time)| time);
+                Some(waraq_ods::ValueType::Date) => {
+                    let with_time = src_cell.raw.as_deref().and_then(waraq_ods::date_serial).is_some_and(|(_, time)| time);
                     Some(if with_time { "yyyy-mm-dd hh:mm:ss.000" } else { "yyyy-mm-dd" })
                 }
-                Some(craft_ods::ValueType::Time) => Some("[h]:mm:ss.000"),
-                Some(craft_ods::ValueType::Percentage) => Some("0.00%"),
-                Some(craft_ods::ValueType::Currency) => Some("#,##0.00"),
+                Some(waraq_ods::ValueType::Time) => Some("[h]:mm:ss.000"),
+                Some(waraq_ods::ValueType::Percentage) => Some("0.00%"),
+                Some(waraq_ods::ValueType::Currency) => Some("#,##0.00"),
                 _ => None,
             };
             let style_id = format.map_or(StyleId::DEFAULT, |code| wb.styles.derive(StyleId::DEFAULT, |s| s.num_fmt = NumFmt::new(code)));
@@ -114,39 +114,39 @@ pub fn read_ods(bytes: &[u8]) -> Result<(Workbook, ReadReport), IoError> {
     Ok((wb, report))
 }
 
-fn map_error(e: craft_ods::Error) -> IoError {
+fn map_error(e: waraq_ods::Error) -> IoError {
     match e {
-        craft_ods::Error::Encrypted => IoError::Format("encrypted ODS files are not supported".into()),
-        craft_ods::Error::Xml(msg) => IoError::Xml(format!("ODS: {msg}")),
-        craft_ods::Error::TooLarge(msg) => IoError::TooLarge(msg),
-        craft_ods::Error::Invalid(msg) => IoError::Format(msg),
+        waraq_ods::Error::Encrypted => IoError::Format("encrypted ODS files are not supported".into()),
+        waraq_ods::Error::Xml(msg) => IoError::Xml(format!("ODS: {msg}")),
+        waraq_ods::Error::TooLarge(msg) => IoError::TooLarge(msg),
+        waraq_ods::Error::Invalid(msg) => IoError::Format(msg),
         other => IoError::Format(other.to_string()),
     }
 }
 
-fn map_value(v: craft_ods::Value) -> Value {
+fn map_value(v: waraq_ods::Value) -> Value {
     match v {
-        craft_ods::Value::Empty => Value::Empty,
-        craft_ods::Value::Number(n) => Value::Number(n),
-        craft_ods::Value::Text(s) => Value::Text(s),
-        craft_ods::Value::Bool(b) => Value::Bool(b),
-        craft_ods::Value::Error(e) => Value::Error(map_cell_error(e)),
+        waraq_ods::Value::Empty => Value::Empty,
+        waraq_ods::Value::Number(n) => Value::Number(n),
+        waraq_ods::Value::Text(s) => Value::Text(s),
+        waraq_ods::Value::Bool(b) => Value::Bool(b),
+        waraq_ods::Value::Error(e) => Value::Error(map_cell_error(e)),
     }
 }
 
-fn map_cell_error(e: craft_ods::CellError) -> CellError {
+fn map_cell_error(e: waraq_ods::CellError) -> CellError {
     match e {
-        craft_ods::CellError::Null => CellError::Null,
-        craft_ods::CellError::Div0 => CellError::Div0,
-        craft_ods::CellError::Value => CellError::Value,
-        craft_ods::CellError::Ref => CellError::Ref,
-        craft_ods::CellError::Name => CellError::Name,
-        craft_ods::CellError::Num => CellError::Num,
-        craft_ods::CellError::NA => CellError::NA,
-        craft_ods::CellError::GettingData => CellError::GettingData,
-        craft_ods::CellError::Spill => CellError::Spill,
-        craft_ods::CellError::Calc => CellError::Calc,
-        craft_ods::CellError::Blocked => CellError::Blocked,
+        waraq_ods::CellError::Null => CellError::Null,
+        waraq_ods::CellError::Div0 => CellError::Div0,
+        waraq_ods::CellError::Value => CellError::Value,
+        waraq_ods::CellError::Ref => CellError::Ref,
+        waraq_ods::CellError::Name => CellError::Name,
+        waraq_ods::CellError::Num => CellError::Num,
+        waraq_ods::CellError::NA => CellError::NA,
+        waraq_ods::CellError::GettingData => CellError::GettingData,
+        waraq_ods::CellError::Spill => CellError::Spill,
+        waraq_ods::CellError::Calc => CellError::Calc,
+        waraq_ods::CellError::Blocked => CellError::Blocked,
         _ => CellError::Value,
     }
 }

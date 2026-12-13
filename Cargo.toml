@@ -1,65 +1,65 @@
 [workspace]
 resolver = "3"
 members = ["crates/*", "apps/*", "xtask"]
-default-members = ["crates/*", "apps/gridcraft", "apps/gridcraft-cli", "xtask"]
+default-members = ["crates/*", "apps/sheetswaraq", "apps/sheetswaraq-cli", "xtask"]
 
 [workspace.package]
-version = "0.20.0"
+version = "0.20.1"
 edition = "2024"
 license = "MIT OR Apache-2.0"
 rust-version = "1.95"
-repository = "https://github.com/storytold/gridcraft"
+repository = "https://github.com/waraq-apps/sheetswaraq"
 
 [workspace.dependencies]
 # internal
-gridcraft-core = { path = "crates/core" }
-gridcraft-numfmt = { path = "crates/numfmt" }
-gridcraft-sandbox = { path = "crates/sandbox" }
-gridcraft-formula = { path = "crates/formula" }
-gridcraft-dax = { path = "crates/dax" }
-gridcraft-functions = { path = "crates/functions" }
-gridcraft-model = { path = "crates/model" }
-gridcraft-calc = { path = "crates/calc" }
-gridcraft-xlsx = { path = "crates/xlsx" }
-gridcraft-chart = { path = "crates/chart" }
-gridcraft-engine = { path = "crates/engine" }
-gridcraft-ui-egui = { path = "crates/ui-egui" }
-gridcraft-mcp = { path = "crates/mcp" }
-gridcraft-pdf = { path = "crates/pdf" }
-gridcraft-math = { path = "crates/math" }
-# Every craft-libs crate (craft-update, craft-window and the file-format crates here, craft-ui in
-# ui-egui, craft-print in the app, craft-web-api and craft-web-host in the web app) comes from one
-# craft-libs revision.
-# craft-update: app-specific pretend versions apply to startup and manual checks.
-craft-update = { git = "https://github.com/storytold/craft-libs", rev = "8fa4db64a9bb943520259ea95331a303ba788f21", version = "=0.1.0", features = ["ui"] }
+sheetswaraq-core = { path = "crates/core" }
+sheetswaraq-numfmt = { path = "crates/numfmt" }
+sheetswaraq-sandbox = { path = "crates/sandbox" }
+sheetswaraq-formula = { path = "crates/formula" }
+sheetswaraq-dax = { path = "crates/dax" }
+sheetswaraq-functions = { path = "crates/functions" }
+sheetswaraq-model = { path = "crates/model" }
+sheetswaraq-calc = { path = "crates/calc" }
+sheetswaraq-xlsx = { path = "crates/xlsx" }
+sheetswaraq-chart = { path = "crates/chart" }
+sheetswaraq-engine = { path = "crates/engine" }
+sheetswaraq-ui-egui = { path = "crates/ui-egui" }
+sheetswaraq-mcp = { path = "crates/mcp" }
+sheetswaraq-pdf = { path = "crates/pdf" }
+sheetswaraq-math = { path = "crates/math" }
+# Every waraq-libs crate (waraq-update, waraq-window and the file-format crates here, waraq-ui in
+# ui-egui, waraq-print in the app, waraq-web-api and waraq-web-host in the web app) comes from one
+# waraq-libs revision.
+# waraq-update: app-specific pretend versions apply to startup and manual checks.
+waraq-update = { git = "https://github.com/waraq-apps/waraq-libs", tag = "v1.0.1-sheetswaraq", version = "=0.1.0", features = ["ui"] }
 # PDF RunLength encoding; this revision also fixes the vendored JBIG2 dependency for Git consumers.
-craft-pdf = { git = "https://github.com/storytold/craft-libs", rev = "8fa4db64a9bb943520259ea95331a303ba788f21", version = "0.1.0", default-features = false }
-craft-stream-codecs = { git = "https://github.com/storytold/craft-libs", rev = "8fa4db64a9bb943520259ea95331a303ba788f21", version = "0.1.0" }
+waraq-pdf = { git = "https://github.com/waraq-apps/waraq-libs", tag = "v1.0.1-sheetswaraq", version = "0.1.0", default-features = false }
+waraq-stream-codecs = { git = "https://github.com/waraq-apps/waraq-libs", tag = "v1.0.1-sheetswaraq", version = "0.1.0" }
 # Compound files ([MS-CFB]) and password-encrypted OOXML packages ([MS-OFFCRYPTO]).
-craft-cfb = { git = "https://github.com/storytold/craft-libs", rev = "8fa4db64a9bb943520259ea95331a303ba788f21", version = "0.1.0" }
-craft-offcrypto = { git = "https://github.com/storytold/craft-libs", rev = "8fa4db64a9bb943520259ea95331a303ba788f21", version = "0.1.0" }
-craft-ods = { git = "https://github.com/storytold/craft-libs", rev = "8fa4db64a9bb943520259ea95331a303ba788f21", version = "0.1.0" }
+waraq-cfb = { git = "https://github.com/waraq-apps/waraq-libs", tag = "v1.0.1-sheetswaraq", version = "0.1.0" }
+waraq-offcrypto = { git = "https://github.com/waraq-apps/waraq-libs", tag = "v1.0.1-sheetswaraq", version = "0.1.0" }
+waraq-ods = { git = "https://github.com/waraq-apps/waraq-libs", tag = "v1.0.1-sheetswaraq", version = "0.1.0" }
 # OPC zip packages (parts, relationships, the zip writer) under `crates/xlsx/src/package.rs`.
-craft-opc = { git = "https://github.com/storytold/craft-libs", rev = "8fa4db64a9bb943520259ea95331a303ba788f21", version = "0.1.0" }
+waraq-opc = { git = "https://github.com/waraq-apps/waraq-libs", tag = "v1.0.1-sheetswaraq", version = "0.1.0" }
 # Delimited text (CSV, TSV) and SYLK; `crates/xlsx/src/csv.rs` and `crates/engine/src/io/sylk.rs`
 # turn them into workbooks.
-craft-csv = { git = "https://github.com/storytold/craft-libs", rev = "8fa4db64a9bb943520259ea95331a303ba788f21", version = "0.1.0" }
-craft-math = { git = "https://github.com/storytold/craft-libs", rev = "8fa4db64a9bb943520259ea95331a303ba788f21", version = "0.1.0" }
+waraq-csv = { git = "https://github.com/waraq-apps/waraq-libs", tag = "v1.0.1-sheetswaraq", version = "0.1.0" }
+waraq-math = { git = "https://github.com/waraq-apps/waraq-libs", tag = "v1.0.1-sheetswaraq", version = "0.1.0" }
 # The native JSON workbook (`.json`, `.scjson`): read, written, and kept newer macros written back.
-craft-gridcraft-format = { git = "https://github.com/storytold/craft-libs", rev = "8fa4db64a9bb943520259ea95331a303ba788f21", version = "0.1.0" }
+waraq-gridwaraq-format = { git = "https://github.com/waraq-apps/waraq-libs", tag = "v1.0.1-sheetswaraq", version = "0.1.0" }
 # Excel 97-2003 (.xls, BIFF8) workbooks; `crates/xlsx/src/xls.rs` maps them onto the model.
-# SpreadsheetML worksheet/drawing/string/package XML; workbook model mapping stays in gridcraft-xlsx.
-craft-xlsx = { git = "https://github.com/storytold/craft-libs", rev = "8fa4db64a9bb943520259ea95331a303ba788f21", version = "0.1.0" }
-craft-xml = { git = "https://github.com/storytold/craft-libs", rev = "8fa4db64a9bb943520259ea95331a303ba788f21", version = "0.1.0" }
-craft-xls = { git = "https://github.com/storytold/craft-libs", rev = "8fa4db64a9bb943520259ea95331a303ba788f21", version = "0.1.0" }
-craft-drawingml = { git = "https://github.com/storytold/craft-libs", rev = "8fa4db64a9bb943520259ea95331a303ba788f21", version = "0.1.0" }
-craft-mcp-server = { git = "https://github.com/storytold/craft-libs", rev = "8fa4db64a9bb943520259ea95331a303ba788f21", version = "=0.1.0" }
-# Agents in the open window: the ArtCraft Launcher's switch, the connection file and the CLI's live
-# client (`craft-control`, feature `agents`), and the app's link host, control server and Agents page
-# (`craft-automation`, features `agents` and `ui`).
-craft-control = { git = "https://github.com/storytold/craft-libs", rev = "8fa4db64a9bb943520259ea95331a303ba788f21", version = "0.1.0" }
-craft-automation = { git = "https://github.com/storytold/craft-libs", rev = "8fa4db64a9bb943520259ea95331a303ba788f21", version = "0.1.0" }
-craft-nightly = { git = "https://github.com/storytold/craft-libs", rev = "1f6c3a21f85ed96f8fd4ddd5a959d4e1edbedb24", version = "0.1.0" }
+# SpreadsheetML worksheet/drawing/string/package XML; workbook model mapping stays in sheetswaraq-xlsx.
+waraq-xlsx = { git = "https://github.com/waraq-apps/waraq-libs", tag = "v1.0.1-sheetswaraq", version = "0.1.0" }
+waraq-xml = { git = "https://github.com/waraq-apps/waraq-libs", tag = "v1.0.1-sheetswaraq", version = "0.1.0" }
+waraq-xls = { git = "https://github.com/waraq-apps/waraq-libs", tag = "v1.0.1-sheetswaraq", version = "0.1.0" }
+waraq-drawingml = { git = "https://github.com/waraq-apps/waraq-libs", tag = "v1.0.1-sheetswaraq", version = "0.1.0" }
+waraq-mcp-server = { git = "https://github.com/waraq-apps/waraq-libs", tag = "v1.0.1-sheetswaraq", version = "=0.1.0" }
+# Agents in the open window: the Waraq Hub's switch, the connection file and the CLI's live
+# client (`waraq-control`, feature `agents`), and the app's link host, control server and Agents page
+# (`waraq-automation`, features `agents` and `ui`).
+waraq-control = { git = "https://github.com/waraq-apps/waraq-libs", tag = "v1.0.1-sheetswaraq", version = "0.1.0" }
+waraq-automation = { git = "https://github.com/waraq-apps/waraq-libs", tag = "v1.0.1-sheetswaraq", version = "0.1.0" }
+waraq-nightly = { git = "https://github.com/waraq-apps/waraq-libs", tag = "v1.0.1-sheetswaraq", version = "0.1.0" }
 
 # foundation
 thiserror = "2"
@@ -100,16 +100,16 @@ skrifa = { version = "0.44", default-features = false, features = ["std"] }
 # Real font bytes for tests (Ubuntu Light, compiled into epaint).
 epaint_default_fonts = "0.37"
 # One native window per workbook: the window list, Window menu titles and the immediate-viewport
-# driver. Same craft-libs revision as craft-update above.
-craft-window = { version = "0.1.0", git = "https://github.com/storytold/craft-libs", rev = "8fa4db64a9bb943520259ea95331a303ba788f21", default-features = false, features = ["ui"] }
-# The UI runtime GridCraft's egui UI is hosted by (`crates/ui-egui/src/framework.rs`): who the app is
+# driver. Same waraq-libs revision as waraq-update above.
+waraq-window = { version = "0.1.0", git = "https://github.com/waraq-apps/waraq-libs", tag = "v1.0.1-sheetswaraq", default-features = false, features = ["ui"] }
+# The UI runtime SheetsWaraq's egui UI is hosted by (`crates/ui-egui/src/framework.rs`): who the app is
 # to the framework's dialogs, the runtime's key bindings, the theme mode, window placement and the
-# printer controls. Same craft-libs revision as above.
-craft-behavior = { version = "0.1.0", git = "https://github.com/storytold/craft-libs", rev = "8fa4db64a9bb943520259ea95331a303ba788f21" }
-craft-host = { version = "0.1.0", git = "https://github.com/storytold/craft-libs", rev = "8fa4db64a9bb943520259ea95331a303ba788f21" }
-craft-keymap = { version = "0.1.0", git = "https://github.com/storytold/craft-libs", rev = "8fa4db64a9bb943520259ea95331a303ba788f21" }
-craft-theme = { version = "0.1.0", git = "https://github.com/storytold/craft-libs", rev = "8fa4db64a9bb943520259ea95331a303ba788f21" }
-craft-print = { version = "0.1.0", git = "https://github.com/storytold/craft-libs", rev = "8fa4db64a9bb943520259ea95331a303ba788f21", features = ["ui"] }
+# printer controls. Same waraq-libs revision as above.
+waraq-behavior = { version = "0.1.0", git = "https://github.com/waraq-apps/waraq-libs", tag = "v1.0.1-sheetswaraq" }
+waraq-host = { version = "0.1.0", git = "https://github.com/waraq-apps/waraq-libs", tag = "v1.0.1-sheetswaraq" }
+waraq-keymap = { version = "0.1.0", git = "https://github.com/waraq-apps/waraq-libs", tag = "v1.0.1-sheetswaraq" }
+waraq-theme = { version = "0.1.0", git = "https://github.com/waraq-apps/waraq-libs", tag = "v1.0.1-sheetswaraq" }
+waraq-print = { version = "0.1.0", git = "https://github.com/waraq-apps/waraq-libs", tag = "v1.0.1-sheetswaraq", features = ["ui"] }
 
 [workspace.lints.rust]
 unsafe_code = "forbid"
@@ -134,6 +134,7 @@ opt-level = 3
 lto = "thin"
 codegen-units = 16
 debug = 0
+strip = true
 
 # Keep the complete egui family and native event bridge on reviewed fork commits.
 [patch.crates-io]

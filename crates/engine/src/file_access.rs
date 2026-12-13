@@ -2,7 +2,7 @@
 //!
 //! Adapted from Isaac Levine's PR #480 (20bc9432a773689698190e0b32067a7863e0cf22).
 //!
-//! `gridcraft-cli mcp --headless --automation-read-root <dir> --automation-write-root <dir>`
+//! `sheetswaraq-cli mcp --headless --automation-read-root <dir> --automation-write-root <dir>`
 //! confines the files an agent's commands reach (in the open window, the agent folders of its
 //! Agents page apply instead). [`AutomationRoots`] holds the two folders. While they are in
 //! force, every document open and save applies their read or write policy. The checks sit behind
@@ -20,7 +20,7 @@
 //! - Read and write access are separate: a root given alone grants only its own kind of access.
 //!
 //! Roots are in force on a thread inside [`confine`], and in the whole process after
-//! [`confine_process`] (`gridcraft-cli mcp`), except inside [`unconfined`] (what the person at the
+//! [`confine_process`] (`sheetswaraq-cli mcp`), except inside [`unconfined`] (what the person at the
 //! keyboard does). Without roots nothing is checked.
 //!
 //! Native I/O resolves each checked path relative to an open root directory. Opens and atomic
@@ -407,7 +407,7 @@ mod tests {
     fn write_root_may_be_a_subfolder_of_the_read_root() {
         let (base, _) = folders("nested");
         let read = base.join("in");
-        let write = read.join("_artcraft");
+        let write = read.join("_waraq");
         std::fs::create_dir_all(&write).unwrap();
         let roots = AutomationRoots::new(Some(&read), Some(&write)).unwrap().unwrap();
         for path in [read.join("a.csv"), write.join("new.xlsx"), write.join("deeper/new.xlsx")] {
@@ -416,7 +416,7 @@ mod tests {
         for path in [write.clone(), write.join("new.xlsx"), write.join("deeper/new.xlsx")] {
             assert_eq!(roots.check(&s(path), Access::Write), Ok(()));
         }
-        for path in [read.join("a.csv"), read.join("new.xlsx"), read.join("_artcraft2/new.xlsx"), write.join("../new.xlsx")] {
+        for path in [read.join("a.csv"), read.join("new.xlsx"), read.join("_waraq2/new.xlsx"), write.join("../new.xlsx")] {
             assert!(roots.check(&s(path), Access::Write).unwrap_err().contains("outside the write root"));
         }
         assert!(roots.check(&s(base.join("outside/secret.csv")), Access::Read).is_err());

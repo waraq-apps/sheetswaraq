@@ -259,7 +259,7 @@ pub(super) fn translate(text: &str) -> Option<&'static str> {
         "Command\nPalette" => "Bảng\nlệnh",
         "Agent\nControl" => "Điều khiển\ntác tử",
         "Action\nJournal" => "Nhật ký\nthao tác",
-        "About\nGridCraft" => "Giới thiệu\nGridCraft",
+        "About\nSheetsWaraq" => "Giới thiệu\nSheetsWaraq",
         "Share" => "Chia sẻ",
         "Add Chart\nElement" => "Thêm thành phần\nbiểu đồ",
         "Change\nChart Type" => "Đổi kiểu\nbiểu đồ",
@@ -498,7 +498,7 @@ pub(super) fn translate(text: &str) -> Option<&'static str> {
         "Conditional Formatting Rules Manager" => "Trình quản lý quy tắc định dạng có điều kiện",
         "Search Commands" => "Tìm lệnh",
         "Agent Control" => "Điều khiển tác tử",
-        "About GridCraft" => "Giới thiệu về GridCraft",
+        "About SheetsWaraq" => "Giới thiệu về SheetsWaraq",
         "Insert Chart" => "Chèn biểu đồ",
         "Select Data Source" => "Chọn nguồn dữ liệu",
         "Action Journal" => "Nhật ký thao tác",
@@ -702,7 +702,7 @@ pub(super) fn translate(text: &str) -> Option<&'static str> {
         "Contributors" => "Người đóng góp",
         "Models" => "Mô hình",
         "Version {version}" => "Phiên bản {version}",
-        "Join the ArtCraft Discord" => "Tham gia Discord của ArtCraft",
+        "Join the Waraq Discord" => "Tham gia Discord của Waraq",
         "This workbook has no scripts or macros." => "Sổ làm việc này không có tập lệnh hay macro nào.",
         "(unnamed)" => "(chưa đặt tên)",
         "— VBA project (preserved, not run)" => "— Dự án VBA (được bảo toàn, không chạy)",
@@ -779,8 +779,8 @@ pub(super) fn translate(text: &str) -> Option<&'static str> {
         "Distinct Count" => "Đếm riêng biệt",
         "Summarize by Distinct Count" => "Tóm tắt theo Đếm riêng biệt",
         "A calculated field can't use Distinct Count." => "Trường tính toán không thể dùng Đếm riêng biệt.",
-        "This workbook has a PivotTable with a Distinct Count value field. In the .xlsx file it is stored as a plain Count plus a marker that only GridCraft reads, so Excel's Refresh turns it into a plain count." => {
-            "Sổ làm việc này có PivotTable với trường giá trị “Đếm riêng biệt”. Trong tệp .xlsx, trường này được lưu dưới dạng Đếm thông thường cùng một dấu hiệu mà chỉ GridCraft đọc, nên Làm mới trong Excel sẽ biến nó thành đếm thông thường."
+        "This workbook has a PivotTable with a Distinct Count value field. In the .xlsx file it is stored as a plain Count plus a marker that only SheetsWaraq reads, so Excel's Refresh turns it into a plain count." => {
+            "Sổ làm việc này có PivotTable với trường giá trị “Đếm riêng biệt”. Trong tệp .xlsx, trường này được lưu dưới dạng Đếm thông thường cùng một dấu hiệu mà chỉ SheetsWaraq đọc, nên Làm mới trong Excel sẽ biến nó thành đếm thông thường."
         }
         "Sort by" => "Sắp xếp theo",
         "Then by" => "Sau đó theo",
@@ -934,7 +934,7 @@ pub(super) fn translate(text: &str) -> Option<&'static str> {
         "Hide Sheet" => "Ẩn trang tính",
         "Hierarchy & more" => "Phân cấp & khác",
         "Highlighter" => "Bút tô sáng",
-        "How agents drive GridCraft (MCP / control channel)" => "Cách tác tử điều khiển GridCraft (MCP / kênh điều khiển)",
+        "How agents drive SheetsWaraq (MCP / control channel)" => "Cách tác tử điều khiển SheetsWaraq (MCP / kênh điều khiển)",
         "Import a text or CSV file" => "Nhập tệp văn bản hoặc CSV",
         "Insert Function" => "Chèn hàm",
         "Insert Function (⇧F3)" => "Chèn hàm (⇧F3)",

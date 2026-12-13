@@ -2,8 +2,8 @@
 
 use std::sync::Arc;
 
-use gridcraft_core::CellRef;
-use gridcraft_model::{Anchor, Chart, ChartKind, LegendPos, Series, Sheet, Workbook};
+use sheetswaraq_core::CellRef;
+use sheetswaraq_model::{Anchor, Chart, ChartKind, LegendPos, Series, Sheet, Workbook};
 
 use crate::{read_xlsx, write_xlsx};
 

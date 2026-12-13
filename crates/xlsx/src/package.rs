@@ -1,11 +1,11 @@
-//! OPC package access through `craft-opc`: zip parts read against GridCraft's limits,
-//! relationships with GridCraft's `Rel`, part-name resolution, and a deterministic zip writer.
+//! OPC package access through `waraq-opc`: zip parts read against SheetsWaraq's limits,
+//! relationships with SheetsWaraq's `Rel`, part-name resolution, and a deterministic zip writer.
 //! Parts are parsed with this crate's XML reader.
 
 use crate::IoError;
 use crate::xml::{self, El};
 
-pub use craft_opc::{normalize, resolve, split_dir};
+pub use waraq_opc::{normalize, resolve, split_dir};
 
 /// Largest decompressed part accepted.
 pub const MAX_PART: u64 = 512 * 1024 * 1024;
@@ -14,11 +14,11 @@ pub const MAX_TOTAL: u64 = 1024 * 1024 * 1024;
 /// Most entries accepted in the zip directory.
 pub const MAX_ENTRIES: usize = 200_000;
 
-const LIMITS: craft_opc::Limits = craft_opc::Limits::new(MAX_ENTRIES, MAX_PART, MAX_TOTAL);
+const LIMITS: waraq_opc::Limits = waraq_opc::Limits::new(MAX_ENTRIES, MAX_PART, MAX_TOTAL);
 
 pub struct Package<'a> {
-    opc: craft_opc::LazyPackage<'a>,
-    craft: craft_xlsx::Package<'a>,
+    opc: waraq_opc::LazyPackage<'a>,
+    waraq: waraq_xlsx::Package<'a>,
 }
 
 /// A relationship.
@@ -33,9 +33,9 @@ pub struct Rel {
     pub external: bool,
 }
 
-/// GridCraft's wording of a package error.
-fn error(e: craft_opc::Error) -> IoError {
-    use craft_opc::Error as E;
+/// SheetsWaraq's wording of a package error.
+fn error(e: waraq_opc::Error) -> IoError {
+    use waraq_opc::Error as E;
     match e {
         E::Zip(m) | E::Write(m) => IoError::Zip(m),
         E::TooManyEntries { declared, .. } => IoError::TooLarge(format!("{declared} zip entries")),
@@ -47,25 +47,25 @@ fn error(e: craft_opc::Error) -> IoError {
     }
 }
 
-/// GridCraft's wording of a `craft-xlsx` error.
-pub(crate) fn craft_error(e: craft_xlsx::Error) -> IoError {
+/// SheetsWaraq's wording of a `waraq-xlsx` error.
+pub(crate) fn waraq_error(e: waraq_xlsx::Error) -> IoError {
     match e {
-        craft_xlsx::Error::Zip(m) => IoError::Zip(m),
-        craft_xlsx::Error::Xml(m) => IoError::Xml(m),
-        craft_xlsx::Error::Invalid(m) => IoError::Format(m),
-        craft_xlsx::Error::TooLarge(m) => IoError::TooLarge(m),
+        waraq_xlsx::Error::Zip(m) => IoError::Zip(m),
+        waraq_xlsx::Error::Xml(m) => IoError::Xml(m),
+        waraq_xlsx::Error::Invalid(m) => IoError::Format(m),
+        waraq_xlsx::Error::TooLarge(m) => IoError::TooLarge(m),
     }
 }
 
 impl<'a> Package<'a> {
     pub fn open(bytes: &'a [u8]) -> Result<Package<'a>, IoError> {
-        let opc = craft_opc::LazyPackage::open(bytes, &LIMITS).map_err(error)?;
-        let craft = craft_xlsx::Package::open(bytes, &craft_xlsx::Limits::default()).map_err(craft_error)?;
-        Ok(Package { opc, craft })
+        let opc = waraq_opc::LazyPackage::open(bytes, &LIMITS).map_err(error)?;
+        let waraq = waraq_xlsx::Package::open(bytes, &waraq_xlsx::Limits::default()).map_err(waraq_error)?;
+        Ok(Package { opc, waraq })
     }
 
-    pub(crate) fn craft_mut(&mut self) -> &mut craft_xlsx::Package<'a> {
-        &mut self.craft
+    pub(crate) fn waraq_mut(&mut self) -> &mut waraq_xlsx::Package<'a> {
+        &mut self.waraq
     }
 
     /// Every part's (normalized) name, sorted.
@@ -118,7 +118,7 @@ impl<'a> Package<'a> {
 
 /// The first part whose declared unpacked size is over [`MAX_PART`], with that size.
 pub fn oversized_part(bytes: &[u8]) -> Option<(String, u64)> {
-    craft_opc::declared_oversized(bytes, &LIMITS)
+    waraq_opc::declared_oversized(bytes, &LIMITS)
 }
 
 pub(crate) fn prefix(part: &str, e: IoError) -> IoError {
@@ -132,15 +132,15 @@ pub(crate) fn prefix(part: &str, e: IoError) -> IoError {
 
 /// A zip package being written: every entry deflated, with one fixed timestamp.
 pub struct ZipOut {
-    zip: craft_opc::ZipOut,
+    zip: waraq_opc::ZipOut,
 }
 
 impl ZipOut {
     pub fn new() -> ZipOut {
-        ZipOut { zip: craft_opc::ZipOut::new() }
+        ZipOut { zip: waraq_opc::ZipOut::new() }
     }
     pub fn add(&mut self, name: &str, data: &[u8]) -> Result<(), IoError> {
-        self.zip.add(name, data, craft_opc::Compression::Deflate).map_err(error)
+        self.zip.add(name, data, waraq_opc::Compression::Deflate).map_err(error)
     }
     pub fn finish(self) -> Result<Vec<u8>, IoError> {
         self.zip.finish().map_err(error)

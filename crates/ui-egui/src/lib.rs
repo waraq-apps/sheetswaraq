@@ -1,18 +1,20 @@
-//! GridCraft's egui frontend: an Excel-style window (title bar with Quick Access Toolbar,
-//! ribbon, formula bar, grid, sheet tabs, status bar) over `gridcraft-engine`.
+//! SheetsWaraq's egui frontend: an Excel-style window (title bar with Quick Access Toolbar,
+//! ribbon, formula bar, grid, sheet tabs, status bar) over `sheetswaraq-engine`.
 //!
 //! The UI is thin: it reads engine state and acts through [`SheetApp::run`] (engine commands by
 //! id). Everything it can do is also reachable over the control channel ([`control`]).
 #![deny(clippy::unwrap_used, clippy::expect_used, clippy::panic, clippy::unimplemented, clippy::todo, clippy::unreachable)]
 #![forbid(unsafe_code)]
 
-/// GridCraft as craft-update knows it, with its 128 px icon and accent colour: the update
+/// SheetsWaraq as waraq-update knows it, with its 128 px icon and accent colour: the update
 /// prompt shows both, and an AppImage's menu entry gets the icon.
 #[cfg(not(target_arch = "wasm32"))]
-pub const UPDATE_APP: craft_update::app::App = craft_update::app::App {
-    icon_png: Some(include_bytes!("../../../assets/app-icon/hicolor/128x128/apps/ai.storyteller.gridcraft.png")),
+pub const UPDATE_APP: waraq_update::app::App = waraq_update::app::App {
+    developer: "Waraq",
+    bundle_id_override: Some("com.waraqapps.sheetswaraq"),
+    icon_png: Some(include_bytes!("../../../assets/app-icon/hicolor/128x128/apps/com.waraqapps.sheetswaraq.png")),
     accent: Some([0x1f, 0x9d, 0x55]),
-    ..craft_update::suite::GRIDCRAFT
+    ..waraq_update::app::App::new("sheetswaraq", "SheetsWaraq", "Spreadsheets and data", "waraq-apps/sheetswaraq")
 };
 
 #[cfg(not(target_arch = "wasm32"))]
@@ -28,7 +30,7 @@ pub mod code_editor;
 mod combo_menu;
 pub mod control;
 pub mod control_ui;
-mod craft_fonts_policy;
+mod waraq_fonts_policy;
 pub mod credits;
 pub mod dialogs;
 pub mod dnd;
@@ -76,8 +78,8 @@ pub use window_ui::WindowUi;
 
 use std::collections::HashMap;
 
-use gridcraft_engine::core::{CellRef, RangeRef};
-use gridcraft_engine::{Session, UiRequest};
+use sheetswaraq_engine::core::{CellRef, RangeRef};
+use sheetswaraq_engine::{Session, UiRequest};
 use serde::{Deserialize, Serialize};
 use serde_json::{Value as Json, json};
 
@@ -227,7 +229,7 @@ impl UiState {
 }
 
 /// A dismissible bar under the ribbon, in the spirit of Excel's message bar. Used to tell the
-/// user what an opened file carried that GridCraft handled differently (e.g. preserved macros).
+/// user what an opened file carried that SheetsWaraq handled differently (e.g. preserved macros).
 #[derive(Clone, Debug, PartialEq)]
 pub struct Notice {
     pub text: String,
@@ -244,12 +246,12 @@ pub struct Perf {
     last: f64,
 }
 
-/// The folders an agent's requests may use (`gridcraft_engine::file_access`).
+/// The folders an agent's requests may use (`sheetswaraq_engine::file_access`).
 #[cfg(not(target_arch = "wasm32"))]
-pub(crate) type AgentRoots = std::sync::Arc<gridcraft_engine::file_access::AutomationRoots>;
+pub(crate) type AgentRoots = std::sync::Arc<sheetswaraq_engine::file_access::AutomationRoots>;
 /// Each open workbook by document uid, to tell later which ones changed.
 #[cfg(not(target_arch = "wasm32"))]
-pub(crate) type WorkbookSnapshot = Vec<(u64, std::sync::Arc<gridcraft_engine::model::Workbook>)>;
+pub(crate) type WorkbookSnapshot = Vec<(u64, std::sync::Arc<sheetswaraq_engine::model::Workbook>)>;
 
 pub struct SheetApp {
     pub session: Session,
@@ -284,7 +286,7 @@ pub struct SheetApp {
     /// without reaching input handling, so the hook must offer the same step again.
     pub(crate) synthetic_injected_at_pass: Option<u64>,
     pub control_rx: Option<std::sync::mpsc::Receiver<ControlRequest>>,
-    /// Agents in this window through the ArtCraft Launcher's switch; `None` without a settings
+    /// Agents in this window through the Waraq Hub's switch; `None` without a settings
     /// folder, in a nightly and in tests.
     #[cfg(not(target_arch = "wasm32"))]
     pub agents: Option<agents::Agents>,
@@ -292,11 +294,11 @@ pub struct SheetApp {
     /// applied: the app's passes run confined to them until that input is gone
     /// (`control::poll_agents`).
     #[cfg(not(target_arch = "wasm32"))]
-    pub agent_input: Option<std::sync::Arc<gridcraft_engine::file_access::AutomationRoots>>,
+    pub agent_input: Option<std::sync::Arc<sheetswaraq_engine::file_access::AutomationRoots>>,
     /// Workbooks an agent changed since they were last saved, with that agent's folders: AutoSave
     /// writes them only inside those folders (`autosave`).
     #[cfg(not(target_arch = "wasm32"))]
-    pub agent_changed: std::collections::HashMap<u64, std::sync::Arc<gridcraft_engine::file_access::AutomationRoots>>,
+    pub agent_changed: std::collections::HashMap<u64, std::sync::Arc<sheetswaraq_engine::file_access::AutomationRoots>>,
     /// Each workbook as it was when the agent's queued input last started a frame, to see what
     /// that input changed.
     #[cfg(not(target_arch = "wasm32"))]
@@ -346,21 +348,21 @@ pub struct SheetApp {
     /// current input instead of reusing a stale recorded value.
     pub(crate) capture_geometry_from_raw: bool,
     /// The floating object selected on the sheet (chart, picture, shape, equation or slicer).
-    pub selected_object: Option<gridcraft_engine::model::ObjRef>,
+    pub selected_object: Option<sheetswaraq_engine::model::ObjRef>,
     /// Rendered charts kept between frames ([`chartcache`]).
     pub(crate) chart_cache: std::sync::Mutex<chartcache::ChartCache>,
-    /// The system clipboard's text when GridCraft last copied without publishing to it (a
+    /// The system clipboard's text when SheetsWaraq last copied without publishing to it (a
     /// control-channel or MCP `edit.copy`/`edit.cut`). While the system clipboard still holds this
-    /// text, GridCraft's copy is the newer one and Paste uses it.
+    /// text, SheetsWaraq's copy is the newer one and Paste uses it.
     clipboard_text_at_copy: Option<String>,
-    /// The system clipboard's text right after GridCraft's last cut (the published text, or the
+    /// The system clipboard's text right after SheetsWaraq's last cut (the published text, or the
     /// text noted for an unpublished cut); `None` after a copy, or once the clipboard is seen
     /// holding other text. Once the cut has been pasted, Paste leaves this text alone.
     cut_text: Option<String>,
     /// Save losses the user said yes to, per document uid: saving asks again only about others.
-    accepted_losses: std::collections::HashMap<u64, gridcraft_engine::cmd::file::SaveLosses>,
+    accepted_losses: std::collections::HashMap<u64, sheetswaraq_engine::cmd::file::SaveLosses>,
     /// The losses AutoSave last held back for, per document uid, so it says so once.
-    held_losses: std::collections::HashMap<u64, gridcraft_engine::cmd::file::SaveLosses>,
+    held_losses: std::collections::HashMap<u64, sheetswaraq_engine::cmd::file::SaveLosses>,
     /// What follows the save being run, until a question holds that save back and takes it along.
     after_save: Option<state::AfterSave>,
     /// A run of Tabs: (doc uid, sheet, column it started in, cell the last Tab landed on).
@@ -396,11 +398,11 @@ pub struct SheetApp {
     /// The update check, the startup prompt and a running self-update (desktop only).
     #[cfg(not(target_arch = "wasm32"))]
     updates_rt: updates_ui::Runtime,
-    /// The framework dialogs GridCraft keeps as values (the update dialogs), run once per frame
-    /// after GridCraft's own UI in the root window's pass.
-    pub framework_dialogs: craft_ui::dialog::DialogHost,
-    /// Who GridCraft is to the framework's dialogs.
-    framework_host: std::sync::Arc<craft_host::Host>,
+    /// The framework dialogs SheetsWaraq keeps as values (the update dialogs), run once per frame
+    /// after SheetsWaraq's own UI in the root window's pass.
+    pub framework_dialogs: waraq_ui::dialog::DialogHost,
+    /// Who SheetsWaraq is to the framework's dialogs.
+    framework_host: std::sync::Arc<waraq_host::Host>,
 }
 
 /// Strips the engine's error prefixes for message boxes.
@@ -430,7 +432,7 @@ mod viewport_command_tests {
     #[test]
     fn window_commands_queue_viewport_commands_without_a_workbook() {
         use egui::ViewportCommand;
-        let mut a = crate::SheetApp::new(gridcraft_engine::Session::new(), crate::Services::default());
+        let mut a = crate::SheetApp::new(sheetswaraq_engine::Session::new(), crate::Services::default());
         for (id, params, expected) in [
             ("ui.window.minimize", serde_json::json!({}), ViewportCommand::Minimized(true)),
             ("ui.window.maximize", serde_json::json!({"on": true}), ViewportCommand::Maximized(true)),

@@ -1,26 +1,26 @@
-//! The shared strict test harness: bundled faces plus the pinned craft-fonts input, never the
+//! The shared strict test harness: bundled faces plus the pinned waraq-fonts input, never the
 //! host's installed fonts.
 //!
 //! `egui_kittest` keeps `MissingGlyphPolicy::Panic` and accessibility checks on. The production
 //! font set probes system fonts for scripts a workstation may lack; the suite must not, or a
-//! minimal CI image would fail for a reason unrelated to the change under test. `CRAFT_FONTS_DIR`
+//! minimal CI image would fail for a reason unrelated to the change under test. `WARAQ_FONTS_DIR`
 //! is the pinned input (never a font copy in this repository); without it only egui's bundled
 //! faces are installed and the non-Latin language cases are skipped explicitly in the one test
 //! that renders every catalog.
 
 use egui_kittest::HarnessBuilder;
-use gridcraft_engine::Session;
-use gridcraft_ui_egui::{Services, SheetApp};
+use sheetswaraq_engine::Session;
+use sheetswaraq_ui_egui::{Services, SheetApp};
 
 pub type Harness = egui_kittest::Harness<'static, SheetApp>;
 
-/// A kittest builder with the UI runtime, the deterministic font set and GridCraft's visuals
+/// A kittest builder with the UI runtime, the deterministic font set and SheetsWaraq's visuals
 /// installed.
 pub fn builder<State>() -> HarnessBuilder<State> {
     egui_kittest::Harness::builder().with_context_setup(|ctx| {
-        gridcraft_ui_egui::framework::install_headless(ctx);
-        craft_ui::fonts::load(ctx, gridcraft_ui_egui::theme::pinned_font_definitions());
-        gridcraft_ui_egui::theme::apply(ctx, false);
+        sheetswaraq_ui_egui::framework::install_headless(ctx);
+        waraq_ui::fonts::load(ctx, sheetswaraq_ui_egui::theme::pinned_font_definitions());
+        sheetswaraq_ui_egui::theme::apply(ctx, false);
     })
 }
 

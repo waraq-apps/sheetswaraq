@@ -375,7 +375,7 @@
     ]
   },
   "theme": {
-    "name": "Craft",
+    "name": "Waraq",
     "colors": [
       16777215,
       0,
@@ -412,7 +412,7 @@
   "props": {
     "title": "",
     "subject": "",
-    "author": "GridCraft User",
+    "author": "SheetsWaraq User",
     "company": "",
     "keywords": "",
     "description": ""

@@ -1,0 +1,233 @@
+# SheetsWaraq: the only workflow of this fork. Tests, then the Windows x64 portable zip, released as
+# v<version>-waraq.<N> (N = one more than the highest published revision of that version) only when
+# the tests, the build and the word gate passed, and only for a hand-started run or a commit marked
+# [release]. No MSI, no code signing.
+name: Build Windows (SheetsWaraq)
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths-ignore: ["README.md", "Cargo.lock"]
+
+concurrency:
+  group: build-windows-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  CARGO_TERM_COLOR: always
+  CARGO_INCREMENTAL: "0"
+  WARAQ_FONTS_REF: 37827adc41fd165f9a9234ac40f94dbad353aa69
+
+jobs:
+  tests:
+    name: tests
+    runs-on: ubuntu-24.04
+    timeout-minutes: 180
+    permissions:
+      contents: read
+    env:
+      # No debug info or symbols in the test binaries: linking them otherwise exhausts the runner.
+      CARGO_PROFILE_TEST_DEBUG: "0"
+      CARGO_PROFILE_DEV_DEBUG: "0"
+      CARGO_PROFILE_TEST_STRIP: symbols
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          repository: storytold/craft-fonts
+          ref: ${{ env.WARAQ_FONTS_REF }}
+          path: waraq-fonts
+          persist-credentials: false
+      - name: Free disk space and install system libraries
+        run: |
+          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc
+          sudo apt-get update
+          sudo apt-get install -y pkg-config libxkbcommon-dev libwayland-dev libx11-dev libxcb1-dev \
+            libxcursor-dev libxrandr-dev libxi-dev libgtk-3-dev libfontconfig1-dev libfreetype-dev \
+            mesa-vulkan-drivers libgl1-mesa-dev
+      - name: Add IBM Plex Sans Arabic to the fonts
+        shell: bash
+        run: bash .github/waraq-fonts.sh waraq-fonts
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+        with:
+          shared-key: sheetswaraq
+          key: tests
+          cache-on-failure: true
+      - uses: taiki-e/install-action@v2
+        with:
+          tool: nextest@0.9.150
+      - name: Tests
+        env:
+          WARAQ_FONTS_DIR: ${{ github.workspace }}/waraq-fonts
+          WARAQ_FONTS_REQUIRED: "1"
+        run: cargo nextest run --no-fail-fast
+      - name: Arabic interface screenshots
+        if: ${{ !cancelled() }}
+        env:
+          WARAQ_FONTS_DIR: ${{ github.workspace }}/waraq-fonts
+          WARAQ_FONTS_REQUIRED: "1"
+          WARAQ_OUT: ${{ runner.temp }}/arabic
+        run: |
+          mkdir -p "$WARAQ_OUT"
+          cargo test -p sheetswaraq-ui-egui --test waraq_arabic_render -- --ignored --nocapture
+      - uses: actions/upload-artifact@v4
+        if: ${{ !cancelled() }}
+        with:
+          name: arabic-screens
+          path: ${{ runner.temp }}/arabic
+          if-no-files-found: warn
+          retention-days: 3
+
+  build:
+    name: Windows x64 portable
+    runs-on: windows-latest
+    timeout-minutes: 180
+    permissions:
+      contents: read
+    outputs:
+      name: ${{ steps.pack.outputs.name }}
+      tag: ${{ steps.pack.outputs.tag }}
+      sha: ${{ steps.pack.outputs.sha }}
+      size: ${{ steps.pack.outputs.size }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          repository: storytold/craft-fonts
+          ref: ${{ env.WARAQ_FONTS_REF }}
+          path: waraq-fonts
+          persist-credentials: false
+      - name: Add IBM Plex Sans Arabic to the fonts
+        shell: bash
+        run: bash .github/waraq-fonts.sh waraq-fonts
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: x86_64-pc-windows-msvc
+      - uses: Swatinem/rust-cache@v2
+        with:
+          shared-key: sheetswaraq
+          cache-on-failure: true
+      - name: Build (release, static CRT)
+        shell: pwsh
+        env:
+          WARAQ_FONTS_DIR: ${{ github.workspace }}\waraq-fonts
+          WARAQ_FONTS_REQUIRED: "1"
+          SHEETSWARAQ_BUILD_CHANNEL: stable
+          SHEETSWARAQ_REQUIRE_WINRES: "1"
+          SHEETSWARAQ_BUILD_SHA: ${{ github.sha }}
+        run: |
+          # No build machine paths in the programs.
+          $cargoHome = if ($env:CARGO_HOME) { $env:CARGO_HOME } else { "$env:USERPROFILE\.cargo" }
+          $env:CARGO_TARGET_X86_64_PC_WINDOWS_MSVC_RUSTFLAGS = "-C target-feature=+crt-static --remap-path-prefix=$cargoHome=deps --remap-path-prefix=$env:GITHUB_WORKSPACE=src"
+          $env:SHEETSWARAQ_BUILD_DATE = (Get-Date).ToUniversalTime().ToString('yyyy-MM-dd')
+          cargo build --release -p sheetswaraq -p sheetswaraq-cli --target x86_64-pc-windows-msvc
+          if ($LASTEXITCODE -ne 0) { throw "cargo build failed" }
+      - name: Package portable zip
+        id: pack
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $inPkg = $false; $Version = $null
+          foreach ($line in Get-Content Cargo.toml) {
+            if ($line -match '^\s*\[') { $inPkg = ($line.Trim() -eq '[workspace.package]'); continue }
+            if ($inPkg -and $line -match '^\s*version\s*=\s*"([^"]+)"') { $Version = $Matches[1]; break }
+          }
+          if (-not $Version) { throw 'no workspace version' }
+          $pattern = "^v$([regex]::Escape($Version))-waraq\.(\d+)$"
+          $tags = @(gh api "repos/$env:GITHUB_REPOSITORY/releases?per_page=100" --jq '.[].tag_name')
+          if ($LASTEXITCODE -ne 0) { throw 'could not list the releases' }
+          $last = 0
+          foreach ($t in $tags) { if ($t -match $pattern -and [int]$Matches[1] -gt $last) { $last = [int]$Matches[1] } }
+          $Revision = $last + 1
+          $Tag = "v$Version-waraq.$Revision"
+          $Bin = "target\x86_64-pc-windows-msvc\release"
+          $info = (Get-Item (Join-Path $Bin 'sheetswaraq.exe')).VersionInfo
+          Write-Output "ProductName: $($info.ProductName)  Company: $($info.CompanyName)  Copyright: $($info.LegalCopyright)"
+          if ($info.ProductName -ne 'SheetsWaraq') { throw "unexpected ProductName $($info.ProductName)" }
+          $Name = "SheetsWaraq-$Version-waraq.$Revision-windows-x64-portable"
+          $Dir = Join-Path 'dist' $Name
+          New-Item -ItemType Directory -Force -Path $Dir | Out-Null
+          Copy-Item (Join-Path $Bin 'sheetswaraq.exe') (Join-Path $Dir 'SheetsWaraq.exe')
+          Copy-Item (Join-Path $Bin 'sheetswaraq-cli.exe') (Join-Path $Dir 'sheetswaraq-cli.exe')
+          Copy-Item README.md $Dir
+          # Every licence text, unchanged, in licenses\.
+          $Licences = Join-Path $Dir 'licenses'
+          New-Item -ItemType Directory -Force -Path $Licences | Out-Null
+          foreach ($f in 'LICENSE-MIT', 'LICENSE-APACHE', 'NOTICE', 'ATTRIBUTION.md') { Copy-Item $f $Licences }
+          foreach ($ofl in Get-ChildItem -Path 'waraq-fonts\fonts\*\OFL.txt') {
+            Copy-Item $ofl.FullName (Join-Path $Licences "OFL-$($ofl.Directory.Name).txt")
+          }
+          python -X utf8 packaging\waraq\third-party-notices.py (Join-Path $Licences 'THIRD-PARTY-NOTICES.txt')
+          if ($LASTEXITCODE -ne 0) { throw 'third-party notices failed' }
+          & (Join-Path $Dir 'sheetswaraq-cli.exe') --version
+          if ($LASTEXITCODE -ne 0) { throw 'sheetswaraq-cli --version failed' }
+          $Zip = "dist\$Name.zip"
+          Compress-Archive -Path $Dir -DestinationPath $Zip
+          $Sha = (Get-FileHash -Algorithm SHA256 $Zip).Hash.ToLowerInvariant()
+          $Size = (Get-Item $Zip).Length
+          Get-ChildItem $Dir | Format-Table Name, Length
+          Write-Output "$Name.zip  $Size bytes  sha256 $Sha"
+          "zip=$Zip" >> $env:GITHUB_OUTPUT
+          "name=$Name" >> $env:GITHUB_OUTPUT
+          "tag=$Tag" >> $env:GITHUB_OUTPUT
+          "sha=$Sha" >> $env:GITHUB_OUTPUT
+          "size=$Size" >> $env:GITHUB_OUTPUT
+      # The owner's rule: the old name may appear only in the licence texts (bytes and UTF-16).
+      - name: Forbidden word gate
+        shell: pwsh
+        env:
+          PACKAGE: ${{ steps.pack.outputs.name }}
+        run: ./packaging/waraq/word-gate.ps1 -Package (Join-Path 'dist' $env:PACKAGE)
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ${{ steps.pack.outputs.name }}
+          path: ${{ steps.pack.outputs.zip }}
+          if-no-files-found: error
+          retention-days: 1
+      - uses: actions/upload-artifact@v4
+        with:
+          name: cargo-lock
+          path: Cargo.lock
+          retention-days: 1
+
+  # Publishes only when the build AND the tests passed.
+  release:
+    name: GitHub release
+    needs: [build, tests]
+    if: github.event_name == 'workflow_dispatch' || contains(github.event.head_commit.message, '[release]')
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: ${{ needs.build.outputs.name }}
+          path: dist
+      - name: Create release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          NAME: ${{ needs.build.outputs.name }}
+          TAG: ${{ needs.build.outputs.tag }}
+          SHA256: ${{ needs.build.outputs.sha }}
+          SIZE: ${{ needs.build.outputs.size }}
+        run: |
+          set -euo pipefail
+          zip="dist/$NAME.zip"
+          echo "$SHA256  $zip" | sha256sum -c -
+          {
+            echo "SheetsWaraq portable build for Windows x64."
+            echo
+            echo "- File: \`$NAME.zip\` ($SIZE bytes)"
+            echo "- SHA-256: \`$SHA256\`"
+            echo "- Commit: $GITHUB_SHA"
+            echo "- Not code-signed."
+          } > notes.md
+          gh release create "$TAG" "$zip" --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --title "SheetsWaraq $TAG" --notes-file notes.md

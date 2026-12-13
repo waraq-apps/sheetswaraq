@@ -1,4 +1,4 @@
-//! GridCraft file formats: XLSX (transitional and strict) and CSV import/export, plus XLSB and ODS data import
+//! SheetsWaraq file formats: XLSX (transitional and strict) and CSV import/export, plus XLSB and ODS data import
 //! and legacy Excel 97-2003 `.xls` (BIFF8) import, and password-encrypted workbooks (Agile and Standard encryption).
 //!
 //! Clean-room implementation from ECMA-376 / ISO/IEC 29500 and observed behaviour. All entry
@@ -44,8 +44,8 @@ mod xml;
 #[cfg(test)]
 mod tests;
 
-use gridcraft_core::DateSystem;
-use gridcraft_model::Workbook;
+use sheetswaraq_core::DateSystem;
+use sheetswaraq_model::Workbook;
 
 pub use crypto::{DecryptError, check_encryption, decrypt};
 pub use csv::{MAX_CSV_BYTES, decode_text, read_csv, read_csv_with_report, write_csv, write_csv_limited, write_csv_with_min_columns, write_tsv};
@@ -279,7 +279,7 @@ pub fn sniff(bytes: &[u8]) -> Format {
     // CFB/OLE2 compound file: a password-protected workbook when it holds an encryption
     // stream, an Excel 97-2003 workbook when it holds a workbook stream, otherwise another
     // legacy binary (.doc…).
-    if bytes.starts_with(&craft_cfb::SIGNATURE) {
+    if bytes.starts_with(&waraq_cfb::SIGNATURE) {
         return if crypto::is_encrypted(bytes) {
             Format::Encrypted
         } else if xls::is_xls(bytes) {

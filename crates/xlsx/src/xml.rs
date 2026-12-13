@@ -3,8 +3,8 @@
 
 use std::fmt::Write as _;
 
-use gridcraft_core::MAX_CELL_CHARS;
-use gridcraft_model::{PhoneticProps, PhoneticRun, PhoneticString};
+use sheetswaraq_core::MAX_CELL_CHARS;
+use sheetswaraq_model::{PhoneticProps, PhoneticRun, PhoneticString};
 use quick_xml::Reader;
 use quick_xml::XmlVersion;
 use quick_xml::events::{BytesStart, Event};
@@ -272,7 +272,7 @@ pub fn first_start(xml: &[u8], local_name: &str) -> Option<El> {
 /// its own allowance (`("phoneticPr", 1)`: the one phonetic properties element a shared string may
 /// carry; `("code", 1)`: the one code a Python script holds), so a name that is not listed is one
 /// the schema does not know: such a name is admitted once, and no more than
-/// [`MAX_UNLISTED_CHILD_NAMES`] of them at all. So a crafted part cannot grow one streamed element
+/// [`MAX_UNLISTED_CHILD_NAMES`] of them at all. So a built part cannot grow one streamed element
 /// without bound through any name, nor make the counting itself slow, nor use up a listed name's
 /// allowance with another name (an unknown child whose own descendants fill the element cap can
 /// still leave no room for what follows it): a child past its allowance is kept out of the tree
@@ -650,9 +650,9 @@ fn stream(xml: &[u8], how: Streaming<'_>, cb: &mut dyn FnMut(El) -> Result<(), I
 // ---------------------------------------------------------------- writing helpers
 
 // XML escaping and SpreadsheetML strings are shared; phonetic/model mapping stays here.
-pub use craft_xml::{esc, esc_attr};
+pub use waraq_xml::{esc, esc_attr};
 #[cfg(test)]
-use craft_xml::{is_xml_char, push_esc};
+use waraq_xml::{is_xml_char, push_esc};
 
 /// Appends `n` in decimal.
 pub fn push_u64(o: &mut String, mut n: u64) {
@@ -673,9 +673,9 @@ pub fn push_u64(o: &mut String, mut n: u64) {
     }
 }
 
-/// Appends the `A1`-style text of `c` ([`gridcraft_core::CellRef::a1`]).
+/// Appends the `A1`-style text of `c` ([`sheetswaraq_core::CellRef::a1`]).
 #[cfg(test)]
-fn push_a1(o: &mut String, c: gridcraft_core::CellRef) {
+fn push_a1(o: &mut String, c: sheetswaraq_core::CellRef) {
     let mut letters = [0u8; 8];
     let mut i = letters.len();
     let mut n = u64::from(c.col) + 1;
@@ -693,7 +693,7 @@ fn push_a1(o: &mut String, c: gridcraft_core::CellRef) {
 }
 
 // Existing call sites and regression coverage use the production shared codec.
-pub use craft_xlsx::{decode_xstring, encode_xstring};
+pub use waraq_xlsx::{decode_xstring, encode_xstring};
 
 /// `<t>` element with `xml:space="preserve"` when needed.
 pub fn t_el(s: &str) -> String {
@@ -716,7 +716,7 @@ pub fn t_el(s: &str) -> String {
 pub fn si_body(text: &str, phonetic: Option<&PhoneticString>) -> String {
     let mut s = t_el(text);
     let Some(p) = phonetic else { return s };
-    // The model is public and restored from GridCraft JSON too, so the reader's checks are not the
+    // The model is public and restored from SheetsWaraq JSON too, so the reader's checks are not the
     // only way data gets here: validate again and write only what the schema allows (§18.4.6: an
     // `sb` before `eb`, both inside the base text, a non-empty reading; §18.18.56/57: a known enum
     // value). Damaged data is dropped, never written back invalid.
@@ -1238,7 +1238,7 @@ mod tests {
     /// (`CellRef::a1`, `to_string`, the `num` formula and the `esc` character loop) write.
     #[test]
     fn appending_helpers_match_the_allocating_spellings() {
-        use gridcraft_core::{CellRef, MAX_COLS, MAX_ROWS};
+        use sheetswaraq_core::{CellRef, MAX_COLS, MAX_ROWS};
         for c in [
             CellRef::new(0, 0),
             CellRef::new(9, 25),

@@ -62,13 +62,13 @@ pub(super) fn options(app: &mut SheetApp, ui: &mut Ui) {
 }
 
 /// The Agents section: the shared Agents page over the saved agent settings, with the suite's
-/// `AI-MCP` flag (the ArtCraft Launcher's switch decides; the page has no switch of its own).
-/// A change runs `options.agents`, which saves it where `gridcraft-cli mcp` reads it.
+/// `AI-MCP` flag (the Waraq Hub's switch decides; the page has no switch of its own).
+/// A change runs `options.agents`, which saves it where `sheetswaraq-cli mcp` reads it.
 #[cfg(not(target_arch = "wasm32"))]
 fn agents_options(app: &mut SheetApp, ui: &mut Ui, lang: Language) {
-    use craft_automation::agents::AgentSettings;
-    use craft_automation::ui::agents::AgentsPage;
-    use craft_ui::patterns::preferences::SettingsDraft;
+    use waraq_automation::agents::AgentSettings;
+    use waraq_automation::ui::agents::AgentsPage;
+    use waraq_ui::patterns::preferences::SettingsDraft;
     const PAGE: &str = "integrations";
     let Some(agents) = app.agents.as_ref().filter(|a| a.mcp_flag()) else { return };
     let (settings, status) = (agents.settings().clone(), agents.status().clone());
@@ -130,8 +130,8 @@ fn general_options(app: &mut SheetApp, ui: &mut Ui, lang: Language) {
 }
 
 /// The calculation mode, and iterative calculation, of the active workbook.
-fn calc_options(app: &mut SheetApp, ui: &mut Ui, lang: Language, calc: &gridcraft_engine::model::CalcSettings) {
-    use gridcraft_engine::model::CalcMode;
+fn calc_options(app: &mut SheetApp, ui: &mut Ui, lang: Language, calc: &sheetswaraq_engine::model::CalcSettings) {
+    use sheetswaraq_engine::model::CalcMode;
     for (mode, id, label) in [
         (CalcMode::Automatic, "automatic", "Automatic"),
         (CalcMode::AutomaticExceptTables, "automaticExceptTables", "Automatic Except for Data Tables"),
@@ -153,7 +153,7 @@ fn calc_options(app: &mut SheetApp, ui: &mut Ui, lang: Language, calc: &gridcraf
 }
 
 /// Maximum Iterations and Maximum Change, live only while iterative calculation is on.
-fn iteration_options(app: &mut SheetApp, ui: &mut Ui, lang: Language, calc: &gridcraft_engine::model::CalcSettings, iterative: bool) {
+fn iteration_options(app: &mut SheetApp, ui: &mut Ui, lang: Language, calc: &sheetswaraq_engine::model::CalcSettings, iterative: bool) {
     ui.add_enabled_ui(iterative, |ui| {
         ui.horizontal(|ui| {
             ui.add_space(24.0);
@@ -200,18 +200,18 @@ fn iteration_options(app: &mut SheetApp, ui: &mut Ui, lang: Language, calc: &gri
 /// committed the field is consumed so it doesn't also dismiss the message box in this frame.
 fn refuse(app: &mut SheetApp, ui: &mut Ui, text: &str) {
     ui.input_mut(|i| i.consume_key(Modifiers::NONE, Key::Enter));
-    app.message = Some(("GridCraft".into(), app.ui.language.tr(text).into()));
+    app.message = Some(("SheetsWaraq".into(), app.ui.language.tr(text).into()));
 }
 
 /// Maximum Iterations as typed: a whole number from 1 to 32767, or `None` (Excel refuses others).
 fn parse_max_iterations(text: &str) -> Option<u32> {
     let n = text.trim().parse::<u32>().ok()?;
-    (1..=gridcraft_engine::model::CalcSettings::MAX_ITERATIONS).contains(&n).then_some(n)
+    (1..=sheetswaraq_engine::model::CalcSettings::MAX_ITERATIONS).contains(&n).then_some(n)
 }
 
 /// Maximum Change as typed: a finite number of 0 or more, or `None`. The interface's decimal
 /// separator is accepted as well as a dot.
-fn parse_max_change(text: &str, locale: gridcraft_engine::formula::FormulaLocale) -> Option<f64> {
+fn parse_max_change(text: &str, locale: sheetswaraq_engine::formula::FormulaLocale) -> Option<f64> {
     let d = text.trim().replace(locale.decimal_separator(), ".").parse::<f64>().ok()?;
     (d.is_finite() && d >= 0.0).then_some(d)
 }

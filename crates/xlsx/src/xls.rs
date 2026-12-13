@@ -1,18 +1,18 @@
-//! Legacy Excel 97-2003 `.xls` (BIFF8) import. `craft-xls` reads the file (the compound file,
+//! Legacy Excel 97-2003 `.xls` (BIFF8) import. `waraq-xls` reads the file (the compound file,
 //! the Workbook stream, cells, formulas as text, formats, layout and names); this module maps
-//! its workbook onto GridCraft's model: formulas parsed, Excel's implicit `@` for legacy
+//! its workbook onto SheetsWaraq's model: formulas parsed, Excel's implicit `@` for legacy
 //! formulas, widths and heights in pixels, formats interned as styles, sheet-name rules, the
-//! sheet the workbook opens on, print areas and titles, and the warnings worded for GridCraft.
+//! sheet the workbook opens on, print areas and titles, and the warnings worded for SheetsWaraq.
 //!
 //! Every formula in the file is a legacy (pre-dynamic-array) one, so it is read with Excel's
 //! implicit `@` (see `array_formula.rs`), like an `.xlsx` formula saved without `cm`.
 
 use std::sync::Arc;
 
-use craft_xls as x;
-use gridcraft_core::{CellError, CellRef, DateSystem, RangeRef, Value};
-use gridcraft_model::style::Protection;
-use gridcraft_model::{
+use waraq_xls as x;
+use sheetswaraq_core::{CellError, CellRef, DateSystem, RangeRef, Value};
+use sheetswaraq_model::style::Protection;
+use sheetswaraq_model::{
     Alignment, BorderLine, BorderStyle, Borders, CalcMode, CalcSettings, Cell, CfOperator, Color, DefinedName, ErrorStyle, Fill, Font, Formula,
     HAlign, LineInfo, NumFmt, PatternType, Sheet, Style, StyleId, StyleTable, Underline, VAlign, Validation, ValidationKind, VertAlign, Visibility,
     Workbook,
@@ -27,7 +27,7 @@ pub(crate) fn invalid(msg: impl Into<String>) -> IoError {
 
 /// The message for an encrypted workbook (a FilePass record).
 const ENCRYPTED: &str =
-    "this .xls workbook is password-protected (encrypted). GridCraft can't open encrypted .xls files; remove the password in Excel and try again.";
+    "this .xls workbook is password-protected (encrypted). SheetsWaraq can't open encrypted .xls files; remove the password in Excel and try again.";
 
 /// Whether the bytes are a compound file holding an Excel workbook stream (BIFF8 `Workbook`
 /// or BIFF5 `Book`).
@@ -57,7 +57,7 @@ fn error(e: x::Error) -> IoError {
     }
 }
 
-/// GridCraft's wording of what the read skipped.
+/// SheetsWaraq's wording of what the read skipped.
 fn warning(w: &x::Warning) -> String {
     use x::Warning as W;
     match w {
@@ -114,7 +114,7 @@ pub(crate) fn read_xls_budgeted(bytes: &[u8], limits: x::Limits, functions: Func
     }
     let mut unparsed = false;
     for s in &book.sheets {
-        // Report rules craft-xls kept that the adapter cannot represent. craft-xls already warns
+        // Report rules waraq-xls kept that the adapter cannot represent. waraq-xls already warns
         // about records it could not decode.
         for (dropped, skipped) in [
             (!s.conditional_formats.is_empty(), x::Warning::ConditionalFormattingSkipped),
@@ -128,7 +128,7 @@ pub(crate) fn read_xls_budgeted(bytes: &[u8], limits: x::Limits, functions: Func
         wb.sheets.push(Arc::new(sheet));
     }
     if unparsed {
-        report.warn("Some formulas use syntax GridCraft can't parse yet; their saved results were kept as values.");
+        report.warn("Some formulas use syntax SheetsWaraq can't parse yet; their saved results were kept as values.");
     }
     wb.calc = calc_of(&book.calc);
     wb.calc.precision_as_displayed = book.precision_as_displayed;
@@ -195,7 +195,7 @@ fn calc_of(c: &x::Calc) -> CalcSettings {
     calc
 }
 
-/// One worksheet. `unparsed` is set when a formula's text is one GridCraft can't parse: the cell
+/// One worksheet. `unparsed` is set when a formula's text is one SheetsWaraq can't parse: the cell
 /// keeps its saved result.
 fn sheet_of(s: &x::Sheet, styles: &[StyleId], unparsed: &mut bool) -> Sheet {
     let style = |f: Option<u16>| f.and_then(|i| styles.get(usize::from(i)).copied()).unwrap_or(StyleId::DEFAULT);
@@ -227,7 +227,7 @@ fn sheet_of(s: &x::Sheet, styles: &[StyleId], unparsed: &mut bool) -> Sheet {
         let px = col_width_to_px(f64::from(c.width) / 256.0);
         let info = LineInfo {
             size: (c.custom_width || px != sheet.default_col_width).then_some(px),
-            // fUserSet. craft-xls does not expose fBestFit, so a width AutoFit stored with both
+            // fUserSet. waraq-xls does not expose fBestFit, so a width AutoFit stored with both
             // flags also counts as set by hand here (#1077).
             custom: c.custom_width,
             hidden: c.hidden,

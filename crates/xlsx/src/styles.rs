@@ -4,8 +4,8 @@
 use std::collections::{HashMap, HashSet};
 use std::fmt::Write as _;
 
-use gridcraft_model::style::{DxfStated, Protection};
-use gridcraft_model::{
+use sheetswaraq_model::style::{DxfStated, Protection};
+use sheetswaraq_model::{
     Alignment, BorderLine, BorderStyle, Borders, Color, Fill, Font, HAlign, NumFmt, PatternType, ReadingOrder, Style, Underline, VAlign, VertAlign,
     Workbook,
 };
@@ -60,17 +60,17 @@ const DEFAULT_FONT_FAMILY: u8 = 2;
 const MAX_FONT_FAMILY: u8 = 14;
 
 pub fn read_font(e: &El, palette: &[u32]) -> Font {
-    model_font(&craft_xlsx::Font::read(&crate::chart::to_craft_el(e)), palette)
+    model_font(&waraq_xlsx::Font::read(&crate::chart::to_waraq_el(e)), palette)
 }
 
 /// The format reader owns SpreadsheetML spelling and presence; the app owns its font limits,
 /// palette and theme defaults, and conversion to the model's enums.
-fn model_font(f: &craft_xlsx::Font, palette: &[u32]) -> Font {
+fn model_font(f: &waraq_xlsx::Font, palette: &[u32]) -> Font {
     let def = Font::default();
     let color = match f.color.map(|c| (c.source, c.tint)) {
-        Some((craft_xlsx::ColorSource::Theme(t), tint)) if t <= 11 => Color::Theme(t as u8, (tint * 1000.0).round().clamp(-1000.0, 1000.0) as i16),
-        Some((craft_xlsx::ColorSource::Rgb(v), _)) => Color::Rgb(v & 0xFF_FFFF),
-        Some((craft_xlsx::ColorSource::Indexed(i), _)) => palette.get(i as usize).copied().map(Color::Rgb).unwrap_or(Color::Auto),
+        Some((waraq_xlsx::ColorSource::Theme(t), tint)) if t <= 11 => Color::Theme(t as u8, (tint * 1000.0).round().clamp(-1000.0, 1000.0) as i16),
+        Some((waraq_xlsx::ColorSource::Rgb(v), _)) => Color::Rgb(v & 0xFF_FFFF),
+        Some((waraq_xlsx::ColorSource::Indexed(i), _)) => palette.get(i as usize).copied().map(Color::Rgb).unwrap_or(Color::Auto),
         _ => Color::Auto,
     };
     Font {
@@ -81,20 +81,20 @@ fn model_font(f: &craft_xlsx::Font, palette: &[u32]) -> Font {
         strike: f.strike == Some(true),
         outline: f.outline == Some(true),
         underline: match f.underline {
-            Some(craft_xlsx::Underline::Single) => Underline::Single,
-            Some(craft_xlsx::Underline::Double) => Underline::Double,
-            Some(craft_xlsx::Underline::SingleAccounting) => Underline::SingleAccounting,
-            Some(craft_xlsx::Underline::DoubleAccounting) => Underline::DoubleAccounting,
+            Some(waraq_xlsx::Underline::Single) => Underline::Single,
+            Some(waraq_xlsx::Underline::Double) => Underline::Double,
+            Some(waraq_xlsx::Underline::SingleAccounting) => Underline::SingleAccounting,
+            Some(waraq_xlsx::Underline::DoubleAccounting) => Underline::DoubleAccounting,
             _ => Underline::None,
         },
         vert: match f.vert_align {
-            Some(craft_xlsx::Script::Superscript) => VertAlign::Superscript,
-            Some(craft_xlsx::Script::Subscript) => VertAlign::Subscript,
+            Some(waraq_xlsx::Script::Superscript) => VertAlign::Superscript,
+            Some(waraq_xlsx::Script::Subscript) => VertAlign::Subscript,
             _ => VertAlign::Baseline,
         },
         charset: f.charset.and_then(|v| u8::try_from(v).ok()),
         family: f.family.and_then(|v| u8::try_from(v).ok()).filter(|v| *v <= MAX_FONT_FAMILY && *v != DEFAULT_FONT_FAMILY),
-        minor: f.scheme == Some(craft_xlsx::FontScheme::Minor),
+        minor: f.scheme == Some(waraq_xlsx::FontScheme::Minor),
         // Text 1 (dk1) is what automatic font colour means in practice.
         color: if color == Color::Theme(1, 0) { Color::Auto } else { color },
     }
@@ -394,7 +394,7 @@ pub fn read_styles(root: &El, checkboxes: &[bool], minor_font: &str) -> StylesIn
 fn read_dxf<'a>(x: &'a El, palette: &[u32], fmts: &HashMap<u32, NumFmt>, inline_fmts: &mut HashMap<&'a str, NumFmt>) -> Style {
     let mut s = Style::default();
     if let Some(e) = x.child("font") {
-        let shared = craft_xlsx::Font::read(&crate::chart::to_craft_el(e));
+        let shared = waraq_xlsx::Font::read(&crate::chart::to_waraq_el(e));
         let f = model_font(&shared, palette);
         // Differential fonts rarely name a face; unless stated, keep the default face and size.
         let has_size = shared.size.is_some();
@@ -407,7 +407,7 @@ fn read_dxf<'a>(x: &'a El, palette: &[u32], fmts: &HashMap<u32, NumFmt>, inline_
         st.italic = shared.italic == Some(false);
         st.strike = shared.strike == Some(false);
         st.outline = shared.outline == Some(false);
-        st.underline = shared.underline == Some(craft_xlsx::Underline::None);
+        st.underline = shared.underline == Some(waraq_xlsx::Underline::None);
         st.size = has_size && size == def.size;
         st.name = has_name && name == def.name;
         // Keep the model's raw scheme statement, including a spelling it does not interpret.
@@ -470,36 +470,36 @@ fn font_xml(f: &Font, dxf: Option<&DxfStated>, minor: bool) -> String {
     let def = Font::default();
     let color = match f.color {
         Color::Auto if dxf.is_some() => None,
-        Color::Auto => Some(craft_xlsx::Color { source: craft_xlsx::ColorSource::Theme(1), tint: 0.0 }),
-        Color::Rgb(v) => Some(craft_xlsx::Color { source: craft_xlsx::ColorSource::Rgb(0xFF00_0000 | v), tint: 0.0 }),
-        Color::Theme(i, tint) => Some(craft_xlsx::Color { source: craft_xlsx::ColorSource::Theme(u32::from(i)), tint: f64::from(tint) / 1000.0 }),
+        Color::Auto => Some(waraq_xlsx::Color { source: waraq_xlsx::ColorSource::Theme(1), tint: 0.0 }),
+        Color::Rgb(v) => Some(waraq_xlsx::Color { source: waraq_xlsx::ColorSource::Rgb(0xFF00_0000 | v), tint: 0.0 }),
+        Color::Theme(i, tint) => Some(waraq_xlsx::Color { source: waraq_xlsx::ColorSource::Theme(u32::from(i)), tint: f64::from(tint) / 1000.0 }),
     };
     let scheme = if dxf.is_none() {
-        minor.then_some(craft_xlsx::FontScheme::Minor)
+        minor.then_some(waraq_xlsx::FontScheme::Minor)
     } else {
         match stated.scheme.as_deref() {
-            Some("major") => Some(craft_xlsx::FontScheme::Major),
-            Some("minor") => Some(craft_xlsx::FontScheme::Minor),
-            Some("none") => Some(craft_xlsx::FontScheme::None),
+            Some("major") => Some(waraq_xlsx::FontScheme::Major),
+            Some("minor") => Some(waraq_xlsx::FontScheme::Minor),
+            Some("none") => Some(waraq_xlsx::FontScheme::None),
             _ => None,
         }
     };
-    let shared = craft_xlsx::Font {
+    let shared = waraq_xlsx::Font {
         bold: flag(f.bold, stated.bold),
         italic: flag(f.italic, stated.italic),
         strike: flag(f.strike, stated.strike),
         outline: flag(f.outline, stated.outline),
         underline: (f.underline != Underline::None || stated.underline).then_some(match f.underline {
-            Underline::None => craft_xlsx::Underline::None,
-            Underline::Single => craft_xlsx::Underline::Single,
-            Underline::Double => craft_xlsx::Underline::Double,
-            Underline::SingleAccounting => craft_xlsx::Underline::SingleAccounting,
-            Underline::DoubleAccounting => craft_xlsx::Underline::DoubleAccounting,
+            Underline::None => waraq_xlsx::Underline::None,
+            Underline::Single => waraq_xlsx::Underline::Single,
+            Underline::Double => waraq_xlsx::Underline::Double,
+            Underline::SingleAccounting => waraq_xlsx::Underline::SingleAccounting,
+            Underline::DoubleAccounting => waraq_xlsx::Underline::DoubleAccounting,
         }),
         vert_align: match f.vert {
             VertAlign::Baseline => None,
-            VertAlign::Superscript => Some(craft_xlsx::Script::Superscript),
-            VertAlign::Subscript => Some(craft_xlsx::Script::Subscript),
+            VertAlign::Superscript => Some(waraq_xlsx::Script::Superscript),
+            VertAlign::Subscript => Some(waraq_xlsx::Script::Subscript),
         },
         size: (dxf.is_none() || stated.size || f.size != def.size).then_some(f64::from(f.size)),
         color,
@@ -515,7 +515,7 @@ fn font_xml(f: &Font, dxf: Option<&DxfStated>, minor: bool) -> String {
         && scheme.is_none()
         && let Some(raw) = &stated.scheme
     {
-        font.push(craft_xml::El::new("scheme").with_attr("val", raw));
+        font.push(waraq_xml::El::new("scheme").with_attr("val", raw));
     }
     let mut s = String::new();
     font.write_xml(&mut s);
@@ -684,7 +684,7 @@ pub fn write_styles(wb: &Workbook, dxfs: &[Style], extra_fmts: &[String], mut nf
     let mut borders: Vec<Borders> = vec![Borders::default()];
     let mut border_map: HashMap<Borders, u32> = HashMap::from([(Borders::default(), 0)]);
     // The default style's font is font 0.
-    intern(&mut fonts, &mut font_map, &wb.styles.get(gridcraft_model::StyleId::DEFAULT).font);
+    intern(&mut fonts, &mut font_map, &wb.styles.get(sheetswaraq_model::StyleId::DEFAULT).font);
 
     let mut xfs = String::new();
     let mut count = 0;

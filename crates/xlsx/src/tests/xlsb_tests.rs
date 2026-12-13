@@ -1,6 +1,6 @@
 //! Original BIFF12 records and ZIP packages assembled in Rust from the public format schema.
-use gridcraft_core::{CellError, CellRef, DateSystem, RangeRef, Value};
-use gridcraft_model::Visibility;
+use sheetswaraq_core::{CellError, CellRef, DateSystem, RangeRef, Value};
+use sheetswaraq_model::Visibility;
 
 use super::make_zip;
 use crate::{Format, read_xlsb, read_xlsx, sniff, write_xlsx};
@@ -347,7 +347,7 @@ fn xlsb_phonetic_runs_use_documented_size_and_tolerate_padding() {
 }
 
 #[test]
-fn xlsb_formulas_defined_names_and_external_links_delegate_to_craft_xlsx() {
+fn xlsb_formulas_defined_names_and_external_links_delegate_to_waraq_xlsx() {
     let mut wb_records = record(131, &[]);
     let mut props = 0u32.to_le_bytes().to_vec();
     props.extend(0u32.to_le_bytes());

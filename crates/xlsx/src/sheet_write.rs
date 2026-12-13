@@ -3,15 +3,15 @@
 use std::collections::{BTreeMap, BTreeSet, HashSet};
 use std::fmt::Write as _;
 
-use craft_xlsx::{
-    Break as CraftBreak, Cell as CraftCell, CellError as CraftCellError, CellFormula as CraftFormula, CellRef as CraftCellRef,
-    CellValue as CraftValue, Column as CraftColumn, ConditionalFormatting as CraftCf, DataValidations as CraftDvs, Features as CraftFeatures,
-    FormulaKind as CraftFormulaKind, HeaderFooter as CraftHf, Hyperlink as CraftHyperlink, PageMargins as CraftMargins, PageSetup as CraftPageSetup,
-    Pane as CraftPane, Print as CraftPrint, PrintOptions as CraftPrintOptions, Range as CraftRange, Row as CraftRow, Selection as CraftSelection,
-    SheetFormat as CraftSheetFormat, SheetPart as CraftSheetPart, SheetView as CraftSheetView,
+use waraq_xlsx::{
+    Break as WaraqBreak, Cell as WaraqCell, CellError as WaraqCellError, CellFormula as WaraqFormula, CellRef as WaraqCellRef,
+    CellValue as WaraqValue, Column as WaraqColumn, ConditionalFormatting as WaraqCf, DataValidations as WaraqDvs, Features as WaraqFeatures,
+    FormulaKind as WaraqFormulaKind, HeaderFooter as WaraqHf, Hyperlink as WaraqHyperlink, PageMargins as WaraqMargins, PageSetup as WaraqPageSetup,
+    Pane as WaraqPane, Print as WaraqPrint, PrintOptions as WaraqPrintOptions, Range as WaraqRange, Row as WaraqRow, Selection as WaraqSelection,
+    SheetFormat as WaraqSheetFormat, SheetPart as WaraqSheetPart, SheetView as WaraqSheetView,
 };
-use gridcraft_core::{CellError, CellRef, MAX_COLS, MAX_ROWS, RangeRef, Value};
-use gridcraft_model::{
+use sheetswaraq_core::{CellError, CellRef, MAX_COLS, MAX_ROWS, RangeRef, Value};
+use sheetswaraq_model::{
     Cell, CfOperator, CfRule, CfValueKind, Color, CondFormat, ErrorStyle, FilterCriterion, Formula, LineInfo, NoteBox, NoteCorner, Orientation,
     PageOrder, Sheet, SparklineKind, Style, Table, TotalsFn, Validation, ValidationKind, Workbook, default_icon_thresholds, icon_count,
 };
@@ -43,46 +43,46 @@ fn sqref(ranges: &[RangeRef]) -> String {
     ranges.iter().map(|r| r.a1()).collect::<Vec<_>>().join(" ")
 }
 
-fn to_craft_cell_ref(c: CellRef) -> CraftCellRef {
-    CraftCellRef::new(c.row, c.col)
+fn to_waraq_cell_ref(c: CellRef) -> WaraqCellRef {
+    WaraqCellRef::new(c.row, c.col)
 }
 
-fn to_craft_range(r: RangeRef) -> CraftRange {
-    CraftRange::new(to_craft_cell_ref(r.start), to_craft_cell_ref(r.end))
+fn to_waraq_range(r: RangeRef) -> WaraqRange {
+    WaraqRange::new(to_waraq_cell_ref(r.start), to_waraq_cell_ref(r.end))
 }
 
-fn to_craft_error(e: CellError) -> CraftCellError {
+fn to_waraq_error(e: CellError) -> WaraqCellError {
     match e {
-        CellError::Null => CraftCellError::Null,
-        CellError::Div0 => CraftCellError::Div0,
-        CellError::Value => CraftCellError::Value,
-        CellError::Ref => CraftCellError::Ref,
-        CellError::Name => CraftCellError::Name,
-        CellError::Num => CraftCellError::Num,
-        CellError::NA => CraftCellError::NA,
-        CellError::GettingData => CraftCellError::GettingData,
-        CellError::Spill => CraftCellError::Spill,
-        CellError::Calc => CraftCellError::Calc,
-        _ => CraftCellError::Value,
+        CellError::Null => WaraqCellError::Null,
+        CellError::Div0 => WaraqCellError::Div0,
+        CellError::Value => WaraqCellError::Value,
+        CellError::Ref => WaraqCellError::Ref,
+        CellError::Name => WaraqCellError::Name,
+        CellError::Num => WaraqCellError::Num,
+        CellError::NA => WaraqCellError::NA,
+        CellError::GettingData => WaraqCellError::GettingData,
+        CellError::Spill => WaraqCellError::Spill,
+        CellError::Calc => WaraqCellError::Calc,
+        _ => WaraqCellError::Value,
     }
 }
 
-fn parse_craft_fragment(xml: &str) -> Option<craft_xml::El> {
-    let opts = craft_xml::Options::default().with_limits(craft_xml::Limits {
+fn parse_waraq_fragment(xml: &str) -> Option<waraq_xml::El> {
+    let opts = waraq_xml::Options::default().with_limits(waraq_xml::Limits {
         max_input: crate::package::MAX_PART as usize,
         max_depth: crate::xml::MAX_DEPTH,
         max_nodes: crate::xml::MAX_XML_NODES,
-        ..craft_xml::Limits::DEFAULT
+        ..waraq_xml::Limits::DEFAULT
     });
     opts.parse(xml.as_bytes()).ok()
 }
 
-fn push_fragment_kids(root: &mut craft_xml::El, xml: &str) {
+fn push_fragment_kids(root: &mut waraq_xml::El, xml: &str) {
     if xml.is_empty() {
         return;
     }
     let wrapped = format!("<root xmlns:r=\"{NS_REL}\">{xml}</root>");
-    if let Some(parsed) = parse_craft_fragment(&wrapped) {
+    if let Some(parsed) = parse_waraq_fragment(&wrapped) {
         root.children.extend(parsed.children);
     }
 }
@@ -91,7 +91,7 @@ pub fn write_sheet(wb: &Workbook, si: usize, selected: bool, out: &mut Out) -> (
     let mut rels = Rels::default();
     let Some(sheet) = wb.sheet(si) else { return (String::new(), rels) };
     let nstyles = wb.styles.len() as u32;
-    let sid = |s: gridcraft_model::StyleId| if s.0 < nstyles { s.0 } else { 0 };
+    let sid = |s: sheetswaraq_model::StyleId| if s.0 < nstyles { s.0 } else { 0 };
 
     let folded: Vec<Table> = match &sheet.autofilter {
         Some(af) if !af.criteria.is_empty() => sheet
@@ -145,20 +145,20 @@ pub fn write_sheet(wb: &Workbook, si: usize, selected: bool, out: &mut Out) -> (
         }
     }
 
-    let mut part = CraftSheetPart { root: craft_xml::El::new("worksheet"), ..Default::default() };
+    let mut part = WaraqSheetPart { root: waraq_xml::El::new("worksheet"), ..Default::default() };
     // sheetPr
     let fit = sheet.print.fit_to.is_some();
     let summary = !sheet.summary_below || !sheet.summary_right;
     if sheet.tab_color.is_some() || fit || summary {
-        let mut pr = craft_xml::El::new("sheetPr");
+        let mut pr = waraq_xml::El::new("sheetPr");
         if let Some(c) = &sheet.tab_color {
             let xml = format!("<tabColor {}/>", color_attrs(c));
-            if let Some(el) = parse_craft_fragment(&xml) {
+            if let Some(el) = parse_waraq_fragment(&xml) {
                 pr.push(el);
             }
         }
         if summary {
-            let mut outline = craft_xml::El::new("outlinePr");
+            let mut outline = waraq_xml::El::new("outlinePr");
             if !sheet.summary_below {
                 outline.set_attr("summaryBelow", "0");
             }
@@ -168,29 +168,29 @@ pub fn write_sheet(wb: &Workbook, si: usize, selected: bool, out: &mut Out) -> (
             pr.push(outline);
         }
         if fit {
-            pr.push(craft_xml::El::new("pageSetUpPr").with_attr("fitToPage", "1"));
+            pr.push(waraq_xml::El::new("pageSetUpPr").with_attr("fitToPage", "1"));
         }
         part.root.push(pr);
     }
 
     let max_row_outline = sheet.rows.values().map(|r| r.outline).max().unwrap_or(0);
     let max_col_outline = sheet.cols.values().map(|r| r.outline).max().unwrap_or(0);
-    part.features.format = Some(CraftSheetFormat {
+    part.features.format = Some(WaraqSheetFormat {
         default_col_width: sheet.xlsx_default_col_width.filter(|&width| col_width_to_px(width) == sheet.default_col_width).or_else(|| {
-            ((sheet.default_col_width - gridcraft_model::DEFAULT_COL_WIDTH).abs() > 0.01).then(|| px_to_col_width(sheet.default_col_width))
+            ((sheet.default_col_width - sheetswaraq_model::DEFAULT_COL_WIDTH).abs() > 0.01).then(|| px_to_col_width(sheet.default_col_width))
         }),
         default_row_height: Some(px_to_pt(sheet.default_row_height)),
-        custom_height: ((sheet.default_row_height - gridcraft_model::DEFAULT_ROW_HEIGHT).abs() > 0.01).then_some(true),
+        custom_height: ((sheet.default_row_height - sheetswaraq_model::DEFAULT_ROW_HEIGHT).abs() > 0.01).then_some(true),
         outline_level_row: (max_row_outline > 0).then_some(u32::from(max_row_outline)),
         outline_level_col: (max_col_outline > 0).then_some(u32::from(max_col_outline)),
         ..Default::default()
     });
 
-    part.features.views = vec![build_craft_view(sheet, selected)];
-    part.columns = build_craft_cols(sheet, &sid);
-    part.merges = sheet.merges.iter().filter(|m| !m.is_single()).copied().map(to_craft_range).collect();
+    part.features.views = vec![build_waraq_view(sheet, selected)];
+    part.columns = build_waraq_cols(sheet, &sid);
+    part.merges = sheet.merges.iter().filter(|m| !m.is_single()).copied().map(to_waraq_range).collect();
 
-    let rows = build_craft_rows(SheetCellData { workbook: wb, index: si, sheet, overrides: &overrides, extra: &extra, dynamic: &dynamic }, &sid, out);
+    let rows = build_waraq_rows(SheetCellData { workbook: wb, index: si, sheet, overrides: &overrides, extra: &extra, dynamic: &dynamic }, &sid, out);
 
     let (rules_frag, x14_cf) = build_sheet_rules(sheet, &mut part.features, &mut rels, out);
     push_fragment_kids(&mut part.root, &rules_frag);
@@ -242,15 +242,15 @@ pub fn write_sheet(wb: &Workbook, si: usize, selected: bool, out: &mut Out) -> (
     (xml, rels)
 }
 
-fn build_craft_cols(sheet: &Sheet, sid: &dyn Fn(gridcraft_model::StyleId) -> u32) -> Vec<CraftColumn> {
+fn build_waraq_cols(sheet: &Sheet, sid: &dyn Fn(sheetswaraq_model::StyleId) -> u32) -> Vec<WaraqColumn> {
     let mut cols = Vec::new();
     let mut run: Option<(u32, u32, LineInfo)> = None;
-    let push_run = |cols: &mut Vec<CraftColumn>, (a, b, i): (u32, u32, LineInfo)| {
+    let push_run = |cols: &mut Vec<WaraqColumn>, (a, b, i): (u32, u32, LineInfo)| {
         let width = i
             .xlsx_width
             .filter(|&width| i.size == Some(col_width_to_px(width)))
             .unwrap_or_else(|| px_to_col_width(i.size.unwrap_or(sheet.default_col_width)));
-        cols.push(CraftColumn {
+        cols.push(WaraqColumn {
             first: a,
             last: b,
             width: Some(width),
@@ -265,7 +265,7 @@ fn build_craft_cols(sheet: &Sheet, sid: &dyn Fn(gridcraft_model::StyleId) -> u32
         });
     };
     for (&c, info) in &sheet.cols {
-        if c >= gridcraft_core::MAX_COLS {
+        if c >= sheetswaraq_core::MAX_COLS {
             continue;
         }
         run = match run {
@@ -283,7 +283,7 @@ fn build_craft_cols(sheet: &Sheet, sid: &dyn Fn(gridcraft_model::StyleId) -> u32
     cols
 }
 
-fn build_craft_view(sheet: &Sheet, selected: bool) -> CraftSheetView {
+fn build_waraq_view(sheet: &Sheet, selected: bool) -> WaraqSheetView {
     let active = sheet.view_active.a1();
     let (pane, selections) = match sheet.freeze {
         Some((rows, cols)) if rows > 0 || cols > 0 => {
@@ -293,11 +293,11 @@ fn build_craft_view(sheet: &Sheet, selected: bool) -> CraftSheetView {
                 _ => "topRight",
             };
             let top_left = CellRef::new(
-                rows.max(sheet.view_top_left.row).min(gridcraft_core::MAX_ROWS - 1),
-                cols.max(sheet.view_top_left.col).min(gridcraft_core::MAX_COLS - 1),
+                rows.max(sheet.view_top_left.row).min(sheetswaraq_core::MAX_ROWS - 1),
+                cols.max(sheet.view_top_left.col).min(sheetswaraq_core::MAX_COLS - 1),
             )
             .a1();
-            let pane = CraftPane {
+            let pane = WaraqPane {
                 x_split: (cols > 0).then_some(f64::from(cols)),
                 y_split: (rows > 0).then_some(f64::from(rows)),
                 top_left_cell: Some(top_left),
@@ -305,27 +305,27 @@ fn build_craft_view(sheet: &Sheet, selected: bool) -> CraftSheetView {
                 state: Some("frozen".to_string()),
                 ..Default::default()
             };
-            let sel = CraftSelection {
+            let sel = WaraqSelection {
                 pane: Some(pane_name.to_string()),
                 active_cell: Some(active),
                 active_cell_id: None,
-                sqref: vec![to_craft_range(RangeRef::cell(sheet.view_active))],
+                sqref: vec![to_waraq_range(RangeRef::cell(sheet.view_active))],
                 ..Default::default()
             };
             (Some(pane), vec![sel])
         }
         _ => {
-            let sel = CraftSelection {
+            let sel = WaraqSelection {
                 pane: None,
                 active_cell: Some(active),
                 active_cell_id: None,
-                sqref: vec![to_craft_range(RangeRef::cell(sheet.view_active))],
+                sqref: vec![to_waraq_range(RangeRef::cell(sheet.view_active))],
                 ..Default::default()
             };
             (None, vec![sel])
         }
     };
-    CraftSheetView {
+    WaraqSheetView {
         tab_selected: selected.then_some(true),
         show_grid_lines: (!sheet.show_gridlines).then_some(false),
         show_row_col_headers: (!sheet.show_headings).then_some(false),
@@ -333,7 +333,7 @@ fn build_craft_view(sheet: &Sheet, selected: bool) -> CraftSheetView {
         show_zeros: (!sheet.show_zeros).then_some(false),
         show_outline_symbols: (!sheet.show_outline_symbols).then_some(false),
         right_to_left: sheet.right_to_left.then_some(true),
-        view: (sheet.view != gridcraft_model::SheetViewMode::Normal).then(|| sheet.view.as_str().to_string()),
+        view: (sheet.view != sheetswaraq_model::SheetViewMode::Normal).then(|| sheet.view.as_str().to_string()),
         zoom_scale: (sheet.zoom != 100 && (10..=400).contains(&sheet.zoom)).then_some(u32::from(sheet.zoom)),
         zoom_scale_normal: (sheet.zoom != 100 && (10..=400).contains(&sheet.zoom)).then_some(u32::from(sheet.zoom)),
         top_left_cell: (sheet.view_top_left != CellRef::default() && sheet.freeze.is_none()).then(|| sheet.view_top_left.a1()),
@@ -347,7 +347,7 @@ fn build_craft_view(sheet: &Sheet, selected: bool) -> CraftSheetView {
 struct CellWriteInput<'a> {
     reference: CellRef,
     cell: Option<&'a Cell>,
-    picture: Option<&'a std::sync::Arc<gridcraft_model::CellPicture>>,
+    picture: Option<&'a std::sync::Arc<sheetswaraq_model::CellPicture>>,
     header_override: Option<&'a String>,
     spill_value: Option<&'a Value>,
     dynamic_range: Option<&'a RangeRef>,
@@ -373,7 +373,7 @@ fn write_sheet_extensions(s: &mut String, sheet: &Sheet, x14_cf: &str) {
                 SparklineKind::WinLoss => " type=\"stacked\"",
             };
             let src =
-                if sp.source.contains('!') { sp.source.clone() } else { format!("{}!{}", gridcraft_formula::quote_sheet(&sheet.name), sp.source) };
+                if sp.source.contains('!') { sp.source.clone() } else { format!("{}!{}", sheetswaraq_formula::quote_sheet(&sheet.name), sp.source) };
             let color = if sp.color == Color::Auto { "rgb=\"FF376092\"".to_string() } else { color_attrs(&sp.color) };
             let _ = write!(
                 s,
@@ -496,10 +496,10 @@ fn write_sheet_drawing_rel(wb: &Workbook, si: usize, sheet: &Sheet, rels: &mut R
     Some(rels.add("drawing", &format!("../drawings/drawing{dn}.xml")))
 }
 
-fn build_sheet_printing<'a>(sheet: &'a Sheet, print: &mut CraftPrint, rels: &mut Rels, out: &mut Out) -> crate::passthrough::SheetKept<'a> {
+fn build_sheet_printing<'a>(sheet: &'a Sheet, print: &mut WaraqPrint, rels: &mut Rels, out: &mut Out) -> crate::passthrough::SheetKept<'a> {
     let p = &sheet.print;
     if p.gridlines || p.headings || p.center_h || p.center_v {
-        print.options = Some(CraftPrintOptions {
+        print.options = Some(WaraqPrintOptions {
             horizontal_centered: p.center_h.then_some(true),
             vertical_centered: p.center_v.then_some(true),
             headings: p.headings.then_some(true),
@@ -513,7 +513,7 @@ fn build_sheet_printing<'a>(sheet: &'a Sheet, print: &mut CraftPrint, rels: &mut
         let inches = p.margins.get(i).copied().unwrap_or(0.75);
         inches.to_string().parse::<f64>().unwrap_or(f64::from(inches))
     };
-    print.margins = Some(CraftMargins {
+    print.margins = Some(WaraqMargins {
         left: Some(m(0)),
         right: Some(m(1)),
         top: Some(m(2)),
@@ -522,10 +522,10 @@ fn build_sheet_printing<'a>(sheet: &'a Sheet, print: &mut CraftPrint, rels: &mut
         footer: Some(m(5)),
         ..Default::default()
     });
-    print.setup = Some(CraftPageSetup {
+    print.setup = Some(WaraqPageSetup {
         paper_size: paper_id(&p.paper).filter(|&id| id != 1),
-        paper_width: (paper_id(&p.paper).is_none()).then(|| gridcraft_model::paper::size_pt(&p.paper).map(|(w, _)| format!("{w}pt"))).flatten(),
-        paper_height: (paper_id(&p.paper).is_none()).then(|| gridcraft_model::paper::size_pt(&p.paper).map(|(_, h)| format!("{h}pt"))).flatten(),
+        paper_width: (paper_id(&p.paper).is_none()).then(|| sheetswaraq_model::paper::size_pt(&p.paper).map(|(w, _)| format!("{w}pt"))).flatten(),
+        paper_height: (paper_id(&p.paper).is_none()).then(|| sheetswaraq_model::paper::size_pt(&p.paper).map(|(_, h)| format!("{h}pt"))).flatten(),
         scale: (p.scale != 100 && (10..=400).contains(&p.scale)).then_some(u32::from(p.scale)),
         first_page_number: p.first_page_number,
         fit_to_width: p.fit_to.map(|(w, _)| u32::from(w)),
@@ -538,7 +538,7 @@ fn build_sheet_printing<'a>(sheet: &'a Sheet, print: &mut CraftPrint, rels: &mut
     });
     if p.has_header_footer() || p.different_first || p.different_odd_even || !p.hf_scale_with_doc || !p.hf_align_with_margins {
         let opt = |t: &String| (!t.is_empty()).then(|| t.clone());
-        print.header_footer = Some(CraftHf {
+        print.header_footer = Some(WaraqHf {
             different_odd_even: p.different_odd_even.then_some(true),
             different_first: p.different_first.then_some(true),
             scale_with_doc: (!p.hf_scale_with_doc).then_some(false),
@@ -553,14 +553,14 @@ fn build_sheet_printing<'a>(sheet: &'a Sheet, print: &mut CraftPrint, rels: &mut
         });
     }
     let to_breaks = |list: &[u32], max: u32| {
-        list.iter().copied().filter(|&b| b > 0).map(|id| CraftBreak { id: Some(id), max: Some(max), man: Some(true), ..Default::default() }).collect()
+        list.iter().copied().filter(|&b| b > 0).map(|id| WaraqBreak { id: Some(id), max: Some(max), man: Some(true), ..Default::default() }).collect()
     };
     print.row_breaks = to_breaks(&p.row_breaks, 16383);
     print.col_breaks = to_breaks(&p.col_breaks, 1048575);
     kept
 }
 
-fn build_sheet_rules(sheet: &Sheet, features: &mut CraftFeatures, rels: &mut Rels, out: &mut Out) -> (String, String) {
+fn build_sheet_rules(sheet: &Sheet, features: &mut WaraqFeatures, rels: &mut Rels, out: &mut Out) -> (String, String) {
     let mut frag = String::new();
     if let Some(p) = &sheet.protection {
         frag.push_str("<sheetProtection sheet=\"1\" objects=\"1\" scenarios=\"1\"");
@@ -616,8 +616,8 @@ fn build_sheet_rules(sheet: &Sheet, features: &mut CraftFeatures, rels: &mut Rel
             None => {
                 let xml =
                     format!("<conditionalFormatting sqref=\"{}\">{}</conditionalFormatting>", sqref(&cf.ranges), cf_rule_xml(cf, priority, out));
-                if let Some(el) = parse_craft_fragment(&xml) {
-                    features.conditional_formats.push(CraftCf::read(&el));
+                if let Some(el) = parse_waraq_fragment(&xml) {
+                    features.conditional_formats.push(WaraqCf::read(&el));
                 }
                 solid_bar_x14(cf, priority)
             }
@@ -632,8 +632,8 @@ fn build_sheet_rules(sheet: &Sheet, features: &mut CraftFeatures, rels: &mut Rel
     }
     let vals: Vec<&Validation> = sheet.validations.iter().filter(|v| !v.ranges.is_empty()).collect();
     if !vals.is_empty() {
-        let items = vals.iter().filter_map(|v| parse_craft_fragment(&validation_xml(v)).map(|el| craft_xlsx::DataValidation::read(&el))).collect();
-        features.validations = Some(CraftDvs { items, ..Default::default() });
+        let items = vals.iter().filter_map(|v| parse_waraq_fragment(&validation_xml(v)).map(|el| waraq_xlsx::DataValidation::read(&el))).collect();
+        features.validations = Some(WaraqDvs { items, ..Default::default() });
     }
     for (c, h) in &sheet.hyperlinks {
         let t = h.target.trim();
@@ -656,12 +656,12 @@ fn build_sheet_rules(sheet: &Sheet, features: &mut CraftFeatures, rels: &mut Rel
             let loc = t.trim_start_matches('#').to_string();
             (None, Some(loc.clone()), Some(loc), None)
         };
-        features.hyperlinks.push(CraftHyperlink {
+        features.hyperlinks.push(WaraqHyperlink {
             rel_id,
             location,
             tooltip: h.tooltip.clone(),
             display,
-            range: to_craft_range(RangeRef::cell(*c)),
+            range: to_waraq_range(RangeRef::cell(*c)),
             url,
             ..Default::default()
         });
@@ -678,7 +678,7 @@ struct SheetCellData<'a> {
     dynamic: &'a BTreeMap<CellRef, RangeRef>,
 }
 
-fn build_craft_rows(data: SheetCellData<'_>, sid: &dyn Fn(gridcraft_model::StyleId) -> u32, out: &mut Out) -> Vec<CraftRow> {
+fn build_waraq_rows(data: SheetCellData<'_>, sid: &dyn Fn(sheetswaraq_model::StyleId) -> u32, out: &mut Out) -> Vec<WaraqRow> {
     let SheetCellData { workbook, index, sheet, overrides, extra, dynamic } = data;
     let mut keys: Vec<(CellRef, Option<&Cell>)> = Vec::with_capacity(sheet.cells.len());
     keys.extend(sheet.cells.iter().map(|(c, cell)| (c, Some(cell))));
@@ -713,7 +713,7 @@ fn build_craft_rows(data: SheetCellData<'_>, sid: &dyn Fn(gridcraft_model::Style
         if cells.is_empty() && info == LineInfo::default() {
             continue;
         }
-        let mut craft_cells = Vec::with_capacity(cells.len());
+        let mut waraq_cells = Vec::with_capacity(cells.len());
         for &(cell_ref, mut cell) in cells {
             let ov = overrides.get(&cell_ref);
             let ex = extra.get(&cell_ref);
@@ -735,7 +735,7 @@ fn build_craft_rows(data: SheetCellData<'_>, sid: &dyn Fn(gridcraft_model::Style
             if legacy_cell.is_some() {
                 cell = legacy_cell.as_ref();
             }
-            craft_cells.push(build_craft_cell(
+            waraq_cells.push(build_waraq_cell(
                 CellWriteInput {
                     reference: cell_ref,
                     cell,
@@ -748,7 +748,7 @@ fn build_craft_rows(data: SheetCellData<'_>, sid: &dyn Fn(gridcraft_model::Style
                 out,
             ));
         }
-        rows.push(CraftRow {
+        rows.push(WaraqRow {
             index: row,
             height: info.size.map(px_to_pt),
             custom_height: info.size.is_some() && info.custom,
@@ -756,20 +756,20 @@ fn build_craft_rows(data: SheetCellData<'_>, sid: &dyn Fn(gridcraft_model::Style
             outline_level: info.outline.min(7),
             collapsed: info.collapsed,
             style: info.style.map(sid),
-            cells: craft_cells,
+            cells: waraq_cells,
             attrs: Vec::new(),
         });
     }
     rows
 }
 
-fn build_craft_cell(input: CellWriteInput<'_>, sid: &dyn Fn(gridcraft_model::StyleId) -> u32, out: &mut Out) -> CraftCell {
+fn build_waraq_cell(input: CellWriteInput<'_>, sid: &dyn Fn(sheetswaraq_model::StyleId) -> u32, out: &mut Out) -> WaraqCell {
     let CellWriteInput { reference: c, cell, picture, header_override: ov, spill_value: extra, dynamic_range: dynamic } = input;
     let style = cell.map(|x| sid(x.style)).unwrap_or(0);
-    let at = to_craft_cell_ref(c);
+    let at = to_waraq_cell_ref(c);
     if let Some(picture) = picture {
         let vm = out.cell_pictures.index(picture);
-        return CraftCell { at, style, value: CraftValue::Error(CraftCellError::Value), value_metadata: Some(vm), ..Default::default() };
+        return WaraqCell { at, style, value: WaraqValue::Error(WaraqCellError::Value), value_metadata: Some(vm), ..Default::default() };
     }
     let formula = if ov.is_some() { None } else { cell.and_then(|x| x.formula.as_ref()) };
     let py_text = if ov.is_some() || formula.is_some() {
@@ -807,39 +807,39 @@ fn build_craft_cell(input: CellWriteInput<'_>, sid: &dyn Fn(gridcraft_model::Sty
     let text = formula.map(|f| crate::fmla::to_file(f)).or(py_text);
     if let Some(text) = text {
         let (kind, range) = match (formula.and_then(|f| f.array), dynamic) {
-            (Some(r), _) => (CraftFormulaKind::Array, Some(to_craft_range(r))),
-            (None, Some(r)) => (CraftFormulaKind::Array, Some(to_craft_range(*r))),
-            _ => (CraftFormulaKind::Normal, None),
+            (Some(r), _) => (WaraqFormulaKind::Array, Some(to_waraq_range(r))),
+            (None, Some(r)) => (WaraqFormulaKind::Array, Some(to_waraq_range(*r))),
+            _ => (WaraqFormulaKind::Normal, None),
         };
-        let craft_val = match &value {
-            Value::Number(n) => CraftValue::Number(*n),
-            Value::Text(t) => CraftValue::Text(t.as_ref().into()),
-            Value::Bool(b) => CraftValue::Bool(*b),
-            Value::Error(e) => CraftValue::Error(to_craft_error(*e)),
+        let waraq_val = match &value {
+            Value::Number(n) => WaraqValue::Number(*n),
+            Value::Text(t) => WaraqValue::Text(t.as_ref().into()),
+            Value::Bool(b) => WaraqValue::Bool(*b),
+            Value::Error(e) => WaraqValue::Error(to_waraq_error(*e)),
             _ => {
                 out.needs_calc = true;
-                CraftValue::Empty
+                WaraqValue::Empty
             }
         };
-        return CraftCell {
+        return WaraqCell {
             at,
             style,
-            value: craft_val,
-            formula: Some(CraftFormula { kind, text, shared_index: None, range, attrs: Vec::new() }),
+            value: waraq_val,
+            formula: Some(WaraqFormula { kind, text, shared_index: None, range, attrs: Vec::new() }),
             value_metadata: None,
             cell_metadata,
             phonetic: false,
         };
     }
-    let craft_val = match &value {
-        Value::Empty | Value::Array(_) => CraftValue::Empty,
-        Value::Number(n) => CraftValue::Number(*n),
-        Value::Text(t) if extra.is_some() => CraftValue::Text(t.as_ref().into()),
-        Value::Text(t) => CraftValue::Shared(out.sst.index(t)),
-        Value::Bool(b) => CraftValue::Bool(*b),
-        Value::Error(e) => CraftValue::Error(to_craft_error(*e)),
+    let waraq_val = match &value {
+        Value::Empty | Value::Array(_) => WaraqValue::Empty,
+        Value::Number(n) => WaraqValue::Number(*n),
+        Value::Text(t) if extra.is_some() => WaraqValue::Text(t.as_ref().into()),
+        Value::Text(t) => WaraqValue::Shared(out.sst.index(t)),
+        Value::Bool(b) => WaraqValue::Bool(*b),
+        Value::Error(e) => WaraqValue::Error(to_waraq_error(*e)),
     };
-    CraftCell { at, style, value: craft_val, ..Default::default() }
+    WaraqCell { at, style, value: waraq_val, ..Default::default() }
 }
 
 const X14_NS: &str = "http://schemas.microsoft.com/office/spreadsheetml/2009/9/main";

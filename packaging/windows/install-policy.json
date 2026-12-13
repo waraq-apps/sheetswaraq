@@ -1,147 +1,147 @@
 {
-  "id": "gridcraft",
-  "name": "GridCraft",
+  "id": "sheetswaraq",
+  "name": "SheetsWaraq",
   "upgradeCode": "5511327B-F305-41BE-92D0-EB84944E7C4D",
   "sources": [
-    "gridcraft.wxs"
+    "sheetswaraq.wxs"
   ],
-  "icon": "assets/app-icon/gridcraft.ico",
+  "icon": "assets/app-icon/sheetswaraq.ico",
   "localization": [],
   "extensions": [],
   "payloads": [
-    "gridcraft-cli.exe",
-    "gridcraft.exe"
+    "sheetswaraq-cli.exe",
+    "sheetswaraq.exe"
   ],
   "registry": [
     [
       "-1",
-      "Software\\Microsoft\\Windows\\CurrentVersion\\App Paths\\gridcraft.exe",
+      "Software\\Microsoft\\Windows\\CurrentVersion\\App Paths\\sheetswaraq.exe",
       "",
-      "[#GridcraftExe]"
+      "[#SheetswaraqExe]"
     ],
     [
       "-1",
-      "Software\\Classes\\GridCraft.Workbook",
+      "Software\\Classes\\SheetsWaraq.Workbook",
       "",
-      "GridCraft Workbook"
+      "SheetsWaraq Workbook"
     ],
     [
       "-1",
-      "Software\\Classes\\GridCraft.Workbook\\DefaultIcon",
+      "Software\\Classes\\SheetsWaraq.Workbook\\DefaultIcon",
       "",
-      "\"[#GridcraftExe]\",0"
+      "\"[#SheetswaraqExe]\",0"
     ],
     [
       "-1",
-      "Software\\Classes\\GridCraft.Workbook\\shell\\open\\command",
+      "Software\\Classes\\SheetsWaraq.Workbook\\shell\\open\\command",
       "",
-      "\"[#GridcraftExe]\" \"%1\""
+      "\"[#SheetswaraqExe]\" \"%1\""
     ],
     [
       "-1",
-      "Software\\Classes\\GridCraft.TextData",
+      "Software\\Classes\\SheetsWaraq.TextData",
       "",
-      "GridCraft Text Data"
+      "SheetsWaraq Text Data"
     ],
     [
       "-1",
-      "Software\\Classes\\GridCraft.TextData\\DefaultIcon",
+      "Software\\Classes\\SheetsWaraq.TextData\\DefaultIcon",
       "",
-      "\"[#GridcraftExe]\",0"
+      "\"[#SheetswaraqExe]\",0"
     ],
     [
       "-1",
-      "Software\\Classes\\GridCraft.TextData\\shell\\open\\command",
+      "Software\\Classes\\SheetsWaraq.TextData\\shell\\open\\command",
       "",
-      "\"[#GridcraftExe]\" \"%1\""
+      "\"[#SheetswaraqExe]\" \"%1\""
     ],
     [
       "-1",
       "Software\\Classes\\.xlsx\\OpenWithProgids",
-      "GridCraft.Workbook",
-      "GridCraft.Workbook"
+      "SheetsWaraq.Workbook",
+      "SheetsWaraq.Workbook"
     ],
     [
       "-1",
       "Software\\Classes\\.xlsm\\OpenWithProgids",
-      "GridCraft.Workbook",
-      "GridCraft.Workbook"
+      "SheetsWaraq.Workbook",
+      "SheetsWaraq.Workbook"
     ],
     [
       "-1",
       "Software\\Classes\\.xlsb\\OpenWithProgids",
-      "GridCraft.Workbook",
-      "GridCraft.Workbook"
+      "SheetsWaraq.Workbook",
+      "SheetsWaraq.Workbook"
     ],
     [
       "-1",
       "Software\\Classes\\.ods\\OpenWithProgids",
-      "GridCraft.Workbook",
-      "GridCraft.Workbook"
+      "SheetsWaraq.Workbook",
+      "SheetsWaraq.Workbook"
     ],
     [
       "-1",
       "Software\\Classes\\.csv\\OpenWithProgids",
-      "GridCraft.TextData",
-      "GridCraft.TextData"
+      "SheetsWaraq.TextData",
+      "SheetsWaraq.TextData"
     ],
     [
       "-1",
       "Software\\Classes\\.tsv\\OpenWithProgids",
-      "GridCraft.TextData",
-      "GridCraft.TextData"
+      "SheetsWaraq.TextData",
+      "SheetsWaraq.TextData"
     ],
     [
       "-1",
-      "Software\\GridCraft\\Capabilities",
+      "Software\\SheetsWaraq\\Capabilities",
       "ApplicationName",
-      "GridCraft"
+      "SheetsWaraq"
     ],
     [
       "-1",
-      "Software\\GridCraft\\Capabilities",
+      "Software\\SheetsWaraq\\Capabilities",
       "ApplicationDescription",
       "Open-source spreadsheet for .xlsx, CSV and TSV files"
     ],
     [
       "-1",
-      "Software\\GridCraft\\Capabilities\\FileAssociations",
+      "Software\\SheetsWaraq\\Capabilities\\FileAssociations",
       ".xlsx",
-      "GridCraft.Workbook"
+      "SheetsWaraq.Workbook"
     ],
     [
       "-1",
-      "Software\\GridCraft\\Capabilities\\FileAssociations",
+      "Software\\SheetsWaraq\\Capabilities\\FileAssociations",
       ".xlsm",
-      "GridCraft.Workbook"
+      "SheetsWaraq.Workbook"
     ],
     [
       "-1",
-      "Software\\GridCraft\\Capabilities\\FileAssociations",
+      "Software\\SheetsWaraq\\Capabilities\\FileAssociations",
       ".csv",
-      "GridCraft.TextData"
+      "SheetsWaraq.TextData"
     ],
     [
       "-1",
-      "Software\\GridCraft\\Capabilities\\FileAssociations",
+      "Software\\SheetsWaraq\\Capabilities\\FileAssociations",
       ".tsv",
-      "GridCraft.TextData"
+      "SheetsWaraq.TextData"
     ],
     [
       "-1",
       "Software\\RegisteredApplications",
-      "GridCraft",
-      "Software\\GridCraft\\Capabilities"
+      "SheetsWaraq",
+      "Software\\SheetsWaraq\\Capabilities"
     ],
     [
       "-1",
-      "Software\\GridCraft\\Installer",
+      "Software\\SheetsWaraq\\Installer",
       "DesktopShortcut",
       "[DESKTOPSHORTCUT]"
     ],
     [
       "-1",
-      "Software\\GridCraft\\Installer",
+      "Software\\SheetsWaraq\\Installer",
       "DesktopShortcutComponent",
       "#1"
     ]

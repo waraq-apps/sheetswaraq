@@ -2,9 +2,9 @@
 //! any other selection opens the Insert or Delete dialog.
 
 use egui::{Key, Modifiers};
-use gridcraft_engine::Session;
-use gridcraft_engine::core::{CellRef, Value};
-use gridcraft_ui_egui::SheetApp;
+use sheetswaraq_engine::Session;
+use sheetswaraq_engine::core::{CellRef, Value};
+use sheetswaraq_ui_egui::SheetApp;
 use serde_json::json;
 
 type Harness = egui_kittest::Harness<'static, SheetApp>;

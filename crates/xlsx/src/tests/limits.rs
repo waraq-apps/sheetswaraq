@@ -1,13 +1,13 @@
 //! Excel's limits as the bound of legitimate input, and the schema as the list of what a shared
 //! string may hold. A worksheet cell that repeats an address already read is read again, as
-//! before, and a warning counts the repeats the reader sees (see `read_craft_row`); cells out of
+//! before, and a warning counts the repeats the reader sees (see `read_waraq_row`); cells out of
 //! column order or in another row's element are placed where their addresses say, and counted.
 //! Cell text and shared-string runs past Excel's length are kept whole, since cutting them would
 //! lose the user's data at the next save, and warned about. Elements the schema does not know in a
 //! shared string are tolerated a few times and then dropped, never crowd out an element the schema
 //! allows, and are named in a warning, since nothing reads them.
 
-use gridcraft_core::{CellRef, MAX_CELL_CHARS, MAX_COLS, Value, col_to_letters};
+use sheetswaraq_core::{CellRef, MAX_CELL_CHARS, MAX_COLS, Value, col_to_letters};
 
 use super::minimal;
 use crate::read_xlsx;
@@ -46,7 +46,7 @@ fn row_of(cells: u32, extra: usize) -> String {
     body
 }
 
-fn a1(wb: &gridcraft_model::Workbook) -> Value {
+fn a1(wb: &sheetswaraq_model::Workbook) -> Value {
     wb.sheet(0).unwrap().value(CellRef::parse("A1").unwrap())
 }
 
@@ -99,7 +99,7 @@ fn sst_with(unknown: usize, plain: Option<&str>, runs: usize, phonetic: usize, p
     format!(r#"<sst xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" count="1" uniqueCount="1">{si}</sst>"#)
 }
 
-fn read_sst(sst: String) -> (gridcraft_model::Workbook, crate::ReadReport) {
+fn read_sst(sst: String) -> (sheetswaraq_model::Workbook, crate::ReadReport) {
     read_xlsx(&minimal(A1_IS_SHARED_STRING_0, &[("xl/sharedStrings.xml", &sst)], SST_RELS, "")).unwrap()
 }
 
@@ -193,7 +193,7 @@ fn cell_text_longer_than_excel_allows_is_kept_whole_with_a_warning() {
     let (wb, rep) = read_xlsx(&minimal(&formula, &[], "", "")).unwrap();
     assert_eq!(a1(&wb), Value::Text("a".repeat(most + 1).into()));
     assert!(!rep.warnings.iter().any(|w| w.contains("longer than Excel's")), "{:?}", rep.warnings);
-    // A formula GridCraft can't parse isn't calculated, so its cached text is kept, and it is
+    // A formula SheetsWaraq can't parse isn't calculated, so its cached text is kept, and it is
     // counted.
     let unparsed = format!(r#"<sheetData><row r="1"><c r="A1" t="str"><f>1+</f><v>{}</v></c></row></sheetData>"#, "a".repeat(most + 1));
     let (wb, rep) = read_xlsx(&minimal(&unparsed, &[], "", "")).unwrap();
@@ -266,7 +266,7 @@ fn twenty_thousand_copies_of_a_cell_using_a_long_shared_string_are_each_counted(
     }
 }
 
-fn value(wb: &gridcraft_model::Workbook, at: &str) -> Value {
+fn value(wb: &sheetswaraq_model::Workbook, at: &str) -> Value {
     wb.sheet(0).unwrap().value(CellRef::parse(at).unwrap())
 }
 
@@ -417,7 +417,7 @@ fn each_cell_left_of_the_rightmost_one_read_in_its_row_element_is_out_of_column_
     }
 }
 
-fn formula(wb: &gridcraft_model::Workbook, at: &str) -> Option<String> {
+fn formula(wb: &sheetswaraq_model::Workbook, at: &str) -> Option<String> {
     wb.sheet(0).unwrap().cell(CellRef::parse(at).unwrap()).and_then(|c| c.formula.as_ref()).map(|f| f.text.clone())
 }
 
@@ -446,7 +446,7 @@ fn a_repeated_cell_keeps_the_last_ones_formula_value_and_style() {
     let styled = |cells: &str| {
         read_xlsx(&minimal(&format!(r#"<sheetData><row r="1">{cells}</row></sheetData>"#), &[("xl/styles.xml", styles)], style_rels, "")).unwrap()
     };
-    let a1_format = |wb: &gridcraft_model::Workbook| {
+    let a1_format = |wb: &sheetswaraq_model::Workbook| {
         wb.sheet(0).unwrap().cell(CellRef::parse("A1").unwrap()).map(|c| wb.styles.get(c.style).num_fmt.as_str().to_owned())
     };
     let (wb, _) = styled(r#"<c r="A1" s="1"/>"#);
@@ -513,7 +513,7 @@ fn string_elements_nothing_reads_are_named() {
     let (_, rep) = read_sst(sst_with(2, Some("hello"), 0, 0, 0));
     assert!(
         rep.warnings
-            .contains(&"shared strings: 2 element(s) GridCraft does not read (unknown elements) were left out and will not be saved".to_string()),
+            .contains(&"shared strings: 2 element(s) SheetsWaraq does not read (unknown elements) were left out and will not be saved".to_string()),
         "{:?}",
         rep.warnings
     );
@@ -642,7 +642,7 @@ fn a_shared_string_that_lost_all_its_text_at_the_element_cap_counts_as_missing()
 }
 
 /// The phonetic runs kept for the string in A1, as (start, end, reading).
-fn a1_runs(wb: &gridcraft_model::Workbook) -> Vec<(u32, u32, String)> {
+fn a1_runs(wb: &sheetswaraq_model::Workbook) -> Vec<(u32, u32, String)> {
     wb.phonetics.iter().flat_map(|p| p.runs.iter().map(|r| (r.start, r.end, r.text.clone()))).collect()
 }
 

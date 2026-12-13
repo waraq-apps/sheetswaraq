@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Nightly source-contract regression tests for GridCraft; local checks, not live API/crypto evidence."""
+"""Nightly source-contract regression tests for SheetsWaraq; local checks, not live API/crypto evidence."""
 import base64
 import copy
 import hashlib
@@ -31,7 +31,7 @@ NIGHTLY_PLATFORMS = ("windows-x86_64", "linux-x86_64", "macos-aarch64")
 # Each platform's one trust field in policy v3, and the public stable identity it must name.
 NIGHTLY_TRUST = {
     "windows-x86_64": ("publisher_subject",
-                       "CN=Learning Machines Inc, O=Learning Machines Inc, L=Atlanta, S=Georgia, C=US"),
+                       "CN=Waraq, O=Waraq, L=Atlanta, S=Georgia, C=US"),
     "linux-x86_64": ("fingerprint", "2B76741B414AAD6CD33E631213A005C0B9D7C3ED"),
     "macos-aarch64": ("apple_team_id", "DJ6XS33FX8"),
 }
@@ -111,7 +111,7 @@ def assert_nightly_serialization(source):
         if row is None or row[1] in values:
             raise ValueError("malformed or duplicate nightly concurrency entry")
         values[row[1]] = row[2].rstrip()
-    if values != {"group": "gridcraft-nightly-release", "cancel-in-progress": "false"}:
+    if values != {"group": "sheetswaraq-nightly-release", "cancel-in-progress": "false"}:
         raise ValueError("nightly serialization must use its stable group and no cancellation")
 
 
@@ -241,8 +241,8 @@ class TrustedSourcePreparation(unittest.TestCase):
             ("cancel-in-progress: false", "cancel-in-progress: true"),
             ("cancel-in-progress: false", "cancel-in-progress: ${{ github.event_name == 'push' }}"),
             ("cancel-in-progress: false\n", ""),
-            ("group: gridcraft-nightly-release", "group: ${{ github.run_id }}"),
-            ("group: gridcraft-nightly-release", "group: release-${{ github.ref }}"),
+            ("group: sheetswaraq-nightly-release", "group: ${{ github.run_id }}"),
+            ("group: sheetswaraq-nightly-release", "group: release-${{ github.ref }}"),
             ("concurrency:\n", "concurrency: ${{ github.run_id }}\n"),
             ("concurrency:\n", "  concurrency:\n"),
         ):
@@ -308,7 +308,7 @@ class TrustedSourcePreparation(unittest.TestCase):
         pins = set()
         for name, callee in (("nightly.yml", "nightly-unsigned.yml"), ("nightly-sign.yml", "nightly-release.yml")):
             source = (ROOT / ".github/workflows" / name).read_text()
-            uses = re.findall(r"(?m)^    uses: storytold/craft-common-actions/\.github/workflows/"
+            uses = re.findall(r"(?m)^    uses: waraq-apps/waraq-common-actions/\.github/workflows/"
                               + re.escape(callee) + r"@(\S+)$", source)
             tooling = re.findall(r"(?m)^      tooling-revision: (\S+)$", source)
             with self.subTest(workflow=name):
@@ -316,18 +316,18 @@ class TrustedSourcePreparation(unittest.TestCase):
                 self.assertEqual(tooling, uses, "the defining workflow SHA and tooling input must match")
             pins.update(uses)
         self.assertEqual(len(pins), 1, "producer and signer must pin the same shared commit")
-        self.assertEqual(pins.pop(), "main", "pin storytold/craft-common-actions to @main")
+        self.assertEqual(pins.pop(), "main", "pin waraq-apps/waraq-common-actions to @main")
 
 
 class NightlyEnabledCallers(unittest.TestCase):
     """Producer and signer run only in their exact context, for the reviewed manual actor."""
 
     GUARDS = {
-        "nightly.yml": "github.repository == 'storytold/gridcraft' && github.ref == 'refs/heads/main' && "
+        "nightly.yml": "github.repository == 'waraq-apps/sheetswaraq' && github.ref == 'refs/heads/main' && "
                        "github.ref_type == 'branch' && (github.event_name == 'schedule' || "
                        "github.event_name == 'workflow_dispatch')",
-        "nightly-dispatch.yml": "github.repository == 'storytold/gridcraft' && github.event_name == 'workflow_run'",
-        "nightly-sign.yml": "github.repository == 'storytold/gridcraft' && github.event_name == 'workflow_dispatch' && "
+        "nightly-dispatch.yml": "github.repository == 'waraq-apps/sheetswaraq' && github.event_name == 'workflow_run'",
+        "nightly-sign.yml": "github.repository == 'waraq-apps/sheetswaraq' && github.event_name == 'workflow_dispatch' && "
                             "github.ref == 'refs/heads/nightly-signer' && github.ref_type == 'branch'",
     }
 
@@ -399,8 +399,8 @@ class NightlyInstalledPolicy(unittest.TestCase):
                     "automatic_signer_actors", "max_age_seconds", "candidate_policy",
                     "max_artifact_bytes", "platforms"}
         self.assertEqual(set(self.policy), expected)
-        self.assertEqual(self.policy["schema"], "craft-nightly-release-policy/v3")
-        self.assertEqual(self.policy["repository"], "storytold/gridcraft")
+        self.assertEqual(self.policy["schema"], "waraq-nightly-release-policy/v3")
+        self.assertEqual(self.policy["repository"], "waraq-apps/sheetswaraq")
         self.assertEqual(self.policy["release_branch"], SIGNER_BRANCH, "the signer runs on its dedicated branch")
         self.assertIs(type(self.policy["repository_id"]), int)
         self.assertGreater(self.policy["repository_id"], 0)
@@ -420,7 +420,7 @@ class NightlyInstalledPolicy(unittest.TestCase):
         self.assertEqual(self.policy["producer_tooling_revision"], pin)
         self.assertEqual(self.policy["signer_tooling_revision"], pin)
         self.assertEqual(self.policy["producer_workflow_ref"],
-                         "storytold/craft-common-actions/.github/workflows/nightly-unsigned.yml@" + pin)
+                         "waraq-apps/waraq-common-actions/.github/workflows/nightly-unsigned.yml@" + pin)
 
     def test_platforms_and_trust_anchors_match_producer(self):
         built = producer_platforms((ROOT / ".github/workflows/nightly.yml").read_text())
@@ -459,8 +459,8 @@ class NightlyInstalledPolicy(unittest.TestCase):
     def test_candidate_workflows_run_on_every_main_push(self):
         candidate = self.policy["candidate_policy"]
         self.assertEqual(set(candidate), {"schema", "epoch", "repository", "branch", "required_workflows", "sonar"})
-        self.assertEqual(candidate["schema"], "craft-nightly-candidate-policy/v3")
-        self.assertEqual((candidate["repository"], candidate["branch"]), ("storytold/gridcraft", "main"))
+        self.assertEqual(candidate["schema"], "waraq-nightly-candidate-policy/v3")
+        self.assertEqual((candidate["repository"], candidate["branch"]), ("waraq-apps/sheetswaraq", "main"))
         self.assertTrue(isinstance(candidate["epoch"], str) and 0 < len(candidate["epoch"]) <= 128)
         rows = candidate["required_workflows"]
         self.assertTrue(rows)
@@ -515,7 +515,7 @@ class NightlyInstalledPolicy(unittest.TestCase):
                 self.assertRegex(item["hash"], r"^[0-9a-f]{32}$")
 
     def test_sonar_policy_keeps_the_shared_candidate_contract(self):
-        """The Sonar shape craft-common-actions' candidate contract() admits, refused here first.
+        """The Sonar shape waraq-common-actions' candidate contract() admits, refused here first.
 
         An empty issue scope, an accepted condition outside the reviewed issue types, a metric in both
         lists, a missing live gate condition or a widened security bound is refused at admission, so
@@ -561,7 +561,7 @@ class NightlyInstalledPolicy(unittest.TestCase):
         self.assertEqual(set(metrics), gate, "every live gate condition stays gated exactly once")
 
 
-SHARED = "storytold/craft-common-actions/.github/workflows/"
+SHARED = "waraq-apps/waraq-common-actions/.github/workflows/"
 # App workflows reviewed to call the shared stable release.yml. That callee must carry the
 # stable-only environment guard (dry runs and non-release refs bind no environment); the
 # nightly-signer settings scan checks the resolved callee before creating or advancing the branch.
@@ -718,7 +718,7 @@ def workflow_keys(source):
     return [(number, key) for number, key, _, _ in entries], refused
 
 
-SHARED_CALLEE = re.compile(r"storytold/craft-common-actions/\.github/workflows/([\w.-]+\.ya?ml)@(\S+)", re.IGNORECASE)
+SHARED_CALLEE = re.compile(r"waraq-apps/waraq-common-actions/\.github/workflows/([\w.-]+\.ya?ml)@(\S+)", re.IGNORECASE)
 INSPECTED_KEYS = {"environment", "uses"}
 
 
@@ -742,7 +742,7 @@ def trust_closure_problems(workflows):
                 continue
             callee = SHARED_CALLEE.fullmatch(value)
             if callee is None:
-                if re.search(r"craft-common-actions", value, re.IGNORECASE) and re.search(r"workflows/(nightly-)?release\.ya?ml", value, re.IGNORECASE):
+                if re.search(r"waraq-common-actions", value, re.IGNORECASE) and re.search(r"workflows/(nightly-)?release\.ya?ml", value, re.IGNORECASE):
                     problems.append(f"{name} has an unrecognised shared release caller (line {number})")
                 continue
             workflow, ref = callee.group(1), callee.group(2)
@@ -784,7 +784,7 @@ class NightlySignerBranchTrustClosure(unittest.TestCase):
             "a single-quoted uses key": {**tree, "extra.yml": "jobs:\n  x:\n    'uses': " + SHARED + "nightly-release.yml@" + "a" * 40 + "\n"},
             "a quoted uses value": {**tree, "extra.yml": 'jobs:\n  x:\n    uses: "' + SHARED + "nightly-release.yml@" + "a" * 40 + '"\n'},
             "uses in a flow mapping": {**tree, "extra.yml": "jobs:\n  x: {uses: " + SHARED + "nightly-release.yml@" + "a" * 40 + "}\n"},
-            "a differently cased owner": {**tree, "extra.yml": "jobs:\n  x:\n    uses: Storytold/Craft-Common-Actions/.github/workflows/nightly-release.yml@" + "a" * 40 + "\n"},
+            "a differently cased owner": {**tree, "extra.yml": "jobs:\n  x:\n    uses: waraq-apps/Waraq-Common-Actions/.github/workflows/nightly-release.yml@" + "a" * 40 + "\n"},
             "a folded uses value": {**tree, "extra.yml": "jobs:\n  x:\n    uses: >-\n      " + SHARED + "nightly-release.yml@" + "a" * 40 + "\n"},
             "a continued uses value": {**tree, "extra.yml": "jobs:\n  x:\n    uses: " + SHARED + "\n      nightly-release.yml@" + "a" * 40 + "\n"},
             "a quoted second signer call": {**tree, "nightly-sign.yml": tree["nightly-sign.yml"] + "  again:\n    \"uses\": " + SHARED + "nightly-release.yml@" + "a" * 40 + "\n"},
@@ -820,14 +820,14 @@ class NightlySignerBranchTrustClosure(unittest.TestCase):
         (_, guard), = job_conditions(sign.split("\njobs:\n", 1)[1])
         self.assertIn("github.ref == 'refs/heads/" + SIGNER_BRANCH + "'", guard)
         self.assertNotIn("refs/heads/release", sign, "the signer no longer runs on the stable branch")
-        self.assertEqual(re.findall(r"(?m)^      app-name: (\S+)$", sign), ["gridcraft"], "the shared signer needs the reviewed registry app")
+        self.assertEqual(re.findall(r"(?m)^      app-name: (\S+)$", sign), ["sheetswaraq"], "the shared signer needs the reviewed registry app")
         self.assertTrue(DISPATCHER.exists(), "scheduled nightly requires the completion dispatcher")
         dispatcher = DISPATCHER.read_text()
         producer_name = re.findall(r"(?m)^name: (.+)$", (ROOT / ".github/workflows/nightly.yml").read_text())[0]
         self.assertIn(f"workflows: [{producer_name}]", dispatcher, "dispatcher must match the producer workflow name")
         self.assertIn("refs/heads/" + SIGNER_BRANCH, dispatcher, "dispatcher must target the signer branch")
-        self.assertIn("https://api.github.com/repos/storytold/gridcraft/actions/workflows/nightly-sign.yml/dispatches",
-                      dispatcher, "dispatcher must target gridcraft nightly-sign.yml")
+        self.assertIn("https://api.github.com/repos/waraq-apps/sheetswaraq/actions/workflows/nightly-sign.yml/dispatches",
+                      dispatcher, "dispatcher must target sheetswaraq nightly-sign.yml")
         self.assertNotIn("false &&", dispatcher, "dispatcher must be enabled for scheduled runs")
         self.assertEqual(json.loads(INSTALLED_POLICY.read_text())["release_branch"], SIGNER_BRANCH)
         self.assertFalse((ROOT / "docs/nightly-signing-policy.example.json").exists(),

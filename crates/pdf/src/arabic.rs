@@ -525,7 +525,7 @@ impl Subset {
     }
 
     /// Writes the subset fonts into `out` and returns their page resource entries.
-    pub(crate) fn write_objects(&self, next: &mut u32, out: &mut craft_pdf::classic::Writer) -> Result<String, Error> {
+    pub(crate) fn write_objects(&self, next: &mut u32, out: &mut waraq_pdf::classic::Writer) -> Result<String, Error> {
         let mut resources = String::new();
         for (batch, glyphs) in self.glyphs.chunks(255).enumerate() {
             let id = *next;
@@ -552,7 +552,7 @@ impl Subset {
                     mappings.push(format!("<{code:02X}> {}\n", unicode_string(&glyph.source, false)));
                 }
             }
-            let mut cmap = "/CIDInit /ProcSet findresource begin\n12 dict begin\nbegincmap\n/CIDSystemInfo << /Registry (Adobe) /Ordering (UCS) /Supplement 0 >> def\n/CMapName /GridCraftArabicUnicode def\n/CMapType 2 def\n1 begincodespacerange\n<00> <FF>\nendcodespacerange\n".to_string();
+            let mut cmap = "/CIDInit /ProcSet findresource begin\n12 dict begin\nbegincmap\n/CIDSystemInfo << /Registry (Adobe) /Ordering (UCS) /Supplement 0 >> def\n/CMapName /SheetsWaraqArabicUnicode def\n/CMapType 2 def\n1 begincodespacerange\n<00> <FF>\nendcodespacerange\n".to_string();
             for group in mappings.chunks(100) {
                 let _ = writeln!(cmap, "{} beginbfchar", group.len());
                 for mapping in group {
@@ -564,7 +564,7 @@ impl Subset {
             out.stream(cmap_id, "", cmap.as_bytes())?;
             out.object(id,
                 &format!(
-                    "<< /Type /Font /Subtype /Type3 /Name /GridCraftArabic /FontBBox [{} {} {} {}] /FontMatrix [0.001 0 0 0.001 0 0] /CharProcs << {procs}>> /Encoding << /Type /Encoding /Differences [1 {names}] >> /FirstChar 1 /LastChar {} /Widths [{widths}] /Resources << >> /ToUnicode {cmap_id} 0 R >>",
+                    "<< /Type /Font /Subtype /Type3 /Name /SheetsWaraqArabic /FontBBox [{} {} {} {}] /FontMatrix [0.001 0 0 0.001 0 0] /CharProcs << {procs}>> /Encoding << /Type /Encoding /Differences [1 {names}] >> /FirstChar 1 /LastChar {} /Widths [{widths}] /Resources << >> /ToUnicode {cmap_id} 0 R >>",
                     n(bounds[0]),
                     n(bounds[1]),
                     n(bounds[2]),
@@ -659,9 +659,9 @@ mod tests {
 
     #[test]
     fn a_bold_request_served_by_a_static_regular_face_is_emboldened() {
-        assert!(super::needs_synthetic_bold("craft:Noto Sans Arabic:Regular", b"static", true));
-        assert!(!super::needs_synthetic_bold("craft:Noto Sans Arabic:Regular", b"static", false));
-        assert!(!super::needs_synthetic_bold("craft:Noto Sans Arabic:Bold", b"static", true));
+        assert!(super::needs_synthetic_bold("waraq:Noto Sans Arabic:Regular", b"static", true));
+        assert!(!super::needs_synthetic_bold("waraq:Noto Sans Arabic:Regular", b"static", false));
+        assert!(!super::needs_synthetic_bold("waraq:Noto Sans Arabic:Bold", b"static", true));
         let glyph =
             |emboldened| super::Glyph { path: "0 0 m 10 0 l 10 10 l h\n".into(), width: 500.0, source: String::new(), bounds: [0.0; 4], emboldened };
         assert_eq!(super::glyph_procedure(&glyph(false)), "500 0 d0\n0 0 m 10 0 l 10 10 l h\nf\n");
@@ -682,7 +682,7 @@ mod tests {
     fn no_bundled_or_installed_face_is_not_an_error() {
         for bold in [false, true] {
             assert!(matches!(super::find_face(&[], &[], bold), Ok(None)));
-            assert!(matches!(super::find_face(&[], &[std::env::temp_dir().join("gridcraft-no-fonts-here")], bold), Ok(None)));
+            assert!(matches!(super::find_face(&[], &[std::env::temp_dir().join("sheetswaraq-no-fonts-here")], bold), Ok(None)));
         }
     }
 

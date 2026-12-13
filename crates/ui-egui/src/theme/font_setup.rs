@@ -3,19 +3,19 @@ use super::Blob;
 use super::font_fallback::{load_fallback, load_preferred_arabic};
 use super::{Arc, Color32, FontData, FontDefinitions, FontFamily, FontId};
 
-/// A font from the optional craft-fonts build input (`CRAFT_FONTS_DIR` at build time; see
-/// <https://github.com/storytold/craft-fonts> and its `docs/integration.md`). The slice is empty
+/// A font from the optional waraq-fonts build input (`WARAQ_FONTS_DIR` at build time; see
+/// <https://github.com/waraq-apps/waraq-fonts> and its `docs/integration.md`). The slice is empty
 /// when the app is built without the checkout; nothing is downloaded and no font is in this repo.
 #[derive(Debug)]
-pub struct CraftFont {
+pub struct WaraqFont {
     pub family: &'static str,
     pub style: &'static str,
-    /// ISO 15924 scripts the family is intended for, from the craft-fonts manifest.
+    /// ISO 15924 scripts the family is intended for, from the waraq-fonts manifest.
     pub scripts: &'static [&'static str],
     pub bytes: &'static [u8],
 }
 
-impl CraftFont {
+impl WaraqFont {
     /// CJK fallback faces share the primary baseline; symbols keep their centered metrics.
     fn font_data(&self) -> FontData {
         let mut data = FontData::from_static(self.bytes);
@@ -28,9 +28,9 @@ impl CraftFont {
     }
 }
 
-mod craft_fonts {
-    use super::CraftFont;
-    include!(concat!(env!("OUT_DIR"), "/craft_fonts.rs"));
+mod waraq_fonts {
+    use super::WaraqFont;
+    include!(concat!(env!("OUT_DIR"), "/waraq_fonts.rs"));
 }
 
 /// The light or dark value of a colour, by mode.
@@ -112,7 +112,7 @@ pub fn cell_family(name: &str, bold: bool, italic: bool) -> FontFamily {
 /// `exact` lays the text out (a galley kept until the end of the frame); otherwise the glyph
 /// advances are summed without kerning, which is cheap and never narrower. This takes the
 /// Context lock (`fonts_mut`): never call it, or run a command, while an egui lock is held.
-pub fn cell_text_width(ctx: &egui::Context, text: &str, font: &gridcraft_engine::model::Font, exact: bool) -> f32 {
+pub fn cell_text_width(ctx: &egui::Context, text: &str, font: &sheetswaraq_engine::model::Font, exact: bool) -> f32 {
     let family = cell_family(&font.name, font.bold, font.italic);
     let id = FontId::new(font.size * 96.0 / 72.0, family);
     ctx.fonts_mut(|f| {
@@ -125,7 +125,7 @@ pub fn cell_text_width(ctx: &egui::Context, text: &str, font: &gridcraft_engine:
             }
         })
     })
-    .unwrap_or_else(|| gridcraft_engine::cmd::format::approx_text_width(text, font.size, font.bold))
+    .unwrap_or_else(|| sheetswaraq_engine::cmd::format::approx_text_width(text, font.size, font.bold))
 }
 
 /// Whether epaint can open face `index` of this font file and it maps characters to glyphs.
@@ -194,45 +194,45 @@ pub(crate) fn drop_unparseable_fonts(fonts: &mut FontDefinitions) {
 /// in `epaint_default_fonts`). It is present whenever egui is built with `default_fonts`.
 const HACK: &str = "Hack";
 
-/// The permitted craft-fonts faces with their `FontDefinitions` keys, in manifest order. Empty
-/// without a `CRAFT_FONTS_DIR` checkout at build time. The filter is repeated here so a stale
+/// The permitted waraq-fonts faces with their `FontDefinitions` keys, in manifest order. Empty
+/// without a `WARAQ_FONTS_DIR` checkout at build time. The filter is repeated here so a stale
 /// generated table can never smuggle in a barred face or a web-build face outside the allowlist.
-pub(super) fn craft_font_faces() -> Vec<(String, &'static CraftFont)> {
+pub(super) fn waraq_font_faces() -> Vec<(String, &'static WaraqFont)> {
     let wasm = cfg!(target_arch = "wasm32");
-    craft_fonts::CRAFT_FONTS
+    waraq_fonts::WARAQ_FONTS
         .iter()
         .enumerate()
-        .filter(|(_, font)| !crate::craft_fonts_policy::barred(font.family))
-        .filter(|(_, font)| !wasm || crate::craft_fonts_policy::web_allowed(font.family, font.style))
-        .map(|(i, font)| (format!("craft-{i}-{}-{}", font.family, font.style), font))
+        .filter(|(_, font)| !crate::waraq_fonts_policy::barred(font.family))
+        .filter(|(_, font)| !wasm || crate::waraq_fonts_policy::web_allowed(font.family, font.style))
+        .map(|(i, font)| (format!("waraq-{i}-{}-{}", font.family, font.style), font))
         .collect()
 }
 
-/// Adds the optional craft-fonts faces to `fonts` and returns their keys.
-fn add_craft_fonts(fonts: &mut FontDefinitions) -> Vec<String> {
+/// Adds the optional waraq-fonts faces to `fonts` and returns their keys.
+fn add_waraq_fonts(fonts: &mut FontDefinitions) -> Vec<String> {
     let mut keys = Vec::new();
-    for (key, font) in craft_font_faces() {
+    for (key, font) in waraq_font_faces() {
         fonts.font_data.insert(key.clone(), Arc::new(font.font_data()));
         keys.push(key);
     }
     keys
 }
 
-/// Whether the optional craft-fonts input was embedded in this build.
-pub fn craft_fonts_loaded() -> bool {
-    !craft_fonts::CRAFT_FONTS.is_empty()
+/// Whether the optional waraq-fonts input was embedded in this build.
+pub fn waraq_fonts_loaded() -> bool {
+    !waraq_fonts::WARAQ_FONTS.is_empty()
 }
 
-/// Whether the native-only Simplified Chinese craft face (LXGW WenKai Lite) was embedded. A web
-/// build or an older craft-fonts checkout without `fonts/simplified-chinese-manifest.txt` has none.
+/// Whether the native-only Simplified Chinese waraq face (LXGW WenKai Lite) was embedded. A web
+/// build or an older waraq-fonts checkout without `fonts/simplified-chinese-manifest.txt` has none.
 pub fn chinese_font_loaded() -> bool {
-    craft_font_faces().iter().any(|(_, f)| f.family == "LXGW WenKai Lite" && f.style == "Regular")
+    waraq_font_faces().iter().any(|(_, f)| f.family == "LXGW WenKai Lite" && f.style == "Regular")
 }
 
-/// Whether this build was made with `CRAFT_FONTS_REQUIRED=1`. Acceptance tests must fail rather
+/// Whether this build was made with `WARAQ_FONTS_REQUIRED=1`. Acceptance tests must fail rather
 /// than skip when this is true and the faces are absent.
-pub fn craft_fonts_required() -> bool {
-    craft_fonts::CRAFT_FONTS_REQUIRED
+pub fn waraq_fonts_required() -> bool {
+    waraq_fonts::WARAQ_FONTS_REQUIRED
 }
 
 /// A bundled-face character with the same meaning as `c`, for interface chrome whose exact symbol
@@ -255,16 +255,16 @@ pub fn available_text(ui: &egui::Ui, text: &str) -> String {
     text.chars().map(|c| if ui.ctx().fonts_mut(|f| f.has_glyph(&font, c)) { c } else { symbol_fallback(c).unwrap_or(c) }).collect()
 }
 
-/// The family, style and scripts of every embedded craft-fonts face (empty without the input).
-pub fn craft_font_scripts() -> impl Iterator<Item = (&'static str, &'static str, &'static [&'static str])> {
-    craft_font_faces().into_iter().map(|(_, f)| (f.family, f.style, f.scripts))
+/// The family, style and scripts of every embedded waraq-fonts face (empty without the input).
+pub fn waraq_font_scripts() -> impl Iterator<Item = (&'static str, &'static str, &'static [&'static str])> {
+    waraq_font_faces().into_iter().map(|(_, f)| (f.family, f.style, f.scripts))
 }
 
-/// Whether one embedded craft-fonts face maps every non-whitespace character in `text`. Tests use
+/// Whether one embedded waraq-fonts face maps every non-whitespace character in `text`. Tests use
 /// this to tell "the pinned fixture covers this script" from "this host has no face for it",
 /// without trusting a manifest script tag alone.
-pub fn craft_fonts_cover(text: &str) -> bool {
-    craft_font_faces().iter().any(|(_, f)| {
+pub fn waraq_fonts_cover(text: &str) -> bool {
+    waraq_font_faces().iter().any(|(_, f)| {
         use skrifa::MetadataProvider;
         let Ok(font) = skrifa::FontRef::from_index(f.bytes, 0) else {
             return false;
@@ -459,11 +459,18 @@ pub enum HanOrder {
     Japanese,
     /// Simplified Chinese first: the widest Han coverage, for every other interface language.
     Chinese,
+    /// The Arabic interface: Chinese Han order, and IBM Plex Sans Arabic leads the interface
+    /// faces. A separate value so switching to or from Arabic rebuilds the fonts.
+    Arabic,
 }
 
 impl HanOrder {
     pub fn of(language: crate::i18n::Language) -> Self {
-        if language == crate::i18n::Language::Ja { Self::Japanese } else { Self::Chinese }
+        match language {
+            crate::i18n::Language::Ja => Self::Japanese,
+            crate::i18n::Language::Ar => Self::Arabic,
+            _ => Self::Chinese,
+        }
     }
 }
 
@@ -472,11 +479,11 @@ pub fn font_definitions_for_language(language: crate::i18n::Language) -> FontDef
     font_definitions_with(language, &[])
 }
 
-/// The bundled faces plus the pinned craft-fonts faces, with no system-font probing or installed
+/// The bundled faces plus the pinned waraq-fonts faces, with no system-font probing or installed
 /// workbook-font binding.
 ///
 /// Integration tests use this through their shared harness, so a minimal CI image and a developer
-/// machine see the same font set. Craft-fonts remains a pinned build input rather than a repository
+/// machine see the same font set. Waraq-fonts remains a pinned build input rather than a repository
 /// asset; without it only egui's bundled faces are available, which is the documented no-font mode.
 pub fn pinned_font_definitions() -> FontDefinitions {
     font_definitions_impl(crate::i18n::Language::En, Vec::new(), false)
@@ -493,7 +500,7 @@ pub fn font_definitions_with(language: crate::i18n::Language, used: &[String]) -
     font_definitions_impl(language, installed.collect(), true)
 }
 
-/// Builds the role font chains, script fallbacks, installed workbook fonts and optional craft-font faces, drops unparseable data and records which families were bound.
+/// Builds the role font chains, script fallbacks, installed workbook fonts and optional waraq-font faces, drops unparseable data and records which families were bound.
 pub(super) fn font_definitions_impl(
     language: crate::i18n::Language,
     installed: Vec<(String, Vec<crate::fonts::Face>)>,
@@ -530,23 +537,44 @@ pub(super) fn font_definitions_impl(
     // missing-glyph boxes. Its semibold role falls back to the proportional family when the
     // definitions have no semibold family.
     let proportional = fonts.families.get(&FontFamily::Proportional).cloned().unwrap_or_default();
-    fonts.families.insert(craft_ui::fonts::FontRef::signature().family(), proportional);
+    fonts.families.insert(waraq_ui::fonts::FontRef::signature().family(), proportional);
     // Installed workbook fonts, so a cell's chosen font actually renders in it. They are bound
     // after the proportional chain has the script faces, which their chains end with.
     for (family, faces) in installed {
         bound.extend(crate::fonts::bind_faces(&mut fonts, &family, &faces));
     }
-    // The optional craft-fonts faces go at the very end of every family: a system or bundled face
+    // The optional waraq-fonts faces go at the very end of every family: a system or bundled face
     // that has the script keeps its glyph shapes, while the permitted OFL faces cover scripts and
     // symbols the host image lacks (Japanese, Korean, Thai, Arabic, Georgian and the UI symbols).
     // Chinese comes from the native-only OFL LXGW face when embedded; a system Han face still
     // leads, and the barred Noto CJK collection never enters.
-    append_craft_faces(&mut fonts);
+    append_waraq_faces(&mut fonts);
+    if language == crate::i18n::Language::Ar {
+        lead_with_plex_arabic(&mut fonts);
+    }
     drop_unparseable_fonts(&mut fonts);
     // Only families egui still has data for count as bound (a dropped face can empty a chain).
     bound.retain(|f| fonts.families.get(&FontFamily::Name(f.as_str().into())).is_some_and(|c| !c.is_empty()));
     crate::fonts::set_bound(bound);
     fonts
+}
+
+/// Puts the embedded IBM Plex Sans Arabic faces (it carries Latin too) at the head of the
+/// interface families. Cell families keep the workbook's own fonts.
+fn lead_with_plex_arabic(fonts: &mut FontDefinitions) {
+    let plex = |style: &str| {
+        waraq_font_faces().into_iter().find(|(_, f)| f.family == "IBM Plex Sans Arabic" && f.style == style).map(|(key, _)| key)
+    };
+    let regular = plex("Regular");
+    let bold = plex("Bold").or_else(|| regular.clone());
+    let signature = waraq_ui::fonts::FontRef::signature().family();
+    for (family, key) in
+        [(FontFamily::Name(UI.into()), &regular), (FontFamily::Proportional, &regular), (signature, &regular), (FontFamily::Name(UI_BOLD.into()), &bold)]
+    {
+        if let (Some(chain), Some(key)) = (fonts.families.get_mut(&family), key) {
+            chain.insert(0, key.clone());
+        }
+    }
 }
 
 /// Builds one role family's chain: the loaded system face (or its role fallback), egui's bundled
@@ -619,15 +647,15 @@ fn bind_cell_fallback(fonts: &mut FontDefinitions, fallback: &[String]) {
     }
 }
 
-/// Appends the permitted craft-fonts faces to every family, preserving the leading system or
+/// Appends the permitted waraq-fonts faces to every family, preserving the leading system or
 /// bundled face's glyph shapes.
-fn append_craft_faces(fonts: &mut FontDefinitions) {
-    let craft = add_craft_fonts(fonts);
-    if craft.is_empty() {
+fn append_waraq_faces(fonts: &mut FontDefinitions) {
+    let waraq = add_waraq_fonts(fonts);
+    if waraq.is_empty() {
         return;
     }
     for chain in fonts.families.values_mut() {
-        for key in &craft {
+        for key in &waraq {
             if !chain.contains(key) {
                 chain.push(key.clone());
             }
@@ -641,16 +669,16 @@ mod font_binding_tests {
 
     /// Synthetic bytes make this metadata check independent of the host's installed fonts.
     #[test]
-    fn craft_cjk_scripts_opt_into_the_shared_baseline() {
+    fn waraq_cjk_scripts_opt_into_the_shared_baseline() {
         use egui::epaint::text::FallbackAlign;
         const CJK: &[&[&str]] = &[&["Hani", "Hans"], &["Hant", "Bopo"], &["Jpan", "Latn"], &["Hira", "Kana"], &["Hrkt", "Latn"], &["Hang", "Kore"]];
         for scripts in CJK {
-            let font = CraftFont { family: "Synthetic", style: "Regular", scripts, bytes: epaint_default_fonts::UBUNTU_LIGHT };
+            let font = WaraqFont { family: "Synthetic", style: "Regular", scripts, bytes: epaint_default_fonts::UBUNTU_LIGHT };
             assert_eq!(font.font_data().tweak.fallback_align, FallbackAlign::Baseline);
         }
         const OTHER: &[&[&str]] = &[&["Zsym", "Zsye"], &["Latn", "Arab"]];
         for scripts in OTHER {
-            let font = CraftFont { family: "Synthetic", style: "Regular", scripts, bytes: epaint_default_fonts::UBUNTU_LIGHT };
+            let font = WaraqFont { family: "Synthetic", style: "Regular", scripts, bytes: epaint_default_fonts::UBUNTU_LIGHT };
             assert_eq!(font.font_data().tweak.fallback_align, FallbackAlign::Center, "symbols and non-CJK keep their alignment");
         }
     }

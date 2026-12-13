@@ -4,9 +4,9 @@
 
 use std::{collections::HashMap, fmt::Write as _};
 
-use gridcraft_core::RangeRef;
-use gridcraft_formula::{Expr, SheetSel};
-use gridcraft_model::{Chart, ChartKind, LegendPos, QuartileMethod, Series, Workbook};
+use sheetswaraq_core::RangeRef;
+use sheetswaraq_formula::{Expr, SheetSel};
+use sheetswaraq_model::{Chart, ChartKind, LegendPos, QuartileMethod, Series, Workbook};
 
 use crate::drawing::srgb;
 use crate::xml::{El, esc, esc_attr};
@@ -20,7 +20,7 @@ pub const REL_COLORS: &str = "http://schemas.microsoft.com/office/2011/relations
 
 /// Kinds written as chartex parts.
 pub fn is_chartex(k: ChartKind) -> bool {
-    use craft_drawingml::chart::ChartType;
+    use waraq_drawingml::chart::ChartType;
     match k {
         ChartKind::Histogram => ChartType::Histogram.is_chartex(),
         ChartKind::Pareto => ChartType::Pareto.is_chartex(),
@@ -62,8 +62,8 @@ fn chartex_text(tx: &El) -> Option<String> {
     if s.is_empty() { None } else { Some(crate::chart::literal_name_from_file(s)) }
 }
 
-pub(crate) fn from_dml_chartex(dc: craft_drawingml::chart::Chart, root: Option<&El>) -> Option<Chart> {
-    use craft_drawingml::chart::ChartType;
+pub(crate) fn from_dml_chartex(dc: waraq_drawingml::chart::Chart, root: Option<&El>) -> Option<Chart> {
+    use waraq_drawingml::chart::ChartType;
     let kind = match dc.kind {
         ChartType::Histogram => ChartKind::Histogram,
         ChartType::Pareto => ChartKind::Pareto,
@@ -86,7 +86,7 @@ pub(crate) fn from_dml_chartex(dc: craft_drawingml::chart::Chart, root: Option<&
             });
         }
     }
-    // Match craft-drawingml's boolean rule: only true literals hide a series. An explicit
+    // Match waraq-drawingml's boolean rule: only true literals hide a series. An explicit
     // hidden="0" is visible and must stay paired with its parsed series by index.
     let hidden_true = |e: &El| matches!(e.attr("hidden").map(str::trim), Some("1" | "true" | "on" | "t"));
     let series_els: Vec<&El> = root
@@ -104,11 +104,11 @@ pub(crate) fn from_dml_chartex(dc: craft_drawingml::chart::Chart, root: Option<&
                 .fill
                 .as_ref()
                 .and_then(|f| match f {
-                    craft_drawingml::style::Fill::Solid { color } => crate::chart::map_dml_color(color),
+                    waraq_drawingml::style::Fill::Solid { color } => crate::chart::map_dml_color(color),
                     _ => None,
                 })
                 .or_else(|| sel.and_then(|el| el.path(&["spPr", "solidFill"])).and_then(crate::drawing::dml_color))
-                .filter(|c| *c != gridcraft_model::Color::Theme(4 + (idx % 6) as u8, 0));
+                .filter(|c| *c != sheetswaraq_model::Color::Theme(4 + (idx % 6) as u8, 0));
             let quartiles = sel
                 .and_then(|el| el.path(&["layoutPr", "statistics"]))
                 .and_then(|st| st.attr("quartileMethod"))
@@ -125,7 +125,7 @@ pub(crate) fn from_dml_chartex(dc: craft_drawingml::chart::Chart, root: Option<&
             Series { quartiles, name, categories, values, color, ..Default::default() }
         })
         .collect();
-    // Excel hides every Pareto column after the first, and craft's chartex parser drops
+    // Excel hides every Pareto column after the first, and waraq's chartex parser drops
     // hidden series. Keep them so the extra value columns survive an xlsx round trip.
     if kind == ChartKind::Pareto
         && let Some(region) = root.and_then(|r| r.path(&["chart", "plotArea", "plotAreaRegion"]))
@@ -141,7 +141,7 @@ pub(crate) fn from_dml_chartex(dc: craft_drawingml::chart::Chart, root: Option<&
             let color = sel
                 .path(&["spPr", "solidFill"])
                 .and_then(crate::drawing::dml_color)
-                .filter(|c| *c != gridcraft_model::Color::Theme(4 + (idx % 6) as u8, 0));
+                .filter(|c| *c != sheetswaraq_model::Color::Theme(4 + (idx % 6) as u8, 0));
             series.push(Series {
                 quartiles,
                 name: sel.child("tx").and_then(chartex_text),
@@ -196,11 +196,11 @@ pub(crate) fn from_dml_chartex(dc: craft_drawingml::chart::Chart, root: Option<&
 }
 
 pub fn read_chartex(root: &El) -> Option<Chart> {
-    let mut craft = crate::chart::to_craft_el(root);
-    if craft.child(craft_xml::Local("chartData")).is_none() {
-        craft.push(craft_xml::El::new("chartData").with_child(craft_xml::El::new("data").with_attr("id", "0")));
+    let mut waraq = crate::chart::to_waraq_el(root);
+    if waraq.child(waraq_xml::Local("chartData")).is_none() {
+        waraq.push(waraq_xml::El::new("chartData").with_child(waraq_xml::El::new("data").with_attr("id", "0")));
     }
-    let dc = craft_drawingml::chart::chartex::chartex_from(&craft)?;
+    let dc = waraq_drawingml::chart::chartex::chartex_from(&waraq)?;
     from_dml_chartex(dc, Some(root))
 }
 
@@ -221,7 +221,7 @@ fn f_xml(wb: &Workbook, si: usize, f: &str, names: &mut Vec<String>) -> String {
 
 /// A reference's sheet and range (for the row/column direction).
 fn ref_range(wb: &Workbook, si: usize, f: &str) -> Option<(usize, RangeRef)> {
-    let Ok(Expr::Ref(r)) = gridcraft_formula::parse(f) else { return None };
+    let Ok(Expr::Ref(r)) = sheetswaraq_formula::parse(f) else { return None };
     let sheet = match &r.sheet {
         SheetSel::Current => si,
         SheetSel::Named(n) => wb.sheet_index(n)?,

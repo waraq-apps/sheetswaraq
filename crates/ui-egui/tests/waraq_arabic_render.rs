@@ -1,8 +1,8 @@
 //! Waraq: render real Arabic in the grid, editor, formula bar and a chart, and save screenshots.
 
 use egui::{Key, vec2};
-use gridcraft_engine::Session;
-use gridcraft_ui_egui::SheetApp;
+use sheetswaraq_engine::Session;
+use sheetswaraq_ui_egui::SheetApp;
 use serde_json::{Value, json};
 
 type Harness = egui_kittest::Harness<'static, SheetApp>;
@@ -29,7 +29,7 @@ fn session(font: Option<&str>, sheet_rtl: bool) -> Session {
 
 fn harness(s: Session) -> Harness {
     let mut h = egui_kittest::Harness::builder()
-        .with_context_setup(gridcraft_ui_egui::framework::install_headless)
+        .with_context_setup(sheetswaraq_ui_egui::framework::install_headless)
         .with_size(vec2(1400.0, 820.0))
         .wgpu()
         .build_ui_state(
@@ -60,5 +60,42 @@ fn waraq_arabic_screens() {
         h.key_press(Key::F2);
         h.run_steps(4);
         shot(&mut h, &format!("{name}-editing"));
+    }
+}
+
+/// The Arabic interface: ribbon tabs, a menu, File pages and the About window.
+#[test]
+#[ignore = "writes screenshots; run by the build workflow"]
+fn waraq_arabic_interface_screens() {
+    let mut h = harness(session(None, false));
+    shot(&mut h, "ui-home-en");
+    h.state_mut().run("app.language.set", json!({"language": "ar"})).unwrap();
+    h.run_steps(10);
+    shot(&mut h, "ui-home");
+    for (name, id, params) in [
+        ("ui-insert", "ui.ribbonTab", json!({"tab": "Insert"})),
+        ("ui-page-layout", "ui.ribbonTab", json!({"tab": "Page Layout"})),
+        ("ui-formulas", "ui.ribbonTab", json!({"tab": "Formulas"})),
+        ("ui-data", "ui.ribbonTab", json!({"tab": "Data"})),
+        ("ui-review", "ui.ribbonTab", json!({"tab": "Review"})),
+        ("ui-view", "ui.ribbonTab", json!({"tab": "View"})),
+        ("ui-format-cells", "ui.dialog", json!({"name": "formatCells"})),
+        ("ui-about", "ui.dialog", json!({"name": "about"})),
+        ("ui-file-home", "ui.backstage", json!({"page": "home"})),
+        ("ui-file-options", "ui.backstage", json!({"page": "options"})),
+    ] {
+        match h.state_mut().run(id, params) {
+            Ok(_) => {
+                h.run_steps(8);
+                shot(&mut h, name);
+            }
+            Err(e) => println!("SCREEN SKIPPED {name}: {e}"),
+        }
+        if id == "ui.backstage" {
+            let _ = h.state_mut().run("ui.backstage", json!({"page": "close"}));
+        } else {
+            h.key_press(Key::Escape);
+        }
+        h.run_steps(4);
     }
 }

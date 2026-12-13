@@ -1,8 +1,8 @@
 //! `ui.dialog.confirm` runs a dialog's command with the parameters its OK button sends (#1459).
 
-use gridcraft_engine::model::CfRule;
-use gridcraft_ui_egui::SheetApp;
-use gridcraft_ui_egui::control::{Outcome, handle};
+use sheetswaraq_engine::model::CfRule;
+use sheetswaraq_ui_egui::SheetApp;
+use sheetswaraq_ui_egui::control::{Outcome, handle};
 use serde_json::{Value as Json, json};
 
 fn harness() -> egui_kittest::Harness<'static, SheetApp> {

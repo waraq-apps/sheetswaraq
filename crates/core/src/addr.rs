@@ -8,7 +8,7 @@
 //! The constants below are Excel's documented limits (Microsoft's "Excel specifications and
 //! limits" page, the "Worksheet and workbook specifications" table). They are the size of the grid
 //! and the readers' bound of legitimate input: a file Excel wrote never exceeds them, so a part
-//! that does is malformed or crafted. The XLSX reader drops what the grid can't hold with a
+//! that does is malformed or built. The XLSX reader drops what the grid can't hold with a
 //! warning, and keeps text longer than a cell allows whole with one, since cutting it would lose
 //! data (the XLSB reader still refuses such text). Excel has raised
 //! these over the years (65,536 × 256 before Excel 2007) and may again; a new value goes here, and

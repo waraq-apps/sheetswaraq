@@ -22,15 +22,15 @@ fn a_compound_file_without_the_streams_is_malformed() {
 }
 
 #[test]
-fn a_gridcraft_workbook_survives_encryption() {
-    let b2 = gridcraft_core::CellRef::parse("B2").unwrap();
-    let mut wb = gridcraft_model::Workbook::new();
-    wb.sheet_mut(0).unwrap().set_value(b2, gridcraft_core::Value::Number(42.0));
+fn a_sheetswaraq_workbook_survives_encryption() {
+    let b2 = sheetswaraq_core::CellRef::parse("B2").unwrap();
+    let mut wb = sheetswaraq_model::Workbook::new();
+    wb.sheet_mut(0).unwrap().set_value(b2, sheetswaraq_core::Value::Number(42.0));
     let xlsx = crate::write_xlsx(&wb).unwrap();
     let file = encrypt_workbook(&xlsx, "Pass1234");
     assert_eq!(crate::sniff(&file), crate::Format::Encrypted);
     let (back, _) = crate::read_xlsx(&decrypt(&file, "Pass1234").unwrap()).unwrap();
-    assert_eq!(back.active().unwrap().value(b2), gridcraft_core::Value::Number(42.0));
+    assert_eq!(back.active().unwrap().value(b2), sheetswaraq_core::Value::Number(42.0));
 }
 
 #[test]
@@ -44,7 +44,7 @@ fn schemes_no_password_opens_are_named_before_asking_for_one() {
     assert_eq!(check_encryption(&file(&[4, 0, 3, 0, 0, 0, 0, 0])), unsupported("Extensible"));
     // An Agile descriptor whose only key encryptor is a certificate.
     let agile = encrypt_workbook(b"package", "pw");
-    let cf = craft_cfb::CompoundFile::open(&agile).unwrap();
+    let cf = waraq_cfb::CompoundFile::open(&agile).unwrap();
     let info = cf.read(cf.child(0, "EncryptionInfo").unwrap()).unwrap();
     let mut cert = info[..8].to_vec();
     cert.extend(String::from_utf8(info[8..].to_vec()).unwrap().replace("keyEncryptor/password", "keyEncryptor/certificate").into_bytes());

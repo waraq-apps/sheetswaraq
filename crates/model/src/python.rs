@@ -2,7 +2,7 @@
 //! `PY("…",0|1)` formula of the function's syntax, and the `xl("…")` references inside it). An
 //! xlsx file keeps the code in its Python part instead (see the xlsx crate).
 
-use gridcraft_core::{CellError, Value};
+use sheetswaraq_core::{CellError, Value};
 use serde::{Deserialize, Serialize};
 
 /// Excel's limit on the characters of one formula. A Python cell's code must fit in it once it is
@@ -11,7 +11,7 @@ use serde::{Deserialize, Serialize};
 /// code holds.
 pub const MAX_FORMULA_CHARS: usize = 8_192;
 
-/// The most cells a Python result may have (a crafted file can claim any size).
+/// The most cells a Python result may have (a built file can claim any size).
 pub const MAX_RESULT_CELLS: usize = 1_000_000;
 
 /// The prefix files put before `PY(`, as Excel writes it ([MS-XLSX]: `_xlfn._xlws.PY`).
@@ -392,7 +392,7 @@ mod tests {
 
     #[test]
     fn result_values() {
-        let arr = gridcraft_core::Array::new(2, 1, vec![1.0.into(), 2.0.into()]).map(Value::from).unwrap();
+        let arr = sheetswaraq_core::Array::new(2, 1, vec![1.0.into(), 2.0.into()]).map(Value::from).unwrap();
         let out = PyOutput { value: arr.clone(), type_name: "list".into(), preview: "[1, 2]".into(), convertible: true };
         let mut py = PyCode { output: Some(out), ..PyCode::new("[1, 2]") };
         assert_eq!(py.result_value(), Some(arr));

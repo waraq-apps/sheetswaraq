@@ -9,6 +9,7 @@
 
 use serde::{Deserialize, Serialize};
 
+mod ar;
 mod cs;
 mod de;
 mod el;
@@ -54,10 +55,11 @@ pub enum Language {
     Vi,
     Nl,
     Ro,
+    Ar,
 }
 
 impl Language {
-    pub const ALL: [Self; 19] = [
+    pub const ALL: [Self; 20] = [
         Self::En,
         Self::Es,
         Self::El,
@@ -77,6 +79,7 @@ impl Language {
         Self::Nl,
         Self::Ro,
         Self::Tr,
+        Self::Ar,
     ];
 
     /// Every language in the order the switcher lists them: English first (the source language),
@@ -110,6 +113,7 @@ impl Language {
             Self::Vi => "Tiếng Việt",
             Self::Nl => "Nederlands",
             Self::Ro => "Română",
+            Self::Ar => "العربية",
         }
     }
 
@@ -135,6 +139,7 @@ impl Language {
             Self::Vi => "vi",
             Self::Nl => "nl",
             Self::Ro => "ro",
+            Self::Ar => "ar",
         }
     }
 
@@ -169,6 +174,7 @@ impl Language {
             "vi" => Some(Self::Vi),
             "nl" => Some(Self::Nl),
             "ro" => Some(Self::Ro),
+            "ar" => Some(Self::Ar),
             _ => None,
         }
     }
@@ -186,11 +192,11 @@ impl Language {
         }
     }
 
-    pub fn formula_locale(self) -> gridcraft_engine::formula::FormulaLocale {
+    pub fn formula_locale(self) -> sheetswaraq_engine::formula::FormulaLocale {
         match self {
-            Self::Es => gridcraft_engine::formula::FormulaLocale::Es,
-            Self::Pl => gridcraft_engine::formula::FormulaLocale::Pl,
-            _ => gridcraft_engine::formula::FormulaLocale::En,
+            Self::Es => sheetswaraq_engine::formula::FormulaLocale::Es,
+            Self::Pl => sheetswaraq_engine::formula::FormulaLocale::Pl,
+            _ => sheetswaraq_engine::formula::FormulaLocale::En,
         }
     }
 
@@ -235,6 +241,7 @@ impl Language {
             Self::Vi => vi::translate(text),
             Self::Nl => nl::translate(text),
             Self::Ro => ro::translate(text),
+            Self::Ar => ar::translate(text),
         }
     }
 
@@ -389,7 +396,7 @@ pub fn saved_language(ui_json: &serde_json::Value) -> Option<Language> {
 /// egui context-data key holding the language of the frame being drawn. Widgets that only get a
 /// `Ui` (not the app) read it to translate their labels; [`set_current`] writes it once per frame.
 fn lang_key() -> egui::Id {
-    egui::Id::unique("gridcraft.language")
+    egui::Id::unique("sheetswaraq.language")
 }
 
 /// The language the current frame is drawing in. `En` when unset.
@@ -427,7 +434,7 @@ fn name_sort_key(name: &str) -> String {
 mod tests {
     use super::*;
 
-    /// Every shipped catalog names GridCraft's own Diagram and Decorative Text features, and
+    /// Every shipped catalog names SheetsWaraq's own Diagram and Decorative Text features, and
     /// Diagram never repeats that catalog's chart word (both sit on the Insert tab).
     #[test]
     fn every_catalog_has_distinct_diagram_and_decorative_text() {
@@ -444,7 +451,7 @@ mod tests {
         }
     }
 
-    /// Ukrainian Chart uses the shared craft-i18n term, which is not the Diagram word.
+    /// Ukrainian Chart uses the shared waraq-i18n term, which is not the Diagram word.
     #[test]
     fn ukrainian_chart_uses_the_shared_term() {
         assert_eq!(Language::Uk.translated("Chart"), Some("Діаграма"));
@@ -800,7 +807,7 @@ mod tests {
 
     #[test]
     fn language_commands_switch_and_persist() {
-        let mut app = crate::SheetApp::new(gridcraft_engine::Session::default(), Default::default());
+        let mut app = crate::SheetApp::new(sheetswaraq_engine::Session::default(), Default::default());
         for language in Language::ALL {
             app.run("app.language.set", serde_json::json!({"language": language.code()})).unwrap();
             assert_eq!(app.ui.language, language);

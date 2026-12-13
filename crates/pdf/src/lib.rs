@@ -1,4 +1,4 @@
-//! PDF 1.7 drawing for GridCraft print/export, with shared object and xref framing.
+//! PDF 1.7 drawing for SheetsWaraq print/export, with shared object and xref framing.
 //!
 //! - The 14 standard fonts (no embedding) with WinAnsiEncoding, plus approximate width tables
 //!   ([`text_width`]) so callers can measure, align and wrap text. Latin Extended-A letters
@@ -67,8 +67,8 @@ impl std::fmt::Display for Error {
 }
 impl std::error::Error for Error {}
 
-impl From<craft_pdf::classic::Error> for Error {
-    fn from(error: craft_pdf::classic::Error) -> Self {
+impl From<waraq_pdf::classic::Error> for Error {
+    fn from(error: waraq_pdf::classic::Error) -> Self {
         Self(error.to_string())
     }
 }
@@ -342,7 +342,7 @@ fn font_objects(slot: usize) -> u32 {
 
 /// Writes the Latin Extended-A resource of `face` as object `id`, with its font descriptor as
 /// `id + 1`.
-fn write_ext_font(out: &mut craft_pdf::classic::Writer, id: u32, face: Font) -> Result<(), Error> {
+fn write_ext_font(out: &mut waraq_pdf::classic::Writer, id: u32, face: Font) -> Result<(), Error> {
     let names: Vec<&str> = metrics::LATIN_EXT_A.iter().map(|(name, _)| *name).collect();
     // Not every glyph name here is in the standard fonts' metrics (Ccircumflex
     // isn't), so the resource states each width: without one a reader can give
@@ -1148,7 +1148,7 @@ pub struct PdfDoc {
 
 /// PackBits-style run-length encoding (PDF `RunLengthDecode`).
 fn run_length(data: &[u8]) -> Vec<u8> {
-    craft_stream_codecs::runlength::encode(data)
+    waraq_stream_codecs::runlength::encode(data)
 }
 
 /// Longest Info string written, in characters; longer values are cut on a character boundary.
@@ -1295,7 +1295,7 @@ impl PdfDoc {
         let contents: Vec<String> = self.pages.iter_mut().map(|p| std::mem::take(&mut p.content)).collect();
         let page_links: Vec<Vec<LinkAnnotation>> = self.pages.iter_mut().map(|p| std::mem::take(&mut p.links)).collect();
         let reserve = contents.iter().fold(4096usize, |acc, c| acc.saturating_add(c.len()).saturating_add(1024));
-        let mut out = craft_pdf::classic::Writer::with_capacity(reserve)?;
+        let mut out = waraq_pdf::classic::Writer::with_capacity(reserve)?;
         let mut kids = Vec::new();
         let mut annotations = Vec::new();
         let page_count = self.pages.len();
@@ -1422,8 +1422,8 @@ impl PdfDoc {
         out.object(1, "<< /Type /Catalog /Pages 2 0 R >>")?;
         let kids_s: Vec<String> = kids.iter().map(|k| format!("{k} 0 R")).collect();
         out.object(2, &format!("<< /Type /Pages /Kids [{}] /Count {} >>", kids_s.join(" "), kids.len()))?;
-        let creator = if self.info.creator.is_empty() { "GridCraft" } else { &self.info.creator };
-        let mut info = format!("<< /Producer {} /Creator {}", pdf_text_string("GridCraft PDF"), pdf_text_string(creator));
+        let creator = if self.info.creator.is_empty() { "SheetsWaraq" } else { &self.info.creator };
+        let mut info = format!("<< /Producer {} /Creator {}", pdf_text_string("SheetsWaraq PDF"), pdf_text_string(creator));
         if !self.info.title.is_empty() {
             let _ = write!(info, " /Title {}", pdf_text_string(&self.info.title));
         }

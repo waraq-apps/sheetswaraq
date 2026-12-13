@@ -117,7 +117,7 @@ pub(super) fn fallback_faces(han: HanOrder) -> Vec<(&'static str, Vec<(String, u
     let zh = ("sys-cjk-han-zh", cjk_han_simplified());
     let (first, second) = match han {
         HanOrder::Japanese => (ja, zh),
-        HanOrder::Chinese => (zh, ja),
+        HanOrder::Chinese | HanOrder::Arabic => (zh, ja),
     };
     vec![
         first,

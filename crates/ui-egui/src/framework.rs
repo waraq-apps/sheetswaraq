@@ -1,78 +1,78 @@
-//! The craft-ui runtime, hosted from GridCraft's own eframe `App` (craft-libs docs/craft-framework.md, section 2.2).
+//! The waraq-ui runtime, hosted from SheetsWaraq's own eframe `App` (waraq-libs docs/waraq-framework.md, section 2.2).
 //! The desktop app calls [`install`] once, [`SheetApp::before_input`] in `raw_input_hook`, [`SheetApp::close_path`]
 //! last in `logic`, and [`before_ui`] first in `ui`; the browser build and tests install with [`install_headless`].
-//! The framework dialogs run on [`SheetApp::framework_dialogs`] after GridCraft's own UI.
+//! The framework dialogs run on [`SheetApp::framework_dialogs`] after SheetsWaraq's own UI.
 //!
-//! The runtime takes Escape, Tab and the clipboard events for the whole window unless one of GridCraft's own egui
+//! The runtime takes Escape, Tab and the clipboard events for the whole window unless one of SheetsWaraq's own egui
 //! widgets has the keyboard. The window's Escape is read with [`escape_pressed`] and taken with [`consume_escape`];
 //! the grid is declared to the runtime with [`host_canvas`], which keeps Tab, the edit chords and the clipboard
-//! events in egui's input for GridCraft's shortcuts. A grid that holds egui focus keeps Escape and the clipboard
-//! events in egui as one of GridCraft's own widgets does.
+//! events in egui's input for SheetsWaraq's shortcuts. A grid that holds egui focus keeps Escape and the clipboard
+//! events in egui as one of SheetsWaraq's own widgets does.
 
 use std::sync::{Arc, OnceLock};
 
-use craft_host::target::ShellInfo;
-use craft_host::{AppInfo, Host};
-use craft_keymap::Overrides;
-use craft_ui::fonts::{I18nScripts, SystemFonts, UiFonts};
-use craft_ui::runtime::commands::{CommandInput, CommandSet as _, QuitCommand};
-use craft_ui::runtime::env::{RootEnv, Scale};
-use craft_ui::runtime::focus::{EditSet, KeepKeys, KeyUse};
-use craft_ui::runtime::frame::{FrameInput, FrameOutput};
-use craft_ui::runtime::keys::{Intent, with_window_intents};
-use craft_ui::shell::embed;
-use craft_window::system::WindowSystem;
+use waraq_host::target::ShellInfo;
+use waraq_host::{AppInfo, Host};
+use waraq_keymap::Overrides;
+use waraq_ui::fonts::{I18nScripts, SystemFonts, UiFonts};
+use waraq_ui::runtime::commands::{CommandInput, CommandSet as _, QuitCommand};
+use waraq_ui::runtime::env::{RootEnv, Scale};
+use waraq_ui::runtime::focus::{EditSet, KeepKeys, KeyUse};
+use waraq_ui::runtime::frame::{FrameInput, FrameOutput};
+use waraq_ui::runtime::keys::{Intent, with_window_intents};
+use waraq_ui::shell::embed;
+use waraq_window::system::WindowSystem;
 
 use crate::SheetApp;
 
 /// Each pass of the root window, first in `App::ui`: hands the runtime the native window it answers the hit test of
 /// (Windows) and fits the window to its monitor once.
 #[cfg(not(target_arch = "wasm32"))]
-pub use craft_ui::shell::embed::before_ui;
+pub use waraq_ui::shell::embed::before_ui;
 
 /// The id every OS window of the app carries, as the main window's builder sets it.
-const APP_ID: &str = "ai.storyteller.gridcraft";
+const APP_ID: &str = "com.waraqapps.sheetswaraq";
 
 /// The scripts of the interface languages, for the font stack.
 static SCRIPTS: I18nScripts = I18nScripts;
 
-/// The runtime's first font stack: egui's bundled faces and no installed system fonts. GridCraft's own definitions
+/// The runtime's first font stack: egui's bundled faces and no installed system fonts. SheetsWaraq's own definitions
 /// ([`SheetApp::setup_context_for_language`]) replace it before anything is drawn.
 fn ui_fonts() -> UiFonts<'static> {
     UiFonts::new(&SCRIPTS).system_fonts(SystemFonts::Off)
 }
 
 fn install_with(ctx: &egui::Context, shell: ShellInfo, windows: Arc<dyn WindowSystem>) -> Result<(), String> {
-    let spec = craft_ui::InstallSpec::new(shell, windows).app_id(APP_ID);
+    let spec = waraq_ui::InstallSpec::new(shell, windows).app_id(APP_ID);
     embed::install(ctx, spec, &ui_fonts()).map(drop).map_err(|error| format!("the UI runtime could not be installed: {error}"))
 }
 
-/// Installs the runtime on the desktop window's context, once, before the first pass. GridCraft draws its own title
+/// Installs the runtime on the desktop window's context, once, before the first pass. SheetsWaraq draws its own title
 /// bar (and, where the desktop leaves the frame to the app, its own window buttons), so no frame decision is handed
 /// over and the runtime answers no hit test of the window.
 #[cfg(not(target_arch = "wasm32"))]
 pub fn install(ctx: &egui::Context) -> Result<(), String> {
-    let shell = ShellInfo::default().backend(craft_host::target::Backend::from_env());
-    install_with(ctx, shell, Arc::new(craft_window::system::SystemWindows))
+    let shell = ShellInfo::default().backend(waraq_host::target::Backend::from_env());
+    install_with(ctx, shell, Arc::new(waraq_window::system::SystemWindows))
 }
 
 /// Installs the runtime on a context with no native window of its own: the browser build's canvas and test windows.
 pub fn install_headless(ctx: &egui::Context) {
-    if let Err(error) = install_with(ctx, ShellInfo::default(), Arc::new(craft_window::system::NoWindows)) {
+    if let Err(error) = install_with(ctx, ShellInfo::default(), Arc::new(waraq_window::system::NoWindows)) {
         log::warn!("{error}");
     }
 }
 
-/// Who GridCraft is to the framework's dialogs (the update dialogs show its name and icon).
+/// Who SheetsWaraq is to the framework's dialogs (the update dialogs show its name and icon).
 pub(crate) fn host() -> Arc<Host> {
     Arc::new(
-        Host::builder(AppInfo { id: "gridcraft", name: "GridCraft", version: env!("CARGO_PKG_VERSION") })
-            .icon_png(include_bytes!("../../../assets/app-icon/hicolor/128x128/apps/ai.storyteller.gridcraft.png"))
+        Host::builder(AppInfo { id: "sheetswaraq", name: "SheetsWaraq", version: env!("CARGO_PKG_VERSION") })
+            .icon_png(include_bytes!("../../../assets/app-icon/hicolor/128x128/apps/com.waraqapps.sheetswaraq.png"))
             .build(),
     )
 }
 
-/// GridCraft quits through its own Quit (the macOS app menu, the last window closing, an update's restart), which
+/// SheetsWaraq quits through its own Quit (the macOS app menu, the last window closing, an update's restart), which
 /// asks about every unsaved workbook in its window, and Ctrl+Q is no quit key on Windows and Linux (Excel's Quick
 /// Analysis), so the framework's `window.quit` is unbound. Overrides are keyed by command id, which the command set
 /// gives.
@@ -94,32 +94,32 @@ impl SheetApp {
         embed::before_input(ctx, |output| self.frame_input(output));
     }
 
-    /// The root values of this frame. GridCraft registers no commands with the runtime (it unbinds the framework's
+    /// The root values of this frame. SheetsWaraq registers no commands with the runtime (it unbinds the framework's
     /// quit, [`command_overrides`]) and lets it toggle no chrome, so the output carries nothing it acts on. The
     /// interface scale is the Interface Size preference: the runtime is the one writer of egui's zoom factor.
     fn frame_input(&mut self, _output: FrameOutput) -> FrameInput {
-        let mode = if self.effective_dark { craft_theme::Mode::Dark } else { craft_theme::Mode::Light };
+        let mode = if self.effective_dark { waraq_theme::Mode::Dark } else { waraq_theme::Mode::Light };
         let mut root = RootEnv::new().mode(mode).scale(Scale::new(self.ui.zoom_factor()));
-        // GridCraft's rule for every text field, the framework's ones included (the print page's Copies): Escape
+        // SheetsWaraq's rule for every text field, the framework's ones included (the print page's Copies): Escape
         // leaves the field, and only the next Escape reaches the view (it closes File).
         root.escape_leaves_fields = true;
         FrameInput::new(root).commands(CommandInput::new().overrides(command_overrides())).host(Arc::clone(&self.framework_host))
     }
 
-    /// The framework's part of `App::logic`, last, after GridCraft's own logic and the native windows': the root
+    /// The framework's part of `App::logic`, last, after SheetsWaraq's own logic and the native windows': the root
     /// window's close path, decided by [`SheetApp::close_decision`].
     pub fn close_path(&mut self, ctx: &egui::Context) {
         embed::logic(ctx, || self.close_decision(ctx));
     }
 
-    /// The framework dialogs open on [`SheetApp::framework_dialogs`], once per frame after GridCraft's own UI.
+    /// The framework dialogs open on [`SheetApp::framework_dialogs`], once per frame after SheetsWaraq's own UI.
     pub(crate) fn run_framework_dialogs(&mut self, ui: &mut egui::Ui) {
         #[cfg(not(target_arch = "wasm32"))]
         let commands_before = ui.ctx().output(|output| output.commands.len());
         self.framework_dialogs.run(ui);
         #[cfg(not(target_arch = "wasm32"))]
         if let Some(open) = &self.services.open_url
-            && let Some(prompt) = self.framework_dialogs.get::<craft_update::stack_dialogs::UpdatePromptDialog>()
+            && let Some(prompt) = self.framework_dialogs.get::<waraq_update::stack_dialogs::UpdatePromptDialog>()
         {
             let url = &prompt.release().html_url;
             if take_startup_release_link(ui.ctx(), commands_before, url) && !self.synthetic_pending {
@@ -147,13 +147,13 @@ fn take_startup_release_link(ctx: &egui::Context, commands_before: usize, url: &
 }
 
 /// Declares the grid `id`, drawn in this pass, as the window's document canvas. Tab, the edit chords and the
-/// clipboard events stay in egui's input for GridCraft's shortcuts, as do the arrows, Enter and the page keys.
+/// clipboard events stay in egui's input for SheetsWaraq's shortcuts, as do the arrows, Enter and the page keys.
 pub(crate) fn host_canvas(ctx: &egui::Context, id: egui::Id) {
     const KEYS: KeyUse = KeyUse::CANVAS.with_keep(KeepKeys::Tab).with_edits(EditSet::ALL);
-    craft_ui::runtime::focus::host_canvas(ctx, id, KEYS);
+    waraq_ui::runtime::focus::host_canvas(ctx, id, KEYS);
 }
 
-/// Whether Escape was pressed in this pass: from egui while one of GridCraft's own widgets or popups has the
+/// Whether Escape was pressed in this pass: from egui while one of SheetsWaraq's own widgets or popups has the
 /// keyboard, otherwise the window's cancel, which the runtime routes to no component. Leaves it for later readers.
 pub(crate) fn escape_pressed(ctx: &egui::Context) -> bool {
     ctx.input(|i| i.key_pressed(egui::Key::Escape)) || window_cancel(ctx, false)
@@ -183,20 +183,20 @@ fn window_cancel(ctx: &egui::Context, take: bool) -> bool {
 mod tests {
     use std::{cell::RefCell, rc::Rc};
 
-    use craft_ui::dialog::StartupStage;
-    use craft_update::{release::Release, stack_dialogs::UpdatePromptDialog};
+    use waraq_ui::dialog::StartupStage;
+    use waraq_update::{release::Release, stack_dialogs::UpdatePromptDialog};
     use egui_kittest::kittest::Queryable as _;
 
     use super::*;
 
     #[test]
     fn startup_release_notes_open_through_the_host() {
-        const RELEASE_URL: &str = "https://github.com/storytold/gridcraft/releases/tag/v0.20.0";
+        const RELEASE_URL: &str = "https://github.com/waraq-apps/sheetswaraq/releases/tag/v0.20.0";
 
         let opened = Rc::new(RefCell::new(Vec::new()));
         let sink = Rc::clone(&opened);
         let services = crate::Services { open_url: Some(Box::new(move |url| sink.borrow_mut().push(url.to_owned()))), ..Default::default() };
-        let mut app = SheetApp::new(gridcraft_engine::Session::new(), services);
+        let mut app = SheetApp::new(sheetswaraq_engine::Session::new(), services);
         let release = Release { tag: "v0.20.0".into(), html_url: RELEASE_URL.into(), ..Default::default() };
         app.framework_dialogs.enqueue(StartupStage::Update, UpdatePromptDialog::new(release, "0.19.1", false));
         let ctx = egui::Context::default();

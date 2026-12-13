@@ -16,9 +16,9 @@
 //! - With no window left, the app quits, or (macOS) keeps running with its root hidden and the
 //!   menu bar showing until a workbook is created or opened.
 //!
-//! [`Session::windows`]: gridcraft_engine::Session::windows
+//! [`Session::windows`]: sheetswaraq_engine::Session::windows
 
-use craft_window::{WindowId, WindowList};
+use waraq_window::{WindowId, WindowList};
 use egui::Rect;
 use serde_json::json;
 
@@ -281,7 +281,7 @@ pub fn arrange_rects(arrange: &str, n: usize, bounds: Rect) -> Vec<Rect> {
         "cascade" => {
             let shift = CASCADE_STEP * (count - 1.0);
             let size = egui::vec2((bounds.width() - shift).max(bounds.width() * 0.5), (bounds.height() - shift).max(bounds.height() * 0.5));
-            craft_behavior::placement::cascade_rects(bounds, size, n, CASCADE_STEP)
+            waraq_behavior::placement::cascade_rects(bounds, size, n, CASCADE_STEP)
         }
         _ => {
             let cols = (count.sqrt().ceil() as usize).max(1);

@@ -1,8 +1,8 @@
 //! Evaluator tests for math and trigonometry functions.
 
-use gridcraft_dax::model::DataModel;
-use gridcraft_dax::value::Scalar;
-use gridcraft_dax::{Binder, Evaluator, parse_expression};
+use sheetswaraq_dax::model::DataModel;
+use sheetswaraq_dax::value::Scalar;
+use sheetswaraq_dax::{Binder, Evaluator, parse_expression};
 
 fn model() -> DataModel {
     DataModel { tables: vec![], relationships: vec![], measures: vec![] }

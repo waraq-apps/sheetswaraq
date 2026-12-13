@@ -3,14 +3,14 @@
 //!
 //! An equation is written as `mc:AlternateContent`: the `a14` choice is a text box holding the
 //! equation as Office Math (`a14:m`), the fallback the same text box holding the LaTeX as plain
-//! text. Both carry the source in `descr="gridcraft:latex:…"`, which wins on reading; without it,
+//! text. Both carry the source in `descr="sheetswaraq:latex:…"`, which wins on reading; without it,
 //! Office Math in the subset `omml` reads is converted back to LaTeX.
 
 use std::fmt::Write as _;
 
-use craft_xlsx::{Anchor as CraftAnchor, Drawing as CraftDrawing, Item as CraftItem, Marker as CraftMarker, Placement as CraftPlacement};
-use gridcraft_core::{CellRef, MAX_COLS, MAX_ROWS};
-use gridcraft_model::{Anchor, AnchorMode, Color, Image, Shape, ShapeFormat, ShapeKind, ShapeTextAlign, ShapeTextAnchor, Sheet, Theme};
+use waraq_xlsx::{Anchor as WaraqAnchor, Drawing as WaraqDrawing, Item as WaraqItem, Marker as WaraqMarker, Placement as WaraqPlacement};
+use sheetswaraq_core::{CellRef, MAX_COLS, MAX_ROWS};
+use sheetswaraq_model::{Anchor, AnchorMode, Color, Image, Shape, ShapeFormat, ShapeKind, ShapeTextAlign, ShapeTextAnchor, Sheet, Theme};
 
 use crate::IoError;
 use crate::read::Ctx;
@@ -36,17 +36,17 @@ pub(crate) fn marker(e: &El) -> (CellRef, f32, f32) {
     (CellRef::new(row, col), emu_px(num("colOff")).max(0.0), emu_px(num("rowOff")).max(0.0))
 }
 
-fn craft_marker(m: CraftMarker) -> (CellRef, f32, f32) {
+fn waraq_marker(m: WaraqMarker) -> (CellRef, f32, f32) {
     let col = m.col.min(MAX_COLS - 1);
     let row = m.row.min(MAX_ROWS - 1);
     (CellRef::new(row, col), emu_to_px(m.col_off).max(0.0), emu_to_px(m.row_off).max(0.0))
 }
 
-fn placement_to_anchor(p: &CraftPlacement, sheet: &Sheet) -> Anchor {
+fn placement_to_anchor(p: &WaraqPlacement, sheet: &Sheet) -> Anchor {
     match p {
-        CraftPlacement::TwoCell { from, to, edit_as } => {
-            let (cell, dx, dy) = craft_marker(*from);
-            let (to, tdx, tdy) = craft_marker(*to);
+        WaraqPlacement::TwoCell { from, to, edit_as } => {
+            let (cell, dx, dy) = waraq_marker(*from);
+            let (to, tdx, tdy) = waraq_marker(*to);
             let x1 = sheet.col_left(cell.col) + dx as f64;
             let y1 = sheet.row_top(cell.row) + dy as f64;
             let x2 = sheet.col_left(to.col) + tdx as f64;
@@ -58,11 +58,11 @@ fn placement_to_anchor(p: &CraftPlacement, sheet: &Sheet) -> Anchor {
             };
             Anchor { cell, dx, dy, width: (x2 - x1).max(0.0) as f32, height: (y2 - y1).max(0.0) as f32, mode }
         }
-        CraftPlacement::OneCell { from, cx, cy } => {
-            let (cell, dx, dy) = craft_marker(*from);
+        WaraqPlacement::OneCell { from, cx, cy } => {
+            let (cell, dx, dy) = waraq_marker(*from);
             Anchor { cell, dx, dy, width: emu_to_px(*cx).max(0.0), height: emu_to_px(*cy).max(0.0), mode: AnchorMode::MoveOnly }
         }
-        CraftPlacement::Absolute { x, y, cx, cy } => {
+        WaraqPlacement::Absolute { x, y, cx, cy } => {
             let x = emu_to_px(*x).max(0.0) as f64;
             let y = emu_to_px(*y).max(0.0) as f64;
             let col = sheet.col_at(x);
@@ -79,16 +79,16 @@ fn placement_to_anchor(p: &CraftPlacement, sheet: &Sheet) -> Anchor {
     }
 }
 
-fn from_craft_el(e: &craft_xml::El) -> El {
+fn from_waraq_el(e: &waraq_xml::El) -> El {
     let name = e.name.split_once(':').map_or(e.name.as_str(), |(_, local)| local).to_string();
     let attrs = e.attrs.iter().map(|(k, v)| (k.split_once(':').map_or(k.as_str(), |(_, local)| local).to_string(), v.clone())).collect();
     let mut children = Vec::new();
     let mut text = String::new();
     for node in &e.children {
         match node {
-            craft_xml::Node::El(c) => children.push(from_craft_el(c)),
-            craft_xml::Node::Text(t) | craft_xml::Node::CData(t) => text.push_str(t),
-            craft_xml::Node::Pi { .. } | craft_xml::Node::Comment(_) => {}
+            waraq_xml::Node::El(c) => children.push(from_waraq_el(c)),
+            waraq_xml::Node::Text(t) | waraq_xml::Node::CData(t) => text.push_str(t),
+            waraq_xml::Node::Pi { .. } | waraq_xml::Node::Comment(_) => {}
         }
     }
     El { name, attrs, children, text, ..El::default() }
@@ -144,11 +144,11 @@ pub fn read_drawing(cx: &mut Ctx<'_>, part: &str, sheet: &mut Sheet) -> Result<(
         cx.warn(format!("missing part {part}"));
         return Ok(());
     };
-    let opts = craft_xml::Options::canonical(&craft_xlsx::ns::CANONICAL).with_limits(craft_xml::Limits {
+    let opts = waraq_xml::Options::canonical(&waraq_xlsx::ns::CANONICAL).with_limits(waraq_xml::Limits {
         max_input: crate::package::MAX_PART as usize,
         max_depth: crate::xml::MAX_DEPTH,
         max_nodes: crate::xml::MAX_XML_NODES,
-        ..craft_xml::Limits::DEFAULT
+        ..waraq_xml::Limits::DEFAULT
     });
     let root = match opts.parse(&bytes) {
         Ok(r) => r,
@@ -158,23 +158,23 @@ pub fn read_drawing(cx: &mut Ctx<'_>, part: &str, sheet: &mut Sheet) -> Result<(
             return Ok(());
         }
     };
-    let dr = CraftDrawing::read(&root);
+    let dr = WaraqDrawing::read(&root);
     let rels = cx.pkg.rels(part)?;
-    let mut anchors: Vec<&CraftAnchor> = Vec::new();
-    let mut alt_anchors: Vec<CraftAnchor> = Vec::new();
+    let mut anchors: Vec<&WaraqAnchor> = Vec::new();
+    let mut alt_anchors: Vec<WaraqAnchor> = Vec::new();
     for item in &dr.items {
         match item {
-            CraftItem::Anchor(a) => anchors.push(a),
-            CraftItem::Other(e) if e.name == "mc:AlternateContent" => {
-                alt_anchors.extend(CraftDrawing::alternate_anchors(e));
+            WaraqItem::Anchor(a) => anchors.push(a),
+            WaraqItem::Other(e) if e.name == "mc:AlternateContent" => {
+                alt_anchors.extend(WaraqDrawing::alternate_anchors(e));
             }
-            CraftItem::Other(_) => {}
+            WaraqItem::Other(_) => {}
         }
     }
-    for (n, craft_a) in anchors.into_iter().chain(alt_anchors.iter()).enumerate() {
-        let anchor = placement_to_anchor(&craft_a.placement, sheet);
+    for (n, waraq_a) in anchors.into_iter().chain(alt_anchors.iter()).enumerate() {
+        let anchor = placement_to_anchor(&waraq_a.placement, sheet);
         let n = n + 1;
-        let obj_el = from_craft_el(&craft_a.object);
+        let obj_el = from_waraq_el(&waraq_a.object);
         let objs: Vec<&El> = match obj_el.name.as_str() {
             "AlternateContent" => obj_el
                 .child("Choice")
@@ -289,7 +289,7 @@ fn read_shape(obj: &El, anchor: Anchor) -> Option<Shape> {
         "rightArrow" => ShapeKind::Arrow,
         _ => ShapeKind::Rectangle,
     };
-    // An equation: GridCraft's own source while the marker in the description still matches the
+    // An equation: SheetsWaraq's own source while the marker in the description still matches the
     // body (another application that edits the Office Math, or the text of a box without Office
     // Math, leaves the description alone, as Excel does), else the Office Math converted back to
     // LaTeX. A box without Office Math whose text was edited is a text box with the edited text,
@@ -298,7 +298,7 @@ fn read_shape(obj: &El, anchor: Anchor) -> Option<Shape> {
     let descr = obj.path(&["nvSpPr", "cNvPr"]).and_then(|c| c.attr("descr")).unwrap_or("");
     let tb = obj.child("txBody");
     let has_math = tb.is_some_and(|tb| crate::omml::find_math(tb, 0).is_some());
-    // The description's source is GridCraft's own only while its marker matches; the saved frame
+    // The description's source is SheetsWaraq's own only while its marker matches; the saved frame
     // ink belongs to that body alone, not to Office Math another application rewrote.
     let mut own = false;
     let source = match (has_math, described_source(descr)) {
@@ -375,11 +375,11 @@ fn read_text_format(body: Option<&El>) -> ShapeFormat {
 }
 
 /// The `descr` prefix that carries an equation's LaTeX source, as
-/// `gridcraft:latex:<marker>:<source>`: the marker is [`crate::omml::body_marker`] of the text
+/// `sheetswaraq:latex:<marker>:<source>`: the marker is [`crate::omml::body_marker`] of the text
 /// body written beside it, 16 hex digits.
-const LATEX_DESCR: &str = "gridcraft:latex:";
+const LATEX_DESCR: &str = "sheetswaraq:latex:";
 
-/// The marker and source of a `gridcraft:latex:<marker>:<source>` description; `None` for any
+/// The marker and source of a `sheetswaraq:latex:<marker>:<source>` description; `None` for any
 /// other description, a malformed marker or a blank source.
 fn described_source(descr: &str) -> Option<(&str, &str)> {
     let rest = descr.strip_prefix(LATEX_DESCR)?;
@@ -388,10 +388,10 @@ fn described_source(descr: &str) -> Option<(&str, &str)> {
 }
 
 /// The colour an equation's frame carries (its "ink": the colour of everything the source does
-/// not colour itself). GridCraft saves it on its own Office Math paragraph's `a:endParaRPr`;
+/// not colour itself). SheetsWaraq saves it on its own Office Math paragraph's `a:endParaRPr`;
 /// another writer's paragraph-end formatting is not that convention, so its first run's colour
 /// stands in, as do the runs of a body without Office Math (one colour throughout: the plain-text
-/// box of an equation outside the subset). The runs of GridCraft's own Office Math cannot stand
+/// box of an equation outside the subset). The runs of SheetsWaraq's own Office Math cannot stand
 /// in when the source colours some of them (`{\color{green}a}+d` would read back green), so such
 /// a source with no saved ink reads as Automatic, unless every run carries the same colour: that
 /// is how earlier versions saved an explicit ink (on each run, with no paragraph-end fill).
@@ -504,7 +504,7 @@ fn write_equation(s: &mut String, sh: &Shape, id: usize, theme: &Theme) {
     // default for a text box), smaller only when the frame itself is.
     let plain_sz = (size_pt.min(PLAIN_TEXT_PT) * 100.0).round() as u32;
     let plain = plain_paragraphs(&sh.text, &format!("<a:rPr lang=\"en-US\" sz=\"{plain_sz}\">{fill}</a:rPr>"));
-    match gridcraft_math::to_omml(&sh.text, size_pt, sh.line.resolve(theme)) {
+    match sheetswaraq_math::to_omml(&sh.text, size_pt, sh.line.resolve(theme)) {
         Ok(omml) => {
             let math = format!(
                 "<a:p><a:pPr algn=\"ctr\"/><a14:m><m:oMathPara xmlns:m=\"http://schemas.openxmlformats.org/officeDocument/2006/math\"><m:oMathParaPr><m:jc m:val=\"centerGroup\"/></m:oMathParaPr>{omml}</m:oMathPara></a14:m><a:endParaRPr lang=\"en-US\" sz=\"{sz}\">{fill}</a:endParaRPr></a:p>"
@@ -588,7 +588,7 @@ fn holds_written_text(tb: &El, src: &str) -> bool {
     crate::xml::parse(written.as_bytes()).is_ok_and(|w| body_text(&w) == body_text(tb))
 }
 
-fn to_placement(sheet: &Sheet, a: &Anchor) -> CraftPlacement {
+fn to_placement(sheet: &Sheet, a: &Anchor) -> WaraqPlacement {
     let px = |v: f64| ((v.max(0.0)) * EMU_PER_PX).round() as i64;
     let x1 = sheet.col_left(a.cell.col) + a.dx as f64;
     let y1 = sheet.row_top(a.cell.row) + a.dy as f64;
@@ -603,19 +603,19 @@ fn to_placement(sheet: &Sheet, a: &Anchor) -> CraftPlacement {
         AnchorMode::MoveOnly => Some("oneCell".to_string()),
         AnchorMode::Absolute => Some("absolute".to_string()),
     };
-    CraftPlacement::TwoCell {
-        from: CraftMarker { col: a.cell.col, col_off: px(a.dx as f64), row: a.cell.row, row_off: px(a.dy as f64) },
-        to: CraftMarker { col: tc, col_off: px(tdx), row: tr, row_off: px(tdy) },
+    WaraqPlacement::TwoCell {
+        from: WaraqMarker { col: a.cell.col, col_off: px(a.dx as f64), row: a.cell.row, row_off: px(a.dy as f64) },
+        to: WaraqMarker { col: tc, col_off: px(tdx), row: tr, row_off: px(tdy) },
         edit_as,
     }
 }
 
-fn parse_craft_fragment(xml: &str) -> Option<craft_xml::El> {
-    let opts = craft_xml::Options::default().with_limits(craft_xml::Limits {
+fn parse_waraq_fragment(xml: &str) -> Option<waraq_xml::El> {
+    let opts = waraq_xml::Options::default().with_limits(waraq_xml::Limits {
         max_input: crate::package::MAX_PART as usize,
         max_depth: crate::xml::MAX_DEPTH,
         max_nodes: crate::xml::MAX_XML_NODES,
-        ..craft_xml::Limits::DEFAULT
+        ..waraq_xml::Limits::DEFAULT
     });
     opts.parse(xml.as_bytes()).ok()
 }
@@ -640,7 +640,7 @@ pub fn srgb(c: &Color, theme: &Theme) -> Option<String> {
 /// One drawing object to write.
 pub enum Obj<'a> {
     Image(&'a Image, String),
-    Chart(&'a gridcraft_model::Chart, String),
+    Chart(&'a sheetswaraq_model::Chart, String),
     Shape(&'a Shape),
 }
 
@@ -652,13 +652,13 @@ pub fn write_drawing(sheet: &Sheet, theme: &Theme, objs: &[Obj<'_>]) -> String {
         match o {
             Obj::Image(img, rid) => {
                 let placement = to_placement(sheet, &img.anchor);
-                let mut anchor = CraftAnchor::picture(placement, id as u32, &format!("Picture {}", id - 1), &img.alt, rid);
+                let mut anchor = WaraqAnchor::picture(placement, id as u32, &format!("Picture {}", id - 1), &img.alt, rid);
                 if let Some(ext) = anchor.object.child_mut("xdr:spPr").and_then(|sp| sp.child_mut("a:xfrm")).and_then(|x| x.child_mut("a:ext")) {
                     let e = |v: f32| ((v.max(0.0) as f64) * EMU_PER_PX).round() as i64;
                     ext.set_attr("cx", e(img.anchor.width));
                     ext.set_attr("cy", e(img.anchor.height));
                 }
-                items.push(CraftItem::Anchor(anchor));
+                items.push(WaraqItem::Anchor(anchor));
             }
             Obj::Chart(ch, rid) if crate::chartex::is_chartex(ch.kind) => {
                 let placement = to_placement(sheet, &ch.anchor);
@@ -669,26 +669,26 @@ pub fn write_drawing(sheet: &Sheet, theme: &Theme, objs: &[Obj<'_>]) -> String {
                     xfrm(&ch.anchor, "xdr:xfrm"),
                     xfrm(&ch.anchor, "a:xfrm")
                 );
-                if let Some(object) = parse_craft_fragment(&xml) {
-                    items.push(CraftItem::Anchor(CraftAnchor { placement, object, client_data: None }));
+                if let Some(object) = parse_waraq_fragment(&xml) {
+                    items.push(WaraqItem::Anchor(WaraqAnchor { placement, object, client_data: None }));
                 }
             }
             Obj::Chart(ch, rid) => {
                 let placement = to_placement(sheet, &ch.anchor);
-                let mut anchor = CraftAnchor::chart(placement, id as u32, &format!("Chart {}", id - 1), rid);
+                let mut anchor = WaraqAnchor::chart(placement, id as u32, &format!("Chart {}", id - 1), rid);
                 if let Some(ext) = anchor.object.child_mut("xdr:xfrm").and_then(|x| x.child_mut("a:ext")) {
                     let e = |v: f32| ((v.max(0.0) as f64) * EMU_PER_PX).round() as i64;
                     ext.set_attr("cx", e(ch.anchor.width));
                     ext.set_attr("cy", e(ch.anchor.height));
                 }
-                items.push(CraftItem::Anchor(anchor));
+                items.push(WaraqItem::Anchor(anchor));
             }
             Obj::Shape(sh) if sh.kind == ShapeKind::Equation => {
                 let placement = to_placement(sheet, &sh.anchor);
                 let mut xml = String::new();
                 write_equation(&mut xml, sh, id, theme);
-                if let Some(object) = parse_craft_fragment(&xml) {
-                    items.push(CraftItem::Anchor(CraftAnchor { placement, object, client_data: None }));
+                if let Some(object) = parse_waraq_fragment(&xml) {
+                    items.push(WaraqItem::Anchor(WaraqAnchor { placement, object, client_data: None }));
                 }
             }
             Obj::Shape(sh) => {
@@ -700,13 +700,13 @@ pub fn write_drawing(sheet: &Sheet, theme: &Theme, objs: &[Obj<'_>]) -> String {
                     write_plain_shape(&mut s, sh, id, theme);
                     s
                 };
-                if let Some(object) = parse_craft_fragment(&xml) {
-                    items.push(CraftItem::Anchor(CraftAnchor { placement, object, client_data: None }));
+                if let Some(object) = parse_waraq_fragment(&xml) {
+                    items.push(WaraqItem::Anchor(WaraqAnchor { placement, object, client_data: None }));
                 }
             }
         }
     }
-    let dr = CraftDrawing { items, attrs: Vec::new() };
+    let dr = WaraqDrawing { items, attrs: Vec::new() };
     String::from_utf8_lossy(&dr.to_xml()).into_owned()
 }
 
