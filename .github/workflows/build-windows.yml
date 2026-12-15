@@ -1,4 +1,4 @@
-# SheetsWaraq: the only workflow of this fork. Tests, then the Windows x64 portable zip, released as
+# SheetsWaraq (licence key renewed): the only workflow of this fork. Tests, then the Windows x64 portable zip, released as
 # v<version>-waraq.<N> (N = one more than the highest published revision of that version) only when
 # the tests, the build and the word gate passed, and only for a hand-started run or a commit marked
 # [release]. No MSI, no code signing.
