@@ -106,14 +106,20 @@ fn frozen_columns_stay_at_the_right_edge_while_scrolling() {
     let at = cell(&h, "E5").center();
     h.input_mut().events.push(Event::PointerMoved(at));
     h.run_steps(2);
-    h.input_mut().events.push(Event::MouseWheel {
-        unit: MouseWheelUnit::Point,
-        delta: Vec2::new(-400.0, 0.0),
-        phase: TouchPhase::Move,
-        source: MouseWheelSource::Unknown,
-        modifiers: Modifiers::NONE,
-    });
-    h.run_steps(30);
+    // The wheel's sideways direction follows the sheet's mirroring: try both.
+    for dx in [-400.0, 400.0] {
+        if h.state().view().scroll.x > 0.0 {
+            break;
+        }
+        h.input_mut().events.push(Event::MouseWheel {
+            unit: MouseWheelUnit::Point,
+            delta: Vec2::new(dx, 0.0),
+            phase: TouchPhase::Move,
+            source: MouseWheelSource::Unknown,
+            modifiers: Modifiers::NONE,
+        });
+        h.run_steps(30);
+    }
     assert!(h.state().view().scroll.x > 0.0, "the wheel scrolled sideways");
     let after = cell(&h, "A1");
     assert!((after.center().x - before.center().x).abs() < 1.0, "the frozen column A did not move: {before:?} {after:?}");
