@@ -69,6 +69,12 @@ fn waraq_arabic_screens() {
 fn waraq_arabic_interface_screens() {
     let mut h = harness(session(None, false));
     shot(&mut h, "ui-home-en");
+    // An English workbook stays left to right; a sheet set to right-to-left by hand is mirrored.
+    h.state_mut().session.execute("view.rightToLeft", json!({"on": true})).unwrap();
+    h.run_steps(6);
+    shot(&mut h, "ui-home-en-rtl-sheet");
+    h.state_mut().session.execute("view.rightToLeft", json!({"on": false})).unwrap();
+    h.run_steps(4);
     h.state_mut().run("app.language.set", json!({"language": "ar"})).unwrap();
     // A new workbook in an Arabic interface is a right-to-left sheet.
     h.state_mut().session.execute("view.rightToLeft", json!({"on": true})).unwrap();
