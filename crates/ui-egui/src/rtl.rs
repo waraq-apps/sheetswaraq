@@ -28,7 +28,9 @@ pub fn end(ctx: &Context) -> Layout {
 
 /// Runs `add_contents` in a column whose rows (`ui.horizontal`) follow the reading direction.
 pub fn scope<R>(ui: &mut Ui, add_contents: impl FnOnce(&mut Ui) -> R) -> InnerResponse<R> {
-    let layout = column(ui.ctx());
+    // A layout that hugs the right edge needs an edge: in unbounded space (a horizontal scroll
+    // strip) it would have none, so the column keeps the left-to-right anchor there.
+    let layout = if ui.available_width().is_finite() { column(ui.ctx()) } else { Layout::top_down(Align::Min) };
     ui.scope_builder(UiBuilder::new().layout(layout), add_contents)
 }
 
