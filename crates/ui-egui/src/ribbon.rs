@@ -126,7 +126,9 @@ pub fn show(app: &mut SheetApp, ui: &mut Ui) {
             ui.painter().rect_filled(card, 10.0, t.ribbon);
             ui.painter().rect_stroke(card, 10.0, Stroke::new(1.0, t.ribbon_border), StrokeKind::Inside);
             let inner = card.shrink2(vec2(10.0, 6.0));
-            ui.scope_builder(egui::UiBuilder::new().max_rect(inner), |ui| {
+            // The groups sit in a horizontally scrolling strip of unbounded width, which a right-to-left
+            // layout cannot anchor to; the strip keeps its left-to-right order in Arabic.
+            ui.scope_builder(egui::UiBuilder::new().max_rect(inner).layout(egui::Layout::top_down(egui::Align::Min)), |ui| {
                 // One scroll state per tab: a tab opened after scrolling another starts at its
                 // left edge, and a tab keeps its own offset while others are used.
                 let tab = app.ui.ribbon_tab.clone();
@@ -141,13 +143,7 @@ pub fn show(app: &mut SheetApp, ui: &mut Ui) {
                 {
                     area = area.horizontal_scroll_offset(x);
                 }
-                let visible_width = ui.available_width();
                 let scroll = area.show(ui, |ui| {
-                    // A right-to-left row starts at the right edge of its space, which a
-                    // horizontal scroll area leaves unbounded.
-                    if crate::rtl::on(ui.ctx()) {
-                        ui.set_max_width(visible_width);
-                    }
                     ui.horizontal(|ui| {
                         ui.spacing_mut().item_spacing = vec2(2.0, 2.0);
                         match app.ui.ribbon_tab.as_str() {
