@@ -58,4 +58,5 @@ jobs:
         env:
           WARAQ_FONTS_DIR: ${{ github.workspace }}/waraq-fonts
           WARAQ_FONTS_REQUIRED: "1"
-        run: cargo test -p sheetswaraq-ui-egui --test it sort_dialog_columns::toolbar_fits -- --nocapture 2>&1 | grep -v '^\s*at /rustc' | tail -150
+          WARAQ_OUT: ${{ runner.temp }}/arabic
+        run: cargo test -p sheetswaraq-ui-egui --test waraq_arabic_render -- --ignored --nocapture 2>&1 | grep -v '^\s*at /rustc' | tail -150
