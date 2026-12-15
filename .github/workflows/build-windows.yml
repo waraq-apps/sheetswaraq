@@ -48,7 +48,7 @@ jobs:
           WARAQ_LICENCE_KEY: ${{ secrets.WARAQ_LICENCE_KEY }}
         run: |
           mkdir -p "$HOME/.ssh"
-          printf '%s\n' "$WARAQ_LICENCE_KEY" > "$HOME/.ssh/waraq_licence"
+          printf '%s\n' "$WARAQ_LICENCE_KEY" | tr -d '\r' > "$HOME/.ssh/waraq_licence"
           chmod 600 "$HOME/.ssh/waraq_licence"
           git config --global core.sshCommand "ssh -i $HOME/.ssh/waraq_licence -o IdentitiesOnly=yes -o StrictHostKeyChecking=accept-new"
           git config --global url."ssh://git@github.com/waraq-apps/waraq-licence".insteadOf "https://github.com/waraq-apps/waraq-licence"
@@ -120,7 +120,7 @@ jobs:
           WARAQ_LICENCE_KEY: ${{ secrets.WARAQ_LICENCE_KEY }}
         run: |
           mkdir -p "$HOME/.ssh"
-          printf '%s\n' "$WARAQ_LICENCE_KEY" > "$HOME/.ssh/waraq_licence"
+          printf '%s\n' "$WARAQ_LICENCE_KEY" | tr -d '\r' > "$HOME/.ssh/waraq_licence"
           chmod 600 "$HOME/.ssh/waraq_licence"
           git config --global core.sshCommand "ssh -i $HOME/.ssh/waraq_licence -o IdentitiesOnly=yes -o StrictHostKeyChecking=accept-new"
           git config --global url."ssh://git@github.com/waraq-apps/waraq-licence".insteadOf "https://github.com/waraq-apps/waraq-licence"
