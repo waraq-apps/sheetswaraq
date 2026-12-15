@@ -21,5 +21,5 @@ log = { workspace = true }
 [dev-dependencies]
 # The framework's control server, which the desktop app's agent link runs, for the window tests.
 waraq-automation = { workspace = true, features = ["agents", "ui"] }
-waraq-ui = { git = "https://github.com/waraq-apps/waraq-libs", tag = "v1.0.1-sheetswaraq" }
+waraq-ui = { git = "https://github.com/waraq-apps/waraq-libs", tag = "v1.0.2-sheetswaraq" }
 egui = { workspace = true }
