@@ -16,7 +16,24 @@ impl SheetApp {
         r
     }
 
+    /// The licence lock's read-only mode: whether command `id` would change or save the workbook.
+    fn lock_refuses(&self, id: &str) -> bool {
+        self.locked
+            && (id.starts_with("file.save")
+                || id.starts_with("file.export")
+                || !(id.starts_with("file.")
+                    || id.starts_with("view.")
+                    || id.starts_with("ui.")
+                    || id.starts_with("app.")
+                    || id.starts_with("selection.")
+                    || id.starts_with("window.")
+                    || matches!(id, "edit.copy" | "edit.goTo" | "edit.find")))
+    }
+
     pub(super) fn run_command(&mut self, id: &str, params: Json) -> Result<Json, String> {
+        if self.lock_refuses(id) {
+            return Err("The plan has ended: sign in or renew to edit and save.".into());
+        }
         let switches_window = id.starts_with("window.")
             || matches!(id, "view.newWindow" | "view.hideWindow" | "view.unhideWindow")
             || (id == "view.switchWindows" && ["window", "doc"].iter().any(|k| params.get(*k).is_some_and(|d| !d.is_null())));

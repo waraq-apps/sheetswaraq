@@ -31,7 +31,7 @@ impl Default for Runtime {
 pub(crate) fn start(app: &mut SheetApp, manual: bool) {
     // The prompt names the app: in Arabic that is «جداول ورق».
     let arabic = app.ui.language == crate::i18n::Language::Ar;
-    if app.updates_rt.arabic != arabic {
+    if app.updates_rt.arabic != arabic && matches!(app.updates_rt.updater.status(), Status::Idle) {
         app.updates_rt.arabic = arabic;
         app.updates_rt.updater = Updater::new(if arabic { &crate::UPDATE_APP_AR } else { &crate::UPDATE_APP }, VERSION);
     }

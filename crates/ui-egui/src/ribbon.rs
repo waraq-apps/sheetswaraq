@@ -149,7 +149,11 @@ pub fn show(app: &mut SheetApp, ui: &mut Ui) {
                 let start_id = egui::Id::new(("ribbon_rtl_start", tab.as_str()));
                 let known: Option<f32> = ui.ctx().data(|d| d.get_temp(width_id));
                 if !rtl {
-                    ui.ctx().data_mut(|d| d.remove_temp::<bool>(start_id));
+                    // Back from Arabic: the strip starts at its left end again.
+                    if ui.ctx().data_mut(|d| d.remove_temp::<bool>(start_id)).is_some() {
+                        area = area.horizontal_scroll_offset(0.0);
+                    }
+                    ui.ctx().data_mut(|d| d.remove_temp::<f32>(width_id));
                 } else if known.is_some() && !ui.ctx().data(|d| d.get_temp::<bool>(start_id)).unwrap_or(false) {
                     // The first shown frame with a known width: start at the right end.
                     ui.ctx().data_mut(|d| d.insert_temp(start_id, true));

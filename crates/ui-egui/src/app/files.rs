@@ -119,6 +119,9 @@ impl SheetApp {
             let session = &self.session;
             self.agent_changed.retain(|uid, _| session.documents().iter().any(|d| d.uid == *uid && d.is_dirty()));
         }
+        if self.locked {
+            return;
+        }
         if !(self.ui.autosave && dirty_xlsx) {
             self.end_autosave_hold();
         }

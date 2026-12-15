@@ -603,10 +603,12 @@ fn main() -> eframe::Result<()> {
     app.watch_desktop_theme();
     // The updater is a stable-only service: a nightly is installed, replaced and updated by the
     // Launcher, so it never checks for one, never prompts and never writes waraq-update's state.
+    load_prefs(&mut app);
+    // The licence gate decides on the first frame; until then nothing may change or save.
+    app.locked = true;
     if !nightly {
         app.start_update_check();
     }
-    load_prefs(&mut app);
     app.sync_language_names();
     // Stamp the startup workbook's author from the persisted user name.
     if app.session.documents().is_empty() {
