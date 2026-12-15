@@ -59,4 +59,4 @@ jobs:
           WARAQ_FONTS_DIR: ${{ github.workspace }}/waraq-fonts
           WARAQ_FONTS_REQUIRED: "1"
           WARAQ_OUT: ${{ runner.temp }}/arabic
-        run: cargo test -p sheetswaraq-ui-egui --test waraq_arabic_render -- --ignored --nocapture 2>&1 | grep -v '^\s*at /rustc' | tail -150
+        run: mkdir -p "$RUNNER_TEMP/arabic"; RUST_BACKTRACE=1 cargo test -p sheetswaraq-ui-egui --test waraq_arabic_render -- --ignored --nocapture 2>&1 | grep -v '^\s*at /rustc' | tail -150
