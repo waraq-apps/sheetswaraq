@@ -55,6 +55,8 @@ struct App {
     nightly_notice_shown: bool,
     /// The licence lock: the screens for signing in and an ended plan, and read-only mode.
     gate: waraq_licence::ui::Gate,
+    /// «يتوفر إصدار جديد»: a newer version on waraqapps.com, checked once a day in the background; the Hub installs it.
+    update_bar: waraq_update_notice::ui::UpdateBar,
 }
 
 impl eframe::App for App {
@@ -98,6 +100,7 @@ impl eframe::App for App {
         if self.gate.show(ui, lang) == waraq_licence::ui::Access::Blocked {
             return; // the gate drew its own screen
         }
+        let _ = self.update_bar.show(ui, lang);
         self.app.locked = !self.gate.can_edit();
         let windows = &mut self.windows;
         self.app.with_agent_input(|app| windows.show(app, ui));
@@ -726,6 +729,7 @@ fn main() -> eframe::Result<()> {
                         waraq_licence::Config::new("sheets", env!("CARGO_PKG_VERSION")),
                         waraq_licence::ui::AppName::new("SheetsWaraq", "جداول ورق"),
                     ),
+                    update_bar: waraq_update_notice::ui::UpdateBar::for_program("sheets", env!("CARGO_PKG_VERSION"), &cc.egui_ctx),
                 }))
             }),
         )
