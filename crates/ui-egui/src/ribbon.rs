@@ -157,7 +157,7 @@ pub fn show(app: &mut SheetApp, ui: &mut Ui) {
                 } else if known.is_some() && !ui.ctx().data(|d| d.get_temp::<bool>(start_id)).unwrap_or(false) {
                     // The first shown frame with a known width: start at the right end.
                     ui.ctx().data_mut(|d| d.insert_temp(start_id, true));
-                    area = area.horizontal_scroll_offset(f32::MAX);
+                    area = area.horizontal_scroll_offset((known.unwrap_or(0.0) - inner.width()).max(0.0));
                 }
                 let scroll = area.show(ui, |ui| {
                     let groups = |ui: &mut Ui| {
