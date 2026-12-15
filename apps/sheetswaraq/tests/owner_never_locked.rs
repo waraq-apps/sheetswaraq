@@ -70,7 +70,7 @@ fn the_owner_can_always_edit_and_save() {
 fn an_ended_plan_locks_a_normal_account() {
     static CLOCK: AtomicU64 = AtomicU64::new(NOW as u64);
     let l = licence(&CLOCK);
-    let t = token(&l, json!({"plan": "trial", "start": format_day(NOW / DAY - 30), "end": format_day(NOW / DAY - 1)}), false);
+    let t = token(&l, json!({"plan": "trial", "start": format_day(NOW / DAY - 40), "end": format_day(NOW / DAY - 10)}), false);
     assert!(l.accept(&t));
     let gate = Gate::with_licence(Arc::new(l), AppName::new("SheetsWaraq", "جداول ورق"));
     assert!(!gate.can_edit(), "an ended trial is read-only");
