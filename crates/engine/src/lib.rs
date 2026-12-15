@@ -440,6 +440,9 @@ pub struct Prefs {
     pub formula_bar: bool,
     /// Title of a new blank workbook; `{n}` stands for its number ("Book{n}", "مصنف {n}").
     pub new_workbook_name: String,
+    /// New sheets (a new workbook's, or one added with "+") are Right-to-Left: on while the
+    /// interface is Arabic. A file opened keeps the direction it was saved with.
+    pub new_sheets_rtl: bool,
     /// The statistics the status bar shows for a selection (right-click the status bar).
     pub status_bar: StatusBarStats,
     /// Formulas › Recently Used: the functions most recently entered in a formula, newest first
@@ -480,6 +483,7 @@ impl Default for Prefs {
             user_dictionary: vec![],
             formula_bar: true,
             new_workbook_name: "Book{n}".into(),
+            new_sheets_rtl: false,
             status_bar: StatusBarStats::default(),
             recent_functions: recent::defaults(),
         }
@@ -665,6 +669,11 @@ impl Session {
         for _ in 1..self.prefs.sheets_in_new_workbook.clamp(1, 255) {
             let name = wb.next_sheet_name();
             wb.sheets.push(Arc::new(sheetswaraq_model::Sheet::new(name)));
+        }
+        if self.prefs.new_sheets_rtl {
+            for sh in wb.sheets.iter_mut() {
+                Arc::make_mut(sh).right_to_left = true;
+            }
         }
         self.add_document(DocState::new(wb, None, name_of(n), Trust::Local))
     }

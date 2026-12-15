@@ -32,6 +32,7 @@ impl SheetApp {
         if self.session.prefs.new_workbook_name != want {
             self.session.prefs.new_workbook_name = want.to_string();
         }
+        self.session.prefs.new_sheets_rtl = self.ui.language == i18n::Language::Ar;
         let arabic = self.ui.language == i18n::Language::Ar;
         if self.host_arabic != arabic {
             self.host_arabic = arabic;
