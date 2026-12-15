@@ -65,8 +65,13 @@ pub fn install_headless(ctx: &egui::Context) {
 
 /// Who SheetsWaraq is to the framework's dialogs (the update dialogs show its name and icon).
 pub(crate) fn host() -> Arc<Host> {
+    host_named(false)
+}
+
+/// The same, naming the app «جداول ورق» when the interface is Arabic.
+pub(crate) fn host_named(arabic: bool) -> Arc<Host> {
     Arc::new(
-        Host::builder(AppInfo { id: "sheetswaraq", name: "SheetsWaraq", version: env!("CARGO_PKG_VERSION") })
+        Host::builder(AppInfo { id: "sheetswaraq", name: if arabic { "جداول ورق" } else { "SheetsWaraq" }, version: env!("CARGO_PKG_VERSION") })
             .icon_png(include_bytes!("../../../assets/app-icon/hicolor/128x128/apps/com.waraqapps.sheetswaraq.png"))
             .build(),
     )

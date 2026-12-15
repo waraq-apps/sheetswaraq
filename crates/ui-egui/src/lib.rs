@@ -258,6 +258,8 @@ pub struct SheetApp {
     pub session: Session,
     /// The licence lock is in read-only mode: no editing, saving or exporting until it opens.
     pub locked: bool,
+    /// The framework host was built with the Arabic app name.
+    host_arabic: bool,
     /// Set by File ▸ Account ▸ Licence; the host opens the licence account window and clears it.
     pub licence_requested: bool,
     pub ui: UiState,

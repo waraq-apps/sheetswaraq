@@ -23,7 +23,7 @@ mod insert;
 mod page_layout;
 mod review;
 mod shortcuts;
-mod title_bar;
+pub(crate) mod title_bar;
 mod view;
 
 use automate::automate;

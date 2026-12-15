@@ -112,6 +112,9 @@ fn general_options(app: &mut SheetApp, ui: &mut Ui, lang: Language) {
             .response
             .labelled_by(label.id);
         ui.end_row();
+        ui.label("العربية | English");
+        ui.horizontal(|ui| crate::ribbon::title_bar::language_switch(app, ui));
+        ui.end_row();
         let label = ui.label(lang.tr("Interface language"));
         egui::ComboBox::from_id_salt("backstage_language")
             .width(160.0)

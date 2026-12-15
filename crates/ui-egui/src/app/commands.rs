@@ -131,7 +131,7 @@ impl SheetApp {
 
     pub fn run_or_alert(&mut self, id: &str, params: Json) {
         // The licence lock's read-only mode: nothing is saved, exported or changed.
-        if self.locked && (id.starts_with("file.save") || id.starts_with("file.export") || !(id.starts_with("file.") || id.starts_with("view.") || id.starts_with("ui."))) {
+        if self.locked && (id.starts_with("file.save") || id.starts_with("file.export") || !(id.starts_with("file.") || id.starts_with("view.") || id.starts_with("ui.") || id.starts_with("app."))) {
             return;
         }
         // A menu/shortcut opens the settings first; the Print page's button submits explicitly.

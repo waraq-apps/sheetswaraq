@@ -45,8 +45,11 @@ pub fn title_bar(app: &mut SheetApp, ui: &mut Ui) {
             let max = ui.ctx().input(|i| i.viewport().maximized.unwrap_or(false));
             ui.ctx().send_viewport_cmd(egui::ViewportCommand::Maximized(!max));
         }
+        let rtl = crate::rtl::on(ui.ctx());
         ui.horizontal_centered(|ui| {
-            ui.add_space(TITLE_LEFT_PAD);
+            // Arabic mirrors the bar: the first group sits at the right edge, clear of the
+            // frameless window's own controls (which stay at the right).
+            ui.add_space(if rtl && app.window_controls { 3.0 * CONTROL_W } else { TITLE_LEFT_PAD });
             // AutoSave toggle (saves after each change when the workbook has a file).
             ui.label(egui::RichText::new(app.ui.language.tr("AutoSave")).font(theme::ui_font(12.5)).color(t.text_dim));
             let on = app.ui.autosave;
@@ -118,12 +121,13 @@ pub fn title_bar(app: &mut SheetApp, ui: &mut Ui) {
                     app.print_now(json!({}));
                 }
             });
-            let left_end = ui.min_rect().right();
-            let right = ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                if app.window_controls {
+            let left_end = if rtl { ui.min_rect().left() } else { ui.min_rect().right() };
+            let right = ui.with_layout(crate::rtl::end(ui.ctx()), |ui| {
+                if app.window_controls && !rtl {
                     ui.add_space(3.0 * CONTROL_W);
                 }
                 ui.add_space(8.0);
+                language_switch(app, ui);
                 let __k = icon_button(ui, Icon::Search, t.text_dim, "Search commands", vec2(28.0, ch));
                 control_keytip(app, ui, &__k, "commandSearch");
                 if __k.clicked() {
@@ -157,15 +161,33 @@ pub fn title_bar(app: &mut SheetApp, ui: &mut Ui) {
                     act(app, "view.darkMode", json!({}));
                 }
                 theme.context_menu(|ui| theme_choices(app, ui));
-                ui.min_rect().left()
+                if rtl { ui.min_rect().right() } else { ui.min_rect().left() }
             });
             // Centred title, cut with "…" so it never runs under the controls on either side.
             let title = app.session.active().map(|d| d.display_title()).unwrap_or_default();
             let dirty = app.session.active().is_some_and(|d| d.is_dirty());
-            let max_w = title_max_width(rect.center().x, left_end, right.inner);
+            let max_w = if rtl { title_max_width(rect.center().x, right.inner, left_end) } else { title_max_width(rect.center().x, left_end, right.inner) };
             paint_title(ui, rect.center(), &title, dirty, max_w, t.text);
         });
     });
+}
+
+/// The one-click «العربية | English» switch: the language in use is marked, the other is a click
+/// away, and the choice applies at once (it is saved with the other interface settings on exit).
+pub(crate) fn language_switch(app: &mut SheetApp, ui: &mut Ui) {
+    let current = app.ui.language;
+    let mut pick = None;
+    // The caller's row puts the first item at the far edge: English there, so the pair reads
+    // «العربية | English» in the English layout and mirrored in the Arabic one.
+    let order = [("English", "en", crate::i18n::Language::En), ("العربية", "ar", crate::i18n::Language::Ar)];
+    for (label, code, language) in order {
+        if ui.selectable_label(current == language, egui::RichText::new(label).font(theme::ui_font(12.5))).clicked() && current != language {
+            pick = Some(code);
+        }
+    }
+    if let Some(code) = pick {
+        app.run_or_alert("app.language.set", json!({"language": code}));
+    }
 }
 
 /// Lay out the title truncated to fit `max_w` together with the unsaved marker (when `dirty`).

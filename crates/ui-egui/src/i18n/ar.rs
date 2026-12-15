@@ -1527,6 +1527,13 @@ pub(super) fn translate(text: &str) -> Option<&'static str> {
         "Keyboard Shortcuts" => "اختصارات لوحة المفاتيح",
         "Search the keys the grid understands" => "ابحث في المفاتيح التي تفهمها الشبكة",
         "Your plan, its end date and your account" => "خطتك وتاريخ انتهائها وحسابك",
+        "SheetsWaraq can't read the clipboard here. Paste the text into a cell, then use Text to Columns." => "لا يستطيع «جداول ورق» قراءة الحافظة هنا. الصق النص في خلية ثم استخدم نص إلى أعمدة.",
+        "This workbook contains VBA macros. SheetsWaraq keeps them when you save as .xlsm, but does not run them." => "يحتوي هذا المصنف على ماكرو VBA. يحتفظ بها «جداول ورق» عند الحفظ بصيغة .xlsm لكنه لا يشغّلها.",
+        "Save as SheetsWaraq Workbook…" => "حفظ كمصنف «جداول ورق»…",
+        "Look for a newer SheetsWaraq release" => "البحث عن إصدار أحدث من «جداول ورق»",
+        "SheetsWaraq Nightly" => "جداول ورق (ليلي)",
+        "SheetsWaraq Nightly is updated by Waraq Hub." => "يُحدَّث «جداول ورق» الليلي عبر محور ورق.",
+        "Edited" => "معدّل",
         _ => return None,
     })
 }

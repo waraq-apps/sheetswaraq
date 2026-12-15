@@ -26,6 +26,19 @@ mod quit;
 mod view;
 
 impl SheetApp {
+    /// New workbooks are named in the interface language ("Book1", "مصنف 1").
+    pub fn sync_language_names(&mut self) {
+        let want = if self.ui.language == i18n::Language::Ar { "مصنف {n}" } else { "Book{n}" };
+        if self.session.prefs.new_workbook_name != want {
+            self.session.prefs.new_workbook_name = want.to_string();
+        }
+        let arabic = self.ui.language == i18n::Language::Ar;
+        if self.host_arabic != arabic {
+            self.host_arabic = arabic;
+            self.framework_host = crate::framework::host_named(arabic);
+        }
+    }
+
     /// Whether the user asked for the licence account window since the last call.
     pub fn take_licence_request(&mut self) -> bool {
         std::mem::take(&mut self.licence_requested)
@@ -36,6 +49,7 @@ impl SheetApp {
         SheetApp {
             session,
             locked: false,
+            host_arabic: false,
             licence_requested: false,
             ui: UiState::default(),
             chrome: Chrome::default(),
@@ -239,6 +253,7 @@ impl SheetApp {
         // The language the widgets translate with this frame (see `i18n::current`).
         i18n::set_current(&ctx, self.ui.language);
         crate::rtl::sync_style(&ctx);
+        self.sync_language_names();
         let t = theme::Tokens::get(&ctx);
         // A host can turn the File tab off while Backstage is already open: close it.
         if !self.chrome.file_tab {

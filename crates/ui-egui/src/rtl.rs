@@ -46,3 +46,9 @@ pub fn sync_style(ctx: &Context) {
         ctx.all_styles_mut(|style| style.right_to_left = want);
     }
 }
+
+/// Runs `add_contents` left to right, for a scroll area of unbounded width that a right-to-left
+/// layout could not anchor to.
+pub fn ltr<R>(ui: &mut Ui, add_contents: impl FnOnce(&mut Ui) -> R) -> InnerResponse<R> {
+    ui.scope_builder(UiBuilder::new().layout(Layout::top_down(Align::Min)), add_contents)
+}

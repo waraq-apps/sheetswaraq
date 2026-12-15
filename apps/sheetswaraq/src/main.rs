@@ -202,7 +202,7 @@ fn load_prefs(app: &mut SheetApp) {
         return;
     }
     // First run (or a ui.json without a usable language): follow the desktop's language.
-    app.ui.language = sheetswaraq_ui_egui::i18n::Language::system();
+    app.ui.language = sheetswaraq_ui_egui::i18n::Language::Ar;
     // ...and its light or dark appearance (#239), until a theme is chosen and saved in ui.json.
     app.ui.system_theme = true;
     let Some(dir) = config_dir() else { return };
@@ -603,6 +603,7 @@ fn main() -> eframe::Result<()> {
         app.start_update_check();
     }
     load_prefs(&mut app);
+    app.sync_language_names();
     // Stamp the startup workbook's author from the persisted user name.
     if app.session.documents().is_empty() {
         app.session.new_workbook();
@@ -647,7 +648,7 @@ fn main() -> eframe::Result<()> {
     let window_app_id =
         std::env::var("FLATPAK_ID").ok().filter(|id| !id.is_empty()).unwrap_or_else(|| sheetswaraq_ui_egui::channel::app_id().to_string());
     let mut viewport = egui::ViewportBuilder::default()
-        .with_title(sheetswaraq_ui_egui::channel::default_title())
+        .with_title(if app.ui.language == sheetswaraq_ui_egui::i18n::Language::Ar { "جداول ورق" } else { sheetswaraq_ui_egui::channel::default_title() })
         .with_inner_size([1440.0, 900.0])
         .with_min_inner_size([640.0, 420.0])
         .with_app_id(window_app_id)

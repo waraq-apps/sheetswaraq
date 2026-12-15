@@ -438,6 +438,8 @@ pub struct Prefs {
     pub user_dictionary: Vec<String>,
     /// View › Show › Formula Bar (an application option in Excel, not saved in the file).
     pub formula_bar: bool,
+    /// Title of a new blank workbook; `{n}` stands for its number ("Book{n}", "مصنف {n}").
+    pub new_workbook_name: String,
     /// The statistics the status bar shows for a selection (right-click the status bar).
     pub status_bar: StatusBarStats,
     /// Formulas › Recently Used: the functions most recently entered in a formula, newest first
@@ -477,6 +479,7 @@ impl Default for Prefs {
             r1c1: false,
             user_dictionary: vec![],
             formula_bar: true,
+            new_workbook_name: "Book{n}".into(),
             status_bar: StatusBarStats::default(),
             recent_functions: recent::defaults(),
         }
@@ -654,14 +657,16 @@ impl Session {
     }
     /// A new blank workbook titled `BookN`.
     pub fn new_workbook(&mut self) -> usize {
-        let n = (1..).find(|n| !self.docs.iter().any(|d| d.title == format!("Book{n}") && d.path.is_none())).unwrap_or(1);
+        let template = if self.prefs.new_workbook_name.contains("{n}") { self.prefs.new_workbook_name.clone() } else { "Book{n}".to_string() };
+        let name_of = |n: usize| template.replace("{n}", &n.to_string());
+        let n = (1..).find(|n| !self.docs.iter().any(|d| d.title == name_of(*n) && d.path.is_none())).unwrap_or(1);
         let mut wb = Workbook::new();
         wb.props.author = self.prefs.user_name.clone();
         for _ in 1..self.prefs.sheets_in_new_workbook.clamp(1, 255) {
             let name = wb.next_sheet_name();
             wb.sheets.push(Arc::new(sheetswaraq_model::Sheet::new(name)));
         }
-        self.add_document(DocState::new(wb, None, format!("Book{n}"), Trust::Local))
+        self.add_document(DocState::new(wb, None, name_of(n), Trust::Local))
     }
 
     /// Journals a command, then trims the oldest entries past either cap. A recording in progress

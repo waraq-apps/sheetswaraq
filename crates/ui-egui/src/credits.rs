@@ -251,7 +251,7 @@ pub fn contributors_ui(ui: &mut egui::Ui) {
         // once its columns are dragged wider than the dialog.
         ui.allocate_ui(egui::vec2(ui.available_width(), 340.0), |ui| {
             ui.set_max_height(340.0);
-            egui::ScrollArea::horizontal().auto_shrink([false, false]).show(ui, |ui| table(ui, &list, &mut v));
+            crate::rtl::ltr(ui, |ui| egui::ScrollArea::horizontal().auto_shrink([false, false]).show(ui, |ui| table(ui, &list, &mut v)));
         });
     } else {
         egui::ScrollArea::vertical().auto_shrink([false, false]).max_height(340.0).show(ui, |ui| {
@@ -443,7 +443,7 @@ pub fn models_ui(ui: &mut egui::Ui) {
         .collect();
     ui.allocate_ui(egui::vec2(ui.available_width(), 340.0), |ui| {
         ui.set_max_height(340.0);
-        egui::ScrollArea::horizontal().id_salt("credits_models").auto_shrink([false, false]).show(ui, |ui| {
+        crate::rtl::ltr(ui, |ui| egui::ScrollArea::horizontal().id_salt("credits_models").auto_shrink([false, false]).show(ui, |ui| {
             fitted_table(ui, "credits_models", &widths, &MODEL_GROW)
                 .header(h + 4.0, |mut header| {
                     for (title, r) in titles.into_iter().zip(right) {
@@ -463,7 +463,7 @@ pub fn models_ui(ui: &mut egui::Ui) {
                         });
                     }
                 });
-        });
+        }));
     });
 }
 
@@ -583,7 +583,7 @@ mod tests {
         let mut cells = Vec::new();
         let out = ctx.run_ui(raw, |ui| {
             cells.clear();
-            egui::ScrollArea::horizontal().auto_shrink([false, false]).horizontal_scroll_offset(offset).show(ui, |ui| {
+            crate::rtl::ltr(ui, |ui| egui::ScrollArea::horizontal().auto_shrink([false, false]).horizontal_scroll_offset(offset).show(ui, |ui| {
                 fitted_table(ui, "test", natural, &GROW)
                     .header(20.0, |mut header| {
                         for _ in natural {
@@ -601,7 +601,7 @@ mod tests {
                             });
                         }
                     });
-            });
+            }));
         });
         out.drop_without_applying_deltas();
         cells
