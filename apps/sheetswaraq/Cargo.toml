@@ -77,6 +77,12 @@ objc2-app-kit = { version = "=0.3.2", default-features = false, features = ["std
 objc2 = "=0.6.5"
 objc2-app-kit = { version = "=0.3.2", default-features = false, features = ["std", "NSApplication", "NSMenu", "NSMenuItem", "NSResponder"] }
 
+[dev-dependencies]
+# The licence test signs its own tokens with a throw-away key.
+p256 = { version = "0.13", default-features = false, features = ["ecdsa", "std"] }
+base64 = "0.22"
+serde_json = "1"
+
 [[test]]
 name = "mac_menu_appkit"
 harness = false
