@@ -11,6 +11,7 @@ description = "SheetsWaraq desktop app"
 workspace = true
 
 [dependencies]
+waraq-licence = { git = "https://github.com/waraq-apps/waraq-licence", tag = "v1.0.0", features = ["ui"] }
 sheetswaraq-engine = { workspace = true }
 sheetswaraq-ui-egui = { workspace = true }
 sheetswaraq-sandbox = { workspace = true }
@@ -43,7 +44,7 @@ sheetswaraq-mcp = { workspace = true }
 waraq-control = { workspace = true, features = ["agents"] }
 # `--control`: the framework's control server and its token, the ones the agents link runs.
 waraq-automation = { workspace = true, features = ["agents", "ui"] }
-waraq-ui = { git = "https://github.com/waraq-apps/waraq-libs", tag = "v1.0.1-sheetswaraq" }
+waraq-ui = { git = "https://github.com/waraq-apps/waraq-libs", tag = "v1.0.2-sheetswaraq" }
 
 [target.'cfg(any(target_os = "linux", target_os = "freebsd"))'.dependencies]
 arboard = { workspace = true, features = ["image-data", "wayland-data-control"] }

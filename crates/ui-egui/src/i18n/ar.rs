@@ -1526,6 +1526,7 @@ pub(super) fn translate(text: &str) -> Option<&'static str> {
         "Rows, columns and tables" => "الصفوف والأعمدة والجداول",
         "Keyboard Shortcuts" => "اختصارات لوحة المفاتيح",
         "Search the keys the grid understands" => "ابحث في المفاتيح التي تفهمها الشبكة",
+        "Your plan, its end date and your account" => "خطتك وتاريخ انتهائها وحسابك",
         _ => return None,
     })
 }

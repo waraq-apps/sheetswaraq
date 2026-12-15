@@ -26,10 +26,17 @@ mod quit;
 mod view;
 
 impl SheetApp {
+    /// Whether the user asked for the licence account window since the last call.
+    pub fn take_licence_request(&mut self) -> bool {
+        std::mem::take(&mut self.licence_requested)
+    }
+
     /// Constructs a `SheetApp` with default UI, grid, printing, control and screenshot state and the caller's session and services.
     pub fn new(session: Session, services: Services) -> SheetApp {
         SheetApp {
             session,
+            locked: false,
+            licence_requested: false,
             ui: UiState::default(),
             chrome: Chrome::default(),
             views: HashMap::new(),

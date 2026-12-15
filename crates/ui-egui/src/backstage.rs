@@ -851,6 +851,18 @@ fn account(app: &mut SheetApp, ui: &mut Ui) {
     });
     ui.add_space(14.0);
     ui.horizontal(|ui| {
+        if square_button(ui, Icon::Info, lang.tr("Licence")).clicked() {
+            app.licence_requested = true;
+        }
+        ui.add_space(12.0);
+        crate::rtl::vertical(ui, |ui| {
+            ui.add_space(14.0);
+            ui.label(RichText::new(lang.tr("Licence")).font(theme::ui_bold(13.5)).color(t.text));
+            dim(ui, lang.tr("Your plan, its end date and your account"));
+        });
+    });
+    ui.add_space(14.0);
+    ui.horizontal(|ui| {
         if square_button(ui, Icon::Info, lang.tr("Keyboard Shortcuts")).clicked() {
             app.open_dialog("shortcuts", json!({}));
         }

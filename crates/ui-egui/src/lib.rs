@@ -256,6 +256,10 @@ pub(crate) type WorkbookSnapshot = Vec<(u64, std::sync::Arc<sheetswaraq_engine::
 
 pub struct SheetApp {
     pub session: Session,
+    /// The licence lock is in read-only mode: no editing, saving or exporting until it opens.
+    pub locked: bool,
+    /// Set by File ▸ Account ▸ Licence; the host opens the licence account window and clears it.
+    pub licence_requested: bool,
     pub ui: UiState,
     /// The window chrome to draw (see [`Chrome`]).
     pub chrome: Chrome,

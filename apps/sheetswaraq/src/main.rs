@@ -53,6 +53,8 @@ struct App {
     nightly: nightly_session::Shared,
     /// Whether this window already told the user the previous session did not finish.
     nightly_notice_shown: bool,
+    /// The licence lock: the screens for signing in and an ended plan, and read-only mode.
+    gate: waraq_licence::ui::Gate,
 }
 
 impl eframe::App for App {
@@ -88,6 +90,14 @@ impl eframe::App for App {
     }
     fn ui(&mut self, ui: &mut egui::Ui, frame: &mut eframe::Frame) {
         sheetswaraq_ui_egui::framework::before_ui(ui.ctx(), &*frame);
+        let lang = if self.app.ui.language == sheetswaraq_ui_egui::i18n::Language::Ar { waraq_licence::ui::Lang::Ar } else { waraq_licence::ui::Lang::En };
+        if self.app.take_licence_request() {
+            self.gate.open_account();
+        }
+        if self.gate.show(ui, lang) == waraq_licence::ui::Access::Blocked {
+            return; // the gate drew its own screen
+        }
+        self.app.locked = !self.gate.can_edit();
         let windows = &mut self.windows;
         self.app.with_agent_input(|app| windows.show(app, ui));
     }
@@ -705,6 +715,10 @@ fn main() -> eframe::Result<()> {
                     apple_events: apple_events.connect(&cc.egui_ctx),
                     nightly: session_watch.clone(),
                     nightly_notice_shown,
+                    gate: waraq_licence::ui::Gate::start(
+                        waraq_licence::Config::new("sheets", env!("CARGO_PKG_VERSION")),
+                        waraq_licence::ui::AppName::new("SheetsWaraq", "جداول ورق"),
+                    ),
                 }))
             }),
         )
