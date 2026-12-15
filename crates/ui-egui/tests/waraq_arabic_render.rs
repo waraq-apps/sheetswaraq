@@ -70,8 +70,17 @@ fn waraq_arabic_interface_screens() {
     let mut h = harness(session(None, false));
     shot(&mut h, "ui-home-en");
     h.state_mut().run("app.language.set", json!({"language": "ar"})).unwrap();
+    // A new workbook in an Arabic interface is a right-to-left sheet.
+    h.state_mut().session.execute("view.rightToLeft", json!({"on": true})).unwrap();
     h.run_steps(10);
     shot(&mut h, "ui-home");
+    h.state_mut().session.execute("selection.set", json!({"range": "A2:B4", "active": "A2"})).unwrap();
+    h.state_mut().session.execute("view.freezePanes", json!({"cell": "B2"})).unwrap();
+    h.run_steps(6);
+    shot(&mut h, "ui-rtl-grid-selected-frozen");
+    h.state_mut().session.execute("view.freezePanes", json!({"cell": null})).ok();
+    h.state_mut().session.execute("view.unfreezePanes", json!({})).ok();
+    h.run_steps(4);
     for (name, id, params) in [
         ("ui-insert", "ui.ribbonTab", json!({"tab": "Insert"})),
         ("ui-page-layout", "ui.ribbonTab", json!({"tab": "Page Layout"})),
