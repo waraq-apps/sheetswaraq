@@ -17,16 +17,24 @@ pub(crate) struct Runtime {
     startup: bool,
     /// Help ▸ Check for Updates… was chosen; the next `tick` starts it.
     manual: bool,
+    /// Whether the updater was built with the Arabic app name.
+    arabic: bool,
 }
 
 impl Default for Runtime {
     fn default() -> Self {
-        Self { updater: Updater::new(&crate::UPDATE_APP, VERSION), startup: false, manual: false }
+        Self { updater: Updater::new(&crate::UPDATE_APP, VERSION), startup: false, manual: false, arabic: false }
     }
 }
 
 /// Ask for a check; the next frame's `tick` starts it. A manual one reports every outcome.
 pub(crate) fn start(app: &mut SheetApp, manual: bool) {
+    // The prompt names the app: in Arabic that is «جداول ورق».
+    let arabic = app.ui.language == crate::i18n::Language::Ar;
+    if app.updates_rt.arabic != arabic {
+        app.updates_rt.arabic = arabic;
+        app.updates_rt.updater = Updater::new(if arabic { &crate::UPDATE_APP_AR } else { &crate::UPDATE_APP }, VERSION);
+    }
     if manual {
         app.updates_rt.manual = true;
     } else {

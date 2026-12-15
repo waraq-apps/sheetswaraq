@@ -126,8 +126,9 @@ pub fn show(app: &mut SheetApp, ui: &mut Ui) {
             ui.painter().rect_filled(card, 10.0, t.ribbon);
             ui.painter().rect_stroke(card, 10.0, Stroke::new(1.0, t.ribbon_border), StrokeKind::Inside);
             let inner = card.shrink2(vec2(10.0, 6.0));
-            // The groups sit in a horizontally scrolling strip of unbounded width, which a right-to-left
-            // layout cannot anchor to; the strip keeps its left-to-right order in Arabic.
+            // The groups sit in a horizontally scrolling strip of unbounded width. In Arabic they run
+            // right to left (the groups, and the controls inside each), in a row whose width is
+            // fixed: the width the groups took last frame, or the card's if that is more.
             ui.scope_builder(egui::UiBuilder::new().max_rect(inner).layout(egui::Layout::top_down(egui::Align::Min)), |ui| {
                 // One scroll state per tab: a tab opened after scrolling another starts at its
                 // left edge, and a tab keeps its own offset while others are used.
@@ -143,8 +144,19 @@ pub fn show(app: &mut SheetApp, ui: &mut Ui) {
                 {
                     area = area.horizontal_scroll_offset(x);
                 }
+                let rtl = crate::rtl::on(ui.ctx());
+                let width_id = egui::Id::new(("ribbon_rtl_width", tab.as_str()));
+                let start_id = egui::Id::new(("ribbon_rtl_start", tab.as_str()));
+                let known: Option<f32> = ui.ctx().data(|d| d.get_temp(width_id));
+                if !rtl {
+                    ui.ctx().data_mut(|d| d.remove_temp::<bool>(start_id));
+                } else if known.is_some() && !ui.ctx().data(|d| d.get_temp::<bool>(start_id)).unwrap_or(false) {
+                    // The first shown frame with a known width: start at the right end.
+                    ui.ctx().data_mut(|d| d.insert_temp(start_id, true));
+                    area = area.horizontal_scroll_offset(f32::MAX);
+                }
                 let scroll = area.show(ui, |ui| {
-                    ui.horizontal(|ui| {
+                    let groups = |ui: &mut Ui| {
                         ui.spacing_mut().item_spacing = vec2(2.0, 2.0);
                         match app.ui.ribbon_tab.as_str() {
                             "Home" => home(app, ui),
@@ -161,7 +173,21 @@ pub fn show(app: &mut SheetApp, ui: &mut Ui) {
                             crate::paper_view::TAB => crate::paper_view::ribbon_tab(app, ui),
                             _ => home(app, ui),
                         }
-                    });
+                    };
+                    if rtl {
+                        let width = known.unwrap_or(0.0).max(inner.width()).ceil();
+                        let strip = Rect::from_min_size(ui.cursor().min, vec2(width, inner.height()));
+                        let used = ui
+                            .scope_builder(egui::UiBuilder::new().max_rect(strip).layout(egui::Layout::right_to_left(egui::Align::Min)), |ui| {
+                                ui.horizontal(groups);
+                            })
+                            .response
+                            .rect
+                            .width();
+                        ui.ctx().data_mut(|d| d.insert_temp(width_id, used.ceil()));
+                    } else {
+                        ui.horizontal(groups);
+                    }
                 });
                 scroll_arrows(ui, &t, tab.as_str(), scroll);
             });

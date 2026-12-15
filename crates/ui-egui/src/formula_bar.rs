@@ -105,9 +105,11 @@ pub fn show(app: &mut SheetApp, ui: &mut egui::Ui) {
         .frame(egui::Frame::NONE.fill(t.window).inner_margin(egui::Margin { left: 8, right: 8, top: 3, bottom: 3 }))
         .show(ui, |ui| {
             // Top-aligned: the Name Box and buttons stay on the first line as the field grows.
-            // The formula field grows to fill the bar (a scroll area of unbounded width), which a right-to-left
-            // row cannot anchor; the bar keeps its left-to-right order in Arabic.
-            ui.with_layout(egui::Layout::left_to_right(egui::Align::Min), |ui| {
+            // In Arabic the row runs right to left over the panel's fixed width: the Name Box at the
+            // right edge, then the buttons, the field, and the chevron at the left edge.
+            let rtl = crate::rtl::on(ui.ctx());
+            let row = if rtl { egui::Layout::right_to_left(egui::Align::Min) } else { egui::Layout::left_to_right(egui::Align::Min) };
+            ui.with_layout(row, |ui| {
                 ui.spacing_mut().item_spacing.x = 4.0;
                 layout.name_box = name_box(app, ui, &t);
                 ui.add_space(4.0);
@@ -135,11 +137,12 @@ pub fn show(app: &mut SheetApp, ui: &mut egui::Ui) {
                 ui.add_space(4.0);
                 // The formula field fills the rest, as tall as the bar.
                 let avail = ui.available_width() - 24.0;
-                let field = Rect::from_min_size(ui.cursor().min, vec2(avail, ui.available_height()));
+                let left = if rtl { ui.cursor().max.x - avail } else { ui.cursor().min.x };
+                let field = Rect::from_min_size(pos2(left, ui.cursor().min.y), vec2(avail, ui.available_height()));
                 ui.painter().rect_filled(field, 4.0, t.input_bg);
                 ui.painter().rect_stroke(field, 4.0, Stroke::new(1.0, t.input_border), StrokeKind::Inside);
                 let inner = field.shrink2(vec2(6.0, 3.0));
-                let mut child = ui.new_child(egui::UiBuilder::new().max_rect(inner));
+                let mut child = ui.new_child(egui::UiBuilder::new().max_rect(inner).layout(egui::Layout::top_down(egui::Align::Min)));
                 let id = egui::Id::unique("sheetswaraq.formula_bar");
                 // A spill child shows its anchor's formula muted and read-only.
                 let read_only = active_spill_anchor(app).is_some();
@@ -164,10 +167,17 @@ pub fn show(app: &mut SheetApp, ui: &mut egui::Ui) {
                     let lines = galley.rows.len();
                     // Each cell's view starts at its top: the offset is kept per cell, not per bar.
                     let shown = app.session.active().map(|d| (d.uid, d.wb.active_sheet(), d.selection.active.row, d.selection.active.col));
+                    // In Arabic the text sits at the right, except a formula (it starts with `=`), which
+                    // stays left to right at the left.
+                    let at_right = rtl && !active_input(app).trim_start().starts_with('=');
                     egui::ScrollArea::vertical().id_salt(id.with(("view", shown))).max_height(inner.height()).auto_shrink([false, true]).show(
                         &mut child,
                         |ui| {
-                            if ui.add(egui::Label::new(galley).sense(Sense::click())).clicked() && !read_only {
+                            let side = if at_right { egui::Align::Max } else { egui::Align::Min };
+                            let clicked = ui
+                                .with_layout(egui::Layout::top_down(side), |ui| ui.add(egui::Label::new(galley).sense(Sense::click())).clicked())
+                                .inner;
+                            if clicked && !read_only {
                                 app.begin_edit(None, true);
                             }
                         },
@@ -387,7 +397,8 @@ fn name_box(app: &mut SheetApp, ui: &mut egui::Ui, t: &Tokens) -> Rect {
     let id = egui::Id::unique("sheetswaraq.name_box");
     let shown = app.name_box_text();
     let mut text = app.name_box.clone().unwrap_or(shown.clone());
-    let rect = Rect::from_min_size(ui.cursor().min, vec2(118.0, 24.0));
+    let left = if crate::rtl::on(ui.ctx()) { ui.cursor().max.x - 118.0 } else { ui.cursor().min.x };
+    let rect = Rect::from_min_size(pos2(left, ui.cursor().min.y), vec2(118.0, 24.0));
     ui.painter().rect_filled(rect, 4.0, t.input_bg);
     ui.painter().rect_stroke(rect, 4.0, Stroke::new(1.0, t.input_border), StrokeKind::Inside);
     let mut child = ui.new_child(egui::UiBuilder::new().max_rect(Rect::from_min_size(rect.min + vec2(6.0, 3.0), vec2(96.0, 18.0))));
@@ -420,7 +431,7 @@ fn name_box(app: &mut SheetApp, ui: &mut egui::Ui, t: &Tokens) -> Rect {
                     app.run("formulas.defineName", json!({"name": target}))
                 };
                 if let Err(e) = r {
-                    app.message = Some(("SheetsWaraq".into(), crate::clean_error(&e)));
+                    app.message = Some((app.app_name().into(), crate::clean_error(&e)));
                 }
                 app.grid.ensure_visible = true;
             }

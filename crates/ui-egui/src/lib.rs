@@ -17,6 +17,16 @@ pub const UPDATE_APP: waraq_update::app::App = waraq_update::app::App {
     ..waraq_update::app::App::new("sheetswaraq", "SheetsWaraq", "Spreadsheets and data", "waraq-apps/sheetswaraq")
 };
 
+/// The same app with its Arabic display name, for the update prompt while the interface is Arabic.
+#[cfg(not(target_arch = "wasm32"))]
+pub const UPDATE_APP_AR: waraq_update::app::App = waraq_update::app::App {
+    developer: "Waraq",
+    bundle_id_override: Some("com.waraqapps.sheetswaraq"),
+    icon_png: Some(include_bytes!("../../../assets/app-icon/hicolor/128x128/apps/com.waraqapps.sheetswaraq.png")),
+    accent: Some([0x1f, 0x9d, 0x55]),
+    ..waraq_update::app::App::new("sheetswaraq", "جداول ورق", "Spreadsheets and data", "waraq-apps/sheetswaraq")
+};
+
 #[cfg(not(target_arch = "wasm32"))]
 pub mod agents;
 pub mod backstage;

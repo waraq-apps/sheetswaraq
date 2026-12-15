@@ -39,6 +39,11 @@ impl SheetApp {
         }
     }
 
+    /// The app's own name in the interface language: «جداول ورق» in Arabic, SheetsWaraq otherwise.
+    pub fn app_name(&self) -> &'static str {
+        if self.ui.language == i18n::Language::Ar { "جداول ورق" } else { "SheetsWaraq" }
+    }
+
     /// Whether the user asked for the licence account window since the last call.
     pub fn take_licence_request(&mut self) -> bool {
         std::mem::take(&mut self.licence_requested)
