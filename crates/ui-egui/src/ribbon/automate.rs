@@ -11,7 +11,7 @@ pub(super) fn automate(app: &mut SheetApp, ui: &mut Ui) {
         app.open_dialog("macros", json!({}));
     }
     let recording = app.session.is_recording();
-    ui.vertical(|ui| {
+    crate::rtl::vertical(ui, |ui| {
         let (label, tip) =
             if recording { ("Stop Recording", "Stop recording and save the macro") } else { ("Record Macro", "Record your actions as a macro") };
         let r = small_button(ui, Icon::Record, label, tip, false);
@@ -55,7 +55,7 @@ pub(super) fn automate(app: &mut SheetApp, ui: &mut Ui) {
             ui.separator();
         }
         if macros.is_empty() {
-            ui.label(egui::RichText::new("No macros in this workbook").italics().color(t.text_dim));
+            ui.label(egui::RichText::new(crate::i18n::current(ui.ctx()).tr("No macros in this workbook")).italics().color(t.text_dim));
         }
         for (n, desc, _) in macros.iter().take(30) {
             let r = ui.add(egui::Button::new(n.as_str()).frame(false).min_size(vec2(200.0, 22.0)));

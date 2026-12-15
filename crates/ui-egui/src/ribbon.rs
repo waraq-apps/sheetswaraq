@@ -59,7 +59,7 @@ pub fn show(app: &mut SheetApp, ui: &mut Ui) {
     egui::Panel::top("ribbon")
         .exact_size(h)
         .frame(egui::Frame::NONE.fill(t.window).inner_margin(egui::Margin { left: 10, right: 10, top: 0, bottom: 6 }))
-        .show(ui, |ui| {
+        .show(ui, |ui| {crate::rtl::scope(ui, |ui| {
             // Tabs row.
             let tabs_rect = Rect::from_min_size(ui.cursor().min, vec2(ui.available_width(), 32.0));
             ui.scope_builder(egui::UiBuilder::new().max_rect(tabs_rect), |ui| {
@@ -141,7 +141,13 @@ pub fn show(app: &mut SheetApp, ui: &mut Ui) {
                 {
                     area = area.horizontal_scroll_offset(x);
                 }
+                let visible_width = ui.available_width();
                 let scroll = area.show(ui, |ui| {
+                    // A right-to-left row starts at the right edge of its space, which a
+                    // horizontal scroll area leaves unbounded.
+                    if crate::rtl::on(ui.ctx()) {
+                        ui.set_max_width(visible_width);
+                    }
                     ui.horizontal(|ui| {
                         ui.spacing_mut().item_spacing = vec2(2.0, 2.0);
                         match app.ui.ribbon_tab.as_str() {
@@ -163,7 +169,7 @@ pub fn show(app: &mut SheetApp, ui: &mut Ui) {
                 });
                 scroll_arrows(ui, &t, tab.as_str(), scroll);
             });
-        });
+        }).inner});
 }
 
 /// How much of the active tab's groups the ribbon card shows, recorded each frame for the scroll

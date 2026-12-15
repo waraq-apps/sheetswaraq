@@ -72,7 +72,7 @@ pub(super) fn insert(app: &mut SheetApp, ui: &mut Ui) {
         // Menu-style: with no chart type, run_or_alert opens the Insert Chart dialog.
         act(app, "insert.recommendedCharts", json!({}));
     }
-    ui.vertical(|ui| {
+    crate::rtl::vertical(ui, |ui| {
         ui.horizontal(|ui| {
             for (icon, tip, cid, subs) in [
                 (
@@ -178,7 +178,7 @@ pub(super) fn insert(app: &mut SheetApp, ui: &mut Ui) {
     // default size). Their key tips run the command at the active cell.
     use sheetswaraq_engine::model::ControlKind;
     let placing = app.grid.placing;
-    ui.vertical(|ui| {
+    crate::rtl::vertical(ui, |ui| {
         for (icon, kind, label, tip, id) in [
             (Icon::Button, ControlKind::Button, "Button", "Draw a button that runs a macro or a command", "insert.button"),
             (Icon::Slider, ControlKind::Slider, "Slider", "Draw a slider that sets a whole number in a linked cell", "insert.slider"),

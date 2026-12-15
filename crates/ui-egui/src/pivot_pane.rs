@@ -31,7 +31,7 @@ pub fn show(app: &mut SheetApp, ui: &mut Ui) {
         app.grid.pivot_fields = Some((key, info));
     }
     let Some((_, info)) = app.grid.pivot_fields.clone() else { return };
-    egui::Panel::right("pivot_pane").default_size(280.0).resizable(true).frame(egui::Frame::NONE.fill(t.ribbon).inner_margin(10)).show(ui, |ui| {
+    (if crate::rtl::on(ui.ctx()) { egui::Panel::left("pivot_pane") } else { egui::Panel::right("pivot_pane") }).default_size(280.0).resizable(true).frame(egui::Frame::NONE.fill(t.ribbon).inner_margin(10)).show(ui, |ui| {crate::rtl::scope(ui, |ui| {
         ui.label(egui::RichText::new(lang.tr("PivotTable Fields")).font(theme::ui_bold(15.0)));
         ui.label(egui::RichText::new(lang.tr("Choose fields to add to report:")).small().color(t.text_dim));
         ui.add_space(4.0);
@@ -194,5 +194,5 @@ pub fn show(app: &mut SheetApp, ui: &mut Ui) {
                 .accessible_name(lang.tr("Report Layout"));
         });
         let _: Option<Json> = None;
-    });
+    }).inner});
 }

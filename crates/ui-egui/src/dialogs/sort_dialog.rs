@@ -245,7 +245,7 @@ pub(super) fn sort(app: &mut SheetApp, ui: &mut egui::Ui, d: &mut Dialog, confir
             levels.swap(selected, selected + 1);
             selected += 1;
         }
-        ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+        ui.with_layout(crate::rtl::end(ui.ctx()), |ui| {
             ui.checkbox(&mut header, lang.tr("My list has headers"));
         });
     });

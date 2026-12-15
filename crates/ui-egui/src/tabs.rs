@@ -407,7 +407,7 @@ pub fn status_bar(app: &mut SheetApp, ui: &mut Ui) {
     let t = Tokens::get(ui.ctx());
     egui::Panel::bottom("status_bar").exact_size(26.0).frame(egui::Frame::NONE.fill(t.status_bar).inner_margin(egui::Margin::symmetric(12, 0))).show(
         ui,
-        |ui| {
+        |ui| {crate::rtl::scope(ui, |ui| {
             // A right-click anywhere on the status bar opens the statistics menu, the text included, so its labels are not
             // selectable. The zoom and view controls sense clicks and handle their own.
             let background = ui.interact(ui.max_rect(), egui::Id::unique("sheetswaraq.status_bar"), Sense::click());
@@ -432,7 +432,7 @@ pub fn status_bar(app: &mut SheetApp, ui: &mut Ui) {
                 if let Some(d) = app.session.active() {
                     if d.wb.vba_project.is_some() {
                         ui.add_space(12.0);
-                        text(ui, egui::RichText::new("Macros preserved (not executed)").font(theme::ui_font(12.5)).color(t.danger));
+                        text(ui, egui::RichText::new(crate::i18n::current(ui.ctx()).tr("Macros preserved (not executed)")).font(theme::ui_font(12.5)).color(t.danger));
                     }
                     if d.wb.calc.mode == sheetswaraq_engine::model::CalcMode::Manual {
                         ui.add_space(12.0);
@@ -457,7 +457,7 @@ pub fn status_bar(app: &mut SheetApp, ui: &mut Ui) {
                         );
                     }
                 }
-                ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                ui.with_layout(crate::rtl::end(ui.ctx()), |ui| {
                     // Zoom percentage and slider.
                     let zoom = app.session.active().and_then(|d| d.wb.active().map(|s| s.zoom)).unwrap_or(100);
                     let zl = ui.add(
@@ -531,7 +531,7 @@ pub fn status_bar(app: &mut SheetApp, ui: &mut Ui) {
                     }
                 });
             });
-        },
+        }).inner},
     );
 }
 

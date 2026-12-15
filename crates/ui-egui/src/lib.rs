@@ -61,6 +61,7 @@ pub mod pivot_pane;
 pub mod printing;
 pub mod quick_analysis;
 pub mod ribbon;
+mod rtl;
 pub mod selection_glide;
 pub mod tabs;
 pub mod text_box;

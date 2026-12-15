@@ -194,11 +194,11 @@ pub fn show(app: &mut SheetApp, ui: &mut Ui) {
     let mut out = Outcome::default();
     let (nav_bg, nav_text, nav_sel) =
         if t.dark { (t.accent_soft, t.text, Color32::from_white_alpha(30)) } else { (t.accent, Color32::WHITE, Color32::from_black_alpha(46)) };
-    egui::Panel::left("backstage_nav")
+    (if crate::rtl::on(ui.ctx()) { egui::Panel::right("backstage_nav") } else { egui::Panel::left("backstage_nav") })
         .exact_size(NAV_W)
         .resizable(false)
         .frame(egui::Frame::NONE.fill(nav_bg).inner_margin(egui::Margin { left: 0, right: 0, top: 10, bottom: 10 }))
-        .show(ui, |ui| {
+        .show(ui, |ui| {crate::rtl::scope(ui, |ui| {
             ui.spacing_mut().item_spacing.y = 0.0;
             if nav_item(ui, Icon::Back, lang.tr("Back"), false, nav_text, nav_sel).clicked() {
                 out.close = true;
@@ -236,8 +236,8 @@ pub fn show(app: &mut SheetApp, ui: &mut Ui) {
                     }
                 }
             });
-        });
-    egui::CentralPanel::default().frame(egui::Frame::NONE.fill(t.ribbon)).show(ui, |ui| {
+        }).inner});
+    egui::CentralPanel::default().frame(egui::Frame::NONE.fill(t.ribbon)).show(ui, |ui| {crate::rtl::scope(ui, |ui| {
         egui::ScrollArea::vertical().auto_shrink([false, false]).show(ui, |ui| {
             egui::Frame::NONE.inner_margin(egui::Margin { left: 44, right: 32, top: 26, bottom: 32 }).show(ui, |ui| {
                 ui.set_max_width(CONTENT_W);
@@ -256,7 +256,7 @@ pub fn show(app: &mut SheetApp, ui: &mut Ui) {
                 }
             });
         });
-    });
+    }).inner});
     bs.text_edit_focused = ctx.text_edit_focused();
     if !typing && app.dialog.is_none() && app.message.is_none() && !egui::Popup::is_any_open(&ctx) && crate::framework::consume_escape(&ctx) {
         out.close = true;
@@ -295,12 +295,18 @@ fn nav_item(ui: &mut Ui, icon: Icon, label: &str, selected: bool, text: Color32,
     let p = ui.painter();
     if selected {
         p.rect_filled(rect, 0.0, sel);
-        p.rect_filled(Rect::from_min_size(rect.min, vec2(4.0, rect.height())), 0.0, text);
+        let edge = if crate::rtl::on(ui.ctx()) { Rect::from_min_size(pos2(rect.right() - 4.0, rect.top()), vec2(4.0, rect.height())) } else { Rect::from_min_size(rect.min, vec2(4.0, rect.height())) };
+        p.rect_filled(edge, 0.0, text);
     } else if resp.hovered() {
         p.rect_filled(rect, 0.0, sel.gamma_multiply(0.55));
     }
-    icons::paint(p, Rect::from_center_size(pos2(rect.left() + 30.0, rect.center().y), vec2(17.0, 17.0)), icon, text);
-    p.text(pos2(rect.left() + 50.0, rect.center().y), Align2::LEFT_CENTER, label, theme::ui_font(14.0), text);
+    if crate::rtl::on(ui.ctx()) {
+        icons::paint(p, Rect::from_center_size(pos2(rect.right() - 30.0, rect.center().y), vec2(17.0, 17.0)), icon, text);
+        p.text(pos2(rect.right() - 50.0, rect.center().y), Align2::RIGHT_CENTER, label, theme::ui_font(14.0), text);
+    } else {
+        icons::paint(p, Rect::from_center_size(pos2(rect.left() + 30.0, rect.center().y), vec2(17.0, 17.0)), icon, text);
+        p.text(pos2(rect.left() + 50.0, rect.center().y), Align2::LEFT_CENTER, label, theme::ui_font(14.0), text);
+    }
     resp
 }
 
@@ -639,7 +645,7 @@ fn info(app: &mut SheetApp, ui: &mut Ui, bs: &mut Backstage) {
     ui.horizontal(|ui| {
         icons::paint(ui.painter(), Rect::from_min_size(ui.cursor().min, vec2(28.0, 28.0)), Icon::Book, t.text);
         ui.add_space(38.0);
-        ui.vertical(|ui| {
+        crate::rtl::vertical(ui, |ui| {
             ui.label(RichText::new(&title).font(theme::ui_bold(16.0)).color(t.text));
             match &path {
                 Some(p) => dim(ui, p),
@@ -653,7 +659,7 @@ fn info(app: &mut SheetApp, ui: &mut Ui, bs: &mut Backstage) {
             protect_workbook(app);
         }
         ui.add_space(12.0);
-        ui.vertical(|ui| {
+        crate::rtl::vertical(ui, |ui| {
             ui.add_space(14.0);
             ui.label(RichText::new(lang.tr("Protect Workbook")).font(theme::ui_bold(13.5)).color(t.text));
             let text = if protected {
@@ -837,10 +843,22 @@ fn account(app: &mut SheetApp, ui: &mut Ui) {
             app.open_dialog("about", json!({}));
         }
         ui.add_space(12.0);
-        ui.vertical(|ui| {
+        crate::rtl::vertical(ui, |ui| {
             ui.add_space(14.0);
             ui.label(RichText::new(lang.tr("About SheetsWaraq")).font(theme::ui_bold(13.5)).color(t.text));
             dim(ui, lang.tr("Version, contributors and the AI models that helped"));
+        });
+    });
+    ui.add_space(14.0);
+    ui.horizontal(|ui| {
+        if square_button(ui, Icon::Info, lang.tr("Keyboard Shortcuts")).clicked() {
+            app.open_dialog("shortcuts", json!({}));
+        }
+        ui.add_space(12.0);
+        crate::rtl::vertical(ui, |ui| {
+            ui.add_space(14.0);
+            ui.label(RichText::new(lang.tr("Keyboard Shortcuts")).font(theme::ui_bold(13.5)).color(t.text));
+            dim(ui, lang.tr("Search the keys the grid understands"));
         });
     });
 }

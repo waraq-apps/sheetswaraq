@@ -26,6 +26,7 @@ mod insert_function;
 mod names;
 mod paste;
 mod ref_edit;
+mod shortcuts;
 mod show;
 mod sort_dialog;
 mod spelling;
@@ -1063,6 +1064,7 @@ impl Dialog {
             "newFormattingRule" => cond_format_rules::new_rule_dialog(app, &params),
             "commandSearch" => Dialog::custom("commandSearch", "Search Commands", json!({})),
             "agents" => Dialog::custom("agents", "Agent Control", json!({})),
+            "shortcuts" => Dialog::custom("shortcuts", "Keyboard Shortcuts", json!({})),
             "about" => {
                 let mut d = Dialog::custom("about", "About SheetsWaraq", json!({}));
                 d.tab = match p("tab").as_str() {

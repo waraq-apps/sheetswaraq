@@ -289,7 +289,7 @@ pub(super) fn function_arguments(app: &mut SheetApp, ui: &mut egui::Ui, d: &mut 
     sync_editor(app, &call, &full, &before);
     let result = preview(app, ui.ctx(), &format!("={call}"));
     ui.horizontal(|ui| {
-        ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+        ui.with_layout(crate::rtl::end(ui.ctx()), |ui| {
             ui.label(result.as_ref().map(|r| format!("= {r}")).unwrap_or_default());
         });
     });
