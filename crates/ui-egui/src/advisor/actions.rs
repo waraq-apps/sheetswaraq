@@ -5,6 +5,7 @@ mod arrange;
 mod edit;
 mod file;
 mod find;
+mod object;
 mod present;
 mod summary;
 mod values;
@@ -135,6 +136,7 @@ pub(super) fn question(s: &mut Session, action: &ActionDef, a: &Answers) -> Resu
     match name {
         "sort" => Ok(arrange::sort_question(&d, a)),
         "find" => Ok(find::question(&d, a)),
+        "pivotfield" => object::field_question(s, a),
         "filter" => arrange::filter_question(s, &d, a),
         "pivot" | "summary" | "subtotals" => present::pivot_question(&d, a),
         "colors" => Ok(present::colors_question(&d, a)),
@@ -163,6 +165,8 @@ fn built(s: &mut Session, name: &str, a: &Answers) -> Result<Vec<Proposal>, L> {
     match name {
         "sort" => arrange::sort(s, &d, a),
         "find" => find::proposals(s, &d, a),
+        "chartsheet" => object::chart_to_new_sheet(s),
+        "pivotfield" => object::add_field(s, a),
         "filter" => arrange::filter(s, &d, a),
         "dedupe" => arrange::dedupe(s, &d, a),
         "table" => present::table(s, &d),

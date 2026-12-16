@@ -106,6 +106,14 @@ pub trait Host {
     fn gallery(&mut self) -> Vec<(L, Vec<L>)> {
         Vec::new()
     }
+    /// The line to ask with when `proposal` would delete or overwrite data; `None` runs it at once.
+    fn confirm(&mut self, _action: &ActionDef, _proposal: &Proposal) -> Option<L> {
+        None
+    }
+    /// What is selected, as text: a change of it brings back the suggestions for the selection.
+    fn context(&mut self) -> String {
+        String::new()
+    }
     /// What usually follows an action.
     fn next_steps(&mut self, _action: &ActionDef) -> Vec<&'static ActionDef> {
         Vec::new()
@@ -129,14 +137,18 @@ pub enum Stage {
         action: &'static ActionDef,
         question: Question,
     },
+    /// Several ways that each write a file: a click on one runs it.
     Options {
         action: &'static ActionDef,
         proposals: Vec<Proposal>,
-        /// The card picked; «نفّذ» runs it.
-        selected: usize,
-        /// Whether its preview table is shown.
-        preview: bool,
         lead: Option<L>,
+    },
+    /// It would delete or overwrite data: one line, «نفّذ» or «إلغاء».
+    Confirm {
+        action: &'static ActionDef,
+        proposals: Vec<Proposal>,
+        selected: usize,
+        line: L,
     },
     /// The app has no single command for it: the steps to do it by hand.
     Guide {
@@ -146,9 +158,16 @@ pub enum Stage {
         near: Vec<Match>,
     },
     Done {
+        action: &'static ActionDef,
+        /// What could have been run; `selected` is what was.
+        proposals: Vec<Proposal>,
+        selected: usize,
         applied: Applied,
         undone: bool,
+        lead: Option<L>,
+        /// What usually follows, offered until the selection moves on from `context`.
         next: Vec<&'static ActionDef>,
+        context: String,
     },
     /// Something read out, such as a formula.
     Explain {
@@ -294,21 +313,51 @@ impl Advisor {
 
     fn advance(&mut self, action: &'static ActionDef, host: &mut dyn Host) {
         self.reply.clear();
-        let next = match host.question(action, &self.answers) {
+        let problem = match host.question(action, &self.answers) {
             // A question already answered would be asked for ever.
-            Ok(Some(question)) if !self.answers.contains_key(&question.param) => Ok(Stage::Ask { action, question }),
-            Ok(_) => host.proposals(action, &self.answers).map(|proposals| {
-                let lead = host.lead(action, &self.answers);
-                Stage::Options { action, proposals, selected: 0, preview: false, lead }
-            }),
-            Err(why) => Err(why),
-        };
-        match next {
-            Ok(Stage::Options { proposals, .. }) if proposals.is_empty() => {
-                self.stage = Stage::Idle;
-                self.problem = Some(L::new("ما فيه شيء أسويه على هذي البيانات.", "There is nothing to do on this data."));
+            Ok(Some(question)) if !self.answers.contains_key(&question.param) => {
+                self.stage = Stage::Ask { action, question };
+                return;
             }
-            Ok(stage) => self.stage = stage,
+            Ok(_) => match host.proposals(action, &self.answers) {
+                Ok(proposals) if !proposals.is_empty() => {
+                    let lead = host.lead(action, &self.answers);
+                    // Exports each write a file, so which one is the user's to say.
+                    if proposals.len() > 1 && proposals[0].payload.get("undoable").and_then(Value::as_bool) == Some(false) {
+                        self.stage = Stage::Options { action, proposals, lead };
+                    } else {
+                        self.run(action, proposals, 0, lead, host);
+                    }
+                    return;
+                }
+                Ok(_) => L::new("ما فيه شيء أسويه على هذي البيانات.", "There is nothing to do on this data."),
+                Err(why) => why,
+            },
+            Err(why) => why,
+        };
+        self.stage = Stage::Idle;
+        self.problem = Some(problem);
+    }
+
+    /// Runs `proposals[index]` at once, unless it would lose data.
+    fn run(&mut self, action: &'static ActionDef, proposals: Vec<Proposal>, index: usize, lead: Option<L>, host: &mut dyn Host) {
+        let Some(proposal) = proposals.get(index) else { return };
+        match host.confirm(action, proposal) {
+            Some(line) => self.stage = Stage::Confirm { action, proposals, selected: index, line },
+            None => self.execute(action, proposals, index, lead, host),
+        }
+    }
+
+    fn execute(&mut self, action: &'static ActionDef, proposals: Vec<Proposal>, selected: usize, lead: Option<L>, host: &mut dyn Host) {
+        let Some(proposal) = proposals.get(selected) else { return };
+        match host.apply(action, proposal) {
+            Ok(applied) => {
+                host.remember(&action.id);
+                self.problem = None;
+                let next = host.next_steps(action);
+                let context = host.context();
+                self.stage = Stage::Done { action, proposals, selected, applied, undone: false, lead, next, context };
+            }
             Err(why) => {
                 self.stage = Stage::Idle;
                 self.problem = Some(why);
@@ -316,20 +365,26 @@ impl Advisor {
         }
     }
 
-    /// Picks a proposal card.
-    pub fn select(&mut self, index: usize) {
-        if let Stage::Options { proposals, selected, .. } = &mut self.stage
-            && index < proposals.len()
-        {
-            *selected = index;
-        }
+    /// Runs one of the choices offered ([`Stage::Options`]).
+    pub fn choose(&mut self, index: usize, host: &mut dyn Host) {
+        let Stage::Options { action, proposals, lead } = &self.stage else { return };
+        let (action, proposals, lead) = (*action, proposals.clone(), lead.clone());
+        self.run(action, proposals, index, lead, host);
     }
 
-    /// Shows or hides the picked card's preview («معاينة»).
-    pub fn toggle_preview(&mut self) {
-        if let Stage::Options { preview, .. } = &mut self.stage {
-            *preview = !*preview;
+    /// Takes the result back and runs another of the choices instead.
+    pub fn swap(&mut self, index: usize, host: &mut dyn Host) {
+        let Stage::Done { action, proposals, applied, undone, lead, .. } = &self.stage else { return };
+        let (action, proposals, lead) = (*action, proposals.clone(), lead.clone());
+        if applied.undoable
+            && !*undone
+            && let Err(why) = host.undo()
+        {
+            self.problem = Some(why);
+            return;
         }
+        self.problem = None;
+        self.run(action, proposals, index, lead, host);
     }
 
     /// Answers the current question.
@@ -358,20 +413,11 @@ impl Advisor {
         }
     }
 
-    /// Runs the picked proposal («نفّذ»).
+    /// «نفّذ»: go ahead with what was asked about.
     pub fn apply(&mut self, host: &mut dyn Host) {
-        let Stage::Options { action, proposals, selected, .. } = &self.stage else { return };
-        let Some(proposal) = proposals.get(*selected) else { return };
-        let action = *action;
-        match host.apply(action, proposal) {
-            Ok(applied) => {
-                host.remember(&action.id);
-                self.problem = None;
-                let next = host.next_steps(action);
-                self.stage = Stage::Done { applied, undone: false, next };
-            }
-            Err(why) => self.problem = Some(why),
-        }
+        let Stage::Confirm { action, proposals, selected, .. } = &self.stage else { return };
+        let (action, proposals, selected) = (*action, proposals.clone(), *selected);
+        self.execute(action, proposals, selected, None, host);
     }
 
     /// Takes the applied proposal back.

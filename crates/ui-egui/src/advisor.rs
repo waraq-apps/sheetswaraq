@@ -5,6 +5,7 @@ mod actions;
 mod catalogue;
 mod data;
 mod discover;
+mod guard;
 mod generic;
 mod plan;
 mod tafqit;
@@ -114,7 +115,15 @@ impl Host for SheetsHost<'_> {
     }
 
     fn next_steps(&mut self, action: &ActionDef) -> Vec<&'static ActionDef> {
-        discover::next_steps(&action.id)
+        discover::next_steps(&self.app.session, &action.id)
+    }
+
+    fn confirm(&mut self, _action: &ActionDef, proposal: &Proposal) -> Option<L> {
+        guard::confirm(&self.app.session, proposal)
+    }
+
+    fn context(&mut self) -> String {
+        discover::context(&self.app.session)
     }
 
     fn explain(&mut self, action: &ActionDef) -> Option<Result<Vec<L>, L>> {

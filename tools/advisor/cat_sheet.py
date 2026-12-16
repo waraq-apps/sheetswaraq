@@ -104,6 +104,11 @@ chart_edit("chart_to_sheet", "نقل المخطط لورقة", "Move chart to a 
 chart_edit("chart_delete", "حذف المخطط", "Delete chart", "احذف الرسم البياني|شيل المخطط", "delete chart", "chart.delete", {})
 A("chart_colors", "ألوان المخطط", "Chart colours", "غير ألوان الرسم|ألوان المخطط", "chart colors",
   options(("ملوّن", "Colourful", [step("chart.changeColors", palette="colorful")]), ("لون واحد", "One colour", [step("chart.changeColors", palette="monochrome")])), kw="مخطط|chart")
+A("chart_change_type", "غيّر نوع المخطط", "Change chart type", "غير نوع الرسم|خليه أعمدة أو خطي", "change chart type",
+  options(("خطي", "Line", [step("chart.set", type="line")]), ("أشرطة أفقية", "Bar", [step("chart.set", type="bar")]), ("دائري", "Pie", [step("chart.set", type="pie")]), ("أعمدة", "Column", [step("chart.set", type="column")])), kw="مخطط|رسم|chart")
+A("chart_new_sheet", "انقل المخطط لورقة جديدة", "Move chart to a new sheet", "انقل الرسم لورقة جديدة|حط المخطط في ورقة لحاله", "move chart to a new sheet", builtin("chartsheet"), kw="مخطط|رسم|chart")
+A("pivot_add_field", "أضف حقلًا للمحوري", "Add a pivot field", "أضف حقل للجدول المحوري|زيد عمود في المحوري", "add pivot field", builtin("pivotfield"), kw="محوري|pivot")
+A("pivot_average", "المحوري بالمتوسط", "Pivot shows averages", "غير الحساب إلى متوسط|المحوري بالمتوسط", "pivot average", cmd("pivot.valueSettings", {"index": 0, "func": "average"}), kw="محوري|pivot")
 A("chart_recommend", "اقتراح مخطط مناسب", "Suggest a chart", "وش أنسب رسم|اقترح علي مخطط", "recommend a chart|which chart", builtin("chart"))
 A("sparklines", "مخططات مصغّرة في الخلايا", "Sparklines", "رسم صغير داخل الخلية|سباركلاين|خط الاتجاه لكل صف", "sparklines|mini chart in cell", cmd("analysis.addSparklines", {"range": "{sel}"}))
 A("sparklines_columns", "أعمدة مصغّرة في الخلايا", "Column sparklines", "أعمدة صغيرة في الخلية", "column sparklines", cmd("analysis.addSparklines", {"range": "{sel}", "type": "column"}))

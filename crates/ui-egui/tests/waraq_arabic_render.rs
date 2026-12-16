@@ -152,10 +152,11 @@ fn waraq_advisor_screens() {
         ["2026-01-12", "جدة", 450],
         ["2026-02-20", "الدمام", 3100],
         ["2026-02-02", "الرياض", 800],
-        ["2026-01-02", "جدة", 90]
+        ["2026-01-02", "جدة", 90],
+        ["2026-03-05", "الرياض", 1200]
     ]);
     s.execute("range.setValues", json!({"range": "A1", "values": rows})).unwrap();
-    s.execute("home.formatCells", json!({"range": "A2:A6", "style": {"num_fmt": "dd/mm/yyyy"}})).ok();
+    s.execute("home.formatCells", json!({"range": "A2:A7", "style": {"num_fmt": "dd/mm/yyyy"}})).ok();
     s.execute("selection.set", json!({"cell": "B2"})).unwrap();
     let mut h = harness(s);
     h.state_mut().run("app.language.set", json!({"language": "ar"})).unwrap();
@@ -174,26 +175,39 @@ fn waraq_advisor_screens() {
     shot(&mut h, "advisor-explain");
     h.state_mut().session.execute("range.setValues", json!({"range": "E2", "values": [[""]]})).unwrap();
     h.state_mut().session.execute("selection.set", json!({"cell": "C2"})).unwrap();
-    for (name, sentence) in [
-        ("advisor-summary-options", "لخّص المبيعات حسب المدينة"),
-        ("advisor-shrink-question", "أبغى أصغّر الملف"),
-        ("advisor-sort-options", "رتّب حسب التاريخ"),
-        ("advisor-chart-options", "ارسم مخطط"),
-        ("advisor-table-options", "سوّ جدول من هذي الأرقام"),
-    ] {
+    // Said once, done at once: «تراجع» and what follows, no Apply.
+    let ask = |h: &mut Harness, sentence: &str| {
         h.state_mut().ask_advisor(sentence);
         h.run_steps(8);
-        shot(&mut h, name);
-    }
-    // The whole flow on one request: said, offered, done with «تراجع».
-    h.state_mut().ask_advisor("لخّص المبيعات حسب المدينة");
+    };
+    let press = |h: &mut Harness, label: &str| {
+        h.query_all_by_label(label).next().unwrap_or_else(|| panic!("«{label}» is on screen")).click();
+        h.run_steps(10);
+    };
+    // A chain of three: sort, then what follows it (asked, as it deletes), then what follows that.
+    ask(&mut h, "رتّب حسب التاريخ");
+    shot(&mut h, "advisor-chain-1-sorted");
+    press(&mut h, "حذف التكرار");
+    shot(&mut h, "advisor-chain-2-confirm");
+    press(&mut h, "نفّذ");
+    shot(&mut h, "advisor-chain-2-removed");
+    press(&mut h, "صف المجاميع");
+    shot(&mut h, "advisor-chain-3-totals");
+    h.state_mut().session.execute("selection.set", json!({"cell": "B2"})).unwrap();
     h.run_steps(8);
-    h.query_all_by_label("نفّذ").next().expect("the apply button is on screen").click();
-    h.run_steps(10);
-    shot(&mut h, "advisor-result");
+    shot(&mut h, "advisor-text-selected");
+    // A chart and its own follow-ups.
+    h.state_mut().session.execute("selection.set", json!({"cell": "C2"})).unwrap();
+    ask(&mut h, "ارسم مخطط");
+    shot(&mut h, "advisor-chart-done");
+    press(&mut h, "ألوان المخطط");
+    shot(&mut h, "advisor-chart-colours");
+    ask(&mut h, "لخّص المبيعات حسب المدينة");
+    shot(&mut h, "advisor-summary-done");
+    ask(&mut h, "أبغى أصغّر الملف");
+    shot(&mut h, "advisor-shrink-question");
     h.state_mut().run("app.language.set", json!({"language": "en"})).unwrap();
-    h.state_mut().ask_advisor("filter المبلغ over 1000");
-    h.run_steps(8);
+    ask(&mut h, "filter المبلغ over 1000");
     shot(&mut h, "advisor-en-filter");
 }
 

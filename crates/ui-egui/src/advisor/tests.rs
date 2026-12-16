@@ -3,7 +3,7 @@
 use serde_json::{Value as Json, json};
 use sheetswaraq_engine::Session;
 use sheetswaraq_engine::core::CellRef;
-use waraq_advisor::{Advisor, Host, Stage};
+use waraq_advisor::{ActionDef, Advisor, Answers, Applied, Host, L, Proposal, Question, Slots, Stage};
 
 use super::{SheetsHost, catalogue};
 use crate::SheetApp;
@@ -78,17 +78,13 @@ fn round_trip(sentence: &str, action: &str) {
     let mut mark = None;
     let before = snapshot(&app);
     let mut advisor = ask(&mut app, &mut mark, sentence);
-    match &advisor.stage {
-        Stage::Options { action: found, proposals, .. } => {
-            assert_eq!(found.id, action, "{sentence}");
-            assert!(!proposals.is_empty(), "{sentence}: no options");
-        }
-        other => panic!("{sentence}: expected options, got {other:?} ({:?})", advisor.problem),
+    let asked = matches!(advisor.stage, Stage::Confirm { .. });
+    if asked {
+        assert_eq!(snapshot(&app), before, "{sentence}: nothing happens before «نفّذ»");
+        advisor.apply(&mut SheetsHost { app: &mut app, mark: &mut mark });
     }
-    assert_eq!(snapshot(&app), before, "{sentence}: previewing must not change the workbook");
-    advisor.apply(&mut SheetsHost { app: &mut app, mark: &mut mark });
-    assert_eq!(advisor.problem, None, "{sentence}: apply");
-    assert_ne!(snapshot(&app), before, "{sentence}: apply changed nothing");
+    assert!(matches!(&advisor.stage, Stage::Done { action: found, .. } if found.id == action), "{sentence}: {:?} ({:?})", advisor.stage, advisor.problem);
+    assert_ne!(snapshot(&app), before, "{sentence}: nothing changed");
     advisor.undo(&mut SheetsHost { app: &mut app, mark: &mut mark });
     assert_eq!(advisor.problem, None, "{sentence}: undo");
     assert_eq!(snapshot(&app), before, "{sentence}: one undo restores everything");
@@ -193,12 +189,7 @@ fn shrink_asks_the_size_and_measures() {
     app.run("home.formatCells", json!({"range": "A500:F900", "style": {"font": {"bold": true}}})).expect("format");
     let before = snapshot(&app);
     let mut advisor = ask(&mut app, &mut None, "أبغى أصغّر الملف");
-    match &advisor.stage {
-        Stage::Options { action, .. } => assert_eq!(action.id, "shrink_file"),
-        other => panic!("expected options, got {other:?} ({:?})", advisor.problem),
-    }
-    let mut mark = None;
-    advisor.apply(&mut SheetsHost { app: &mut app, mark: &mut mark });
+    assert!(matches!(&advisor.stage, Stage::Done { action, .. } if action.id == "shrink_file"), "{:?} ({:?})", advisor.stage, advisor.problem);
     assert_ne!(snapshot(&app), before);
 }
 
@@ -217,7 +208,7 @@ fn every_runnable_action_answers_on_sample_data() {
     for action in catalogue::CATALOGUE.actions.iter().filter(|a| a.guide().is_none()) {
         let mut mark = None;
         let mut advisor = Advisor::new();
-        let mut host = SheetsHost { app: &mut app, mark: &mut mark };
+        let mut host = DryHost(SheetsHost { app: &mut app, mark: &mut mark });
         advisor.pick(action, &mut host);
         for _ in 0..5 {
             let Stage::Ask { question, .. } = &advisor.stage else { break };
@@ -234,12 +225,111 @@ fn every_runnable_action_answers_on_sample_data() {
     assert!(broken.is_empty(), "{}", broken.join("\n"));
 }
 
+/// Answers as the real host does, but only pretends to run.
+struct DryHost<'a>(SheetsHost<'a>);
+
+impl Host for DryHost<'_> {
+    fn catalogue(&self) -> &'static waraq_advisor::Catalogue {
+        self.0.catalogue()
+    }
+    fn columns(&mut self) -> Vec<waraq_advisor::Column> {
+        self.0.columns()
+    }
+    fn prefill(&mut self, action: &ActionDef, slots: &Slots) -> Answers {
+        self.0.prefill(action, slots)
+    }
+    fn question(&mut self, action: &ActionDef, answers: &Answers) -> Result<Option<Question>, L> {
+        self.0.question(action, answers)
+    }
+    fn proposals(&mut self, action: &ActionDef, answers: &Answers) -> Result<Vec<Proposal>, L> {
+        self.0.proposals(action, answers)
+    }
+    fn confirm(&mut self, action: &ActionDef, proposal: &Proposal) -> Option<L> {
+        self.0.confirm(action, proposal)
+    }
+    fn apply(&mut self, _: &ActionDef, _: &Proposal) -> Result<Applied, L> {
+        Ok(Applied { summary: L::same("dry"), undoable: false })
+    }
+    fn undo(&mut self) -> Result<(), L> {
+        Ok(())
+    }
+}
+
+/// What deletes or overwrites data is asked about; what only adds is not.
+#[test]
+fn only_losing_data_is_asked() {
+    for (action, asks) in [("remove_duplicates", true), ("freeze_header", false), ("sum_column", false), ("sort_by_date", false), ("format_as_table", false)] {
+        let mut app = app();
+        app.session.execute("range.setValues", json!({"range": "A7", "values": [["x"]]})).expect("row");
+        app.session.execute("edit.clearContents", json!({"range": "A7"})).expect("row");
+        // A repeated row, for the duplicates to be there.
+        app.session.execute("edit.copy", json!({"range": "A2:C2"})).expect("copy");
+        app.session.execute("edit.paste", json!({"range": "A7"})).expect("paste");
+        let mut mark = None;
+        let mut advisor = Advisor::new();
+        let mut host = SheetsHost { app: &mut app, mark: &mut mark };
+        advisor.suggest(catalogue::CATALOGUE.get(action).expect(action), &mut host);
+        for _ in 0..4 {
+            let Stage::Ask { question, .. } = &advisor.stage else { break };
+            let value = question.choices.first().map(|c| c.value.clone()).expect("choice");
+            advisor.answer(value, &mut host);
+        }
+        match &advisor.stage {
+            Stage::Confirm { line, .. } => assert!(asks, "{action} asked: {}", line.ar),
+            Stage::Done { .. } => assert!(!asks, "{action} ran unasked"),
+            other => panic!("{action}: {other:?} ({:?})", advisor.problem),
+        }
+    }
+}
+
+/// Three steps, each offering what follows the one before; a new selection brings its own.
+#[test]
+fn suggestions_follow_the_work() {
+    let mut app = app();
+    let mut mark = None;
+    app.session.execute("selection.set", json!({"cell": "C2"})).expect("select");
+    let mut advisor = Advisor::new();
+    let mut host = SheetsHost { app: &mut app, mark: &mut mark };
+    let ids = |next: &[&ActionDef]| next.iter().map(|a| a.id.clone()).collect::<Vec<_>>();
+    let step = |advisor: &mut Advisor, host: &mut SheetsHost, action: &str| {
+        advisor.suggest(catalogue::CATALOGUE.get(action).expect(action), host);
+        for _ in 0..4 {
+            let value = match &advisor.stage {
+                Stage::Ask { question, .. } => question.choices.first().map(|c| c.value.clone()),
+                _ => None,
+            };
+            let Some(value) = value else { break };
+            advisor.answer(value, host);
+        }
+        match &advisor.stage {
+            Stage::Done { next, .. } => ids(next),
+            other => panic!("{action}: {other:?} ({:?})", advisor.problem),
+        }
+    };
+    let next = step(&mut advisor, &mut host, "chart_create");
+    assert!(next.iter().any(|i| i == "chart_colors"), "{next:?}");
+    let next = step(&mut advisor, &mut host, "chart_colors");
+    assert!(next.iter().any(|i| i == "chart_new_sheet"), "{next:?}");
+    step(&mut advisor, &mut host, "chart_new_sheet");
+    assert_eq!(host.app.session.active().map(|d| d.wb.sheets.len()), Some(2));
+    host.app.session.execute("sheet.activate", json!({"sheet": 0})).expect("back");
+    let next = step(&mut advisor, &mut host, "pivot_table");
+    assert!(next.iter().any(|i| i == "pivot_average"), "{next:?}");
+    step(&mut advisor, &mut host, "pivot_average");
+    let Stage::Done { context, .. } = &advisor.stage else { unreachable!() };
+    assert_eq!(*context, host.context());
+    host.app.session.execute("sheet.activate", json!({"sheet": 0})).expect("back");
+    host.app.session.execute("selection.set", json!({"cell": "A2"})).expect("select");
+    let Stage::Done { context, .. } = &advisor.stage else { unreachable!() };
+    assert_ne!(*context, host.context(), "moving the selection brings back its own suggestions");
+}
+
 /// The demo: a summary by client, computed from the data, on the cards before anything changes.
 #[test]
 fn a_summary_shows_each_total() {
     let mut app = app();
     let advisor = ask(&mut app, &mut None, "لخّص المبلغ حسب العميل");
-    let Stage::Options { proposals, lead, .. } = &advisor.stage else { panic!("{:?} {:?}", advisor.stage, advisor.problem) };
+    let Stage::Done { proposals, lead, .. } = &advisor.stage else { panic!("{:?} {:?}", advisor.stage, advisor.problem) };
     assert_eq!(proposals.len(), 3);
     assert!(proposals[0].estimate.ar.contains("7,400"), "{}", proposals[0].estimate.ar);
     assert!(lead.as_ref().is_some_and(|l| l.ar.contains('3')));
@@ -323,8 +413,11 @@ fn walkthrough_of_common_tasks() {
             Stage::Choose(m) => format!("asked-which {:?}", m.iter().map(|m| m.action.id.as_str()).collect::<Vec<_>>()),
             Stage::Ask { action, .. } => format!("question {}", action.id),
             Stage::Options { action, proposals, .. } => format!("options {} x{}", action.id, proposals.len()),
+            Stage::Confirm { line, .. } => format!("confirm {}", line.ar),
+            Stage::Explain { action, .. } => format!("explained {}", action.id),
+            Stage::Gallery(_) => "gallery".to_string(),
             Stage::Guide { action, .. } => format!("steps-only {}", action.id),
-            Stage::Done { .. } => "done".to_string(),
+            Stage::Done { action, .. } => format!("done {}", action.id),
             Stage::Idle => format!("stopped: {}", advisor.problem.as_ref().map_or("", |p| p.ar.as_str())),
         };
         for _ in 0..6 {
@@ -341,7 +434,7 @@ fn walkthrough_of_common_tasks() {
             }
         }
         let reached = match &advisor.stage {
-            Stage::Options { action, .. } | Stage::Guide { action, .. } => action.id.clone(),
+            Stage::Options { action, .. } | Stage::Guide { action, .. } | Stage::Confirm { action, .. } | Stage::Done { action, .. } | Stage::Explain { action, .. } => action.id.clone(),
             Stage::Ask { action, .. } => format!("{} (still asking)", action.id),
             _ => String::new(),
         };
@@ -366,7 +459,7 @@ fn every_gallery_example_goes_straight_to_its_answer() {
             let mut advisor = Advisor::new();
             let mut host = SheetsHost { app: &mut app, mark: &mut mark };
             advisor.ask(&sentence.ar, &mut host);
-            let straight = matches!(advisor.stage, Stage::Ask { .. } | Stage::Options { .. } | Stage::Guide { .. } | Stage::Explain { .. });
+            let straight = matches!(advisor.stage, Stage::Ask { .. } | Stage::Options { .. } | Stage::Confirm { .. } | Stage::Done { .. } | Stage::Guide { .. } | Stage::Explain { .. });
             assert!(straight, "{}: {:?} {:?}", sentence.ar, advisor.stage, advisor.problem);
         }
     }
@@ -383,8 +476,6 @@ fn suggestions_follow_the_selection() {
     assert!(ids.contains(&"sum_column") && ids.len() >= 3, "{ids:?}");
     let mut advisor = Advisor::new();
     advisor.suggest(catalogue::CATALOGUE.get("sum_column").expect("sum"), &mut host);
-    assert!(matches!(advisor.stage, Stage::Options { .. }), "{:?}", advisor.stage);
-    advisor.apply(&mut host);
     assert!(matches!(&advisor.stage, Stage::Done { next, .. } if !next.is_empty()), "{:?}", advisor.stage);
     advisor.ask("وش تقدر", &mut host);
     assert!(matches!(&advisor.stage, Stage::Gallery(groups) if groups.len() > 3), "{:?}", advisor.stage);

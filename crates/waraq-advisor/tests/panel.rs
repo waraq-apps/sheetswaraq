@@ -49,10 +49,7 @@ fn every_stage_draws() {
         let mut advisor = Advisor::new();
         draw(&mut advisor, lang, &style);
         advisor.ask("sort", &mut Fake);
-        assert!(matches!(advisor.stage, Stage::Options { .. }));
-        advisor.toggle_preview();
-        draw(&mut advisor, lang, &style);
-        advisor.apply(&mut Fake);
+        assert!(matches!(advisor.stage, Stage::Done { .. }), "{:?}", advisor.stage);
         draw(&mut advisor, lang, &style);
         advisor.undo(&mut Fake);
         draw(&mut advisor, lang, &style);

@@ -21,8 +21,25 @@ fn formula_at(session: &Session) -> Option<(CellRef, String)> {
     (input.starts_with('=') && !display::formula_hidden(&doc.wb, sheet, at)).then_some((at, input))
 }
 
+fn in_pivot(session: &Session) -> bool {
+    let Some(doc) = session.active() else { return false };
+    let at = doc.selection.active;
+    doc.wb.active().is_some_and(|s| s.pivots.iter().any(|p| p.last_range.is_some_and(|r| r.contains(at))))
+}
+
+const CHART_NEXT: &[&str] = &["chart_change_type", "chart_title", "chart_colors", "chart_new_sheet"];
+const PIVOT_NEXT: &[&str] = &["pivot_add_field", "pivot_average", "pivot_chart"];
+
+/// Where the user is: a change of it brings the selection's own suggestions back.
+pub(super) fn context(session: &Session) -> String {
+    session.active().map_or_else(String::new, |d| format!("{} {} {:?} {}", d.uid, d.wb.active_sheet(), d.selection.ranges, d.selection.active.a1()))
+}
+
 /// Three to five things worth doing with what is selected.
 pub(super) fn suggestions(session: &Session) -> Vec<&'static ActionDef> {
+    if in_pivot(session) {
+        return actions(PIVOT_NEXT);
+    }
     if formula_at(session).is_some() {
         return actions(&["explain_formula_guide", "sum_column", "two_decimals", "chart_create"]);
     }
@@ -42,17 +59,23 @@ pub(super) fn context_slots(session: &Session) -> Slots {
     Slots { column, ..Slots::default() }
 }
 
-/// What usually follows an action.
-pub(super) fn next_steps(action: &str) -> Vec<&'static ActionDef> {
+/// What usually follows an action, seen from where it left the user.
+pub(super) fn next_steps(session: &Session, action: &str) -> Vec<&'static ActionDef> {
+    if in_pivot(session) {
+        return actions(PIVOT_NEXT);
+    }
+    let charted = session.active().and_then(|d| d.wb.active()).is_some_and(|s| !s.charts.is_empty());
+    if charted && (action.starts_with("chart_") || matches!(action, "summary_by_group" | "pivot_table")) {
+        return actions(CHART_NEXT);
+    }
     let ids: &[&str] = match action {
         "sum_column" | "average_column" | "max_column" | "min_column" => &["number_format", "chart_create"],
-        "sort_data" | "sort_by_date" => &["filter_data", "format_as_table"],
-        "filter_data" => &["sum_column", "sort_data"],
-        "remove_duplicates" => &["format_as_table", "pivot_table"],
-        "summary_by_group" | "pivot_table" | "subtotals" => &["chart_create", "number_format"],
-        "chart_create" => &["print_ready", "color_above_average"],
+        "sort_data" | "sort_by_date" => &["filter_data", "remove_duplicates", "totals_row"],
+        "filter_data" => &["sum_column", "sort_data", "chart_create"],
+        "remove_duplicates" => &["format_as_table", "sort_data", "pivot_table"],
+        "summary_by_group" | "subtotals" => &["chart_create", "number_format"],
         "format_as_table" => &["totals_row", "filter_data"],
-        "totals_row" => &["number_format", "print_ready"],
+        "totals_row" => &["number_format", "chart_create", "print_ready"],
         "freeze_header" => &["format_as_table", "filter_data"],
         "split_column" | "merge_columns" => &["format_as_table", "remove_duplicates"],
         "color_above_average" | "color_top10" | "color_greater_than" => &["sort_data", "chart_create"],
