@@ -36,7 +36,8 @@ fn licence(clock: &'static AtomicU64) -> Licence {
     let point = key().verifying_key().to_encoded_point(false);
     let mut cfg = Config::new("sheets", "0.0.0");
     cfg.data_dir = dir;
-    cfg.api_base = "https://waraqapps.com".into();
+    // Nothing listens here: the test never talks to the real site.
+    cfg.api_base = "http://127.0.0.1:9".into();
     cfg.public_key = STANDARD.encode(&point.as_bytes()[1..]);
     cfg.test_key = None;
     cfg.bypass = false;
