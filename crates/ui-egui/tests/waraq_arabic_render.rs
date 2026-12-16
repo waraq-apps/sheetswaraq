@@ -113,6 +113,7 @@ fn waraq_arabic_interface_screens() {
         ("ui-view", "ui.ribbonTab", json!({"tab": "View"})),
         ("ui-format-cells", "ui.dialog", json!({"name": "formatCells"})),
         ("ui-about", "ui.dialog", json!({"name": "about"})),
+        ("ui-notices", "ui.dialog", json!({"name": "notices"})),
         ("ui-file-home", "ui.backstage", json!({"page": "home"})),
         ("ui-file-options", "ui.backstage", json!({"page": "options"})),
         ("ui-file-new", "ui.backstage", json!({"page": "new"})),
