@@ -280,3 +280,74 @@ fn alt_q_opens_and_closes_the_advisor() {
     h.run_steps(3);
     assert_eq!(h.state().dialog.as_ref().map(|d| d.name.as_str()), Some("insertLink"));
 }
+
+/// The twenty things people ask of a spreadsheet, said as a first-time user would: what the advisor
+/// does with each. Printed, not asserted; `WALK` lines are the score sheet.
+#[test]
+fn walkthrough_of_common_tasks() {
+    const TASKS: [(&str, &str); 20] = [
+        ("اجمع العمود", "sum_column"),
+        ("احسب المتوسط", "average_column"),
+        ("رتب البيانات", "sort_data"),
+        ("صف البيانات", "filter_data"),
+        ("احذف المكرر", "remove_duplicates"),
+        ("لون القيم العالية", "color_top10|color_above_average|color_greater_than"),
+        ("ارسم مخطط", "chart_create"),
+        ("سو جدول محوري", "pivot_table"),
+        ("ثبت صف العناوين", "freeze_header"),
+        ("نسق كجدول", "format_as_table"),
+        ("دالة البحث", "lookup_value"),
+        ("قسم النص", "split_column"),
+        ("احسب العمر من تاريخ الميلاد", "age_from_date"),
+        ("حول لأرقام بفاصلة وخانتين", "two_decimals|number_format|thousands_format"),
+        ("حط صف المجموع", "totals_row"),
+        ("ابحث واستبدل", "find_replace"),
+        ("قائمة منسدلة", "dropdown_list"),
+        ("احم الورقة", "protect_sheet"),
+        ("جهز للطباعة", "print_ready"),
+        ("اشرح المعادلة", "explain_formula|explain_formula_guide"),
+    ];
+    for (n, (sentence, wanted)) in TASKS.iter().enumerate() {
+        let wanted: Vec<&str> = wanted.split('|').collect();
+        let mut app = app();
+        app.session.execute("range.setValues", json!({"range": "D2", "values": [["=SUM(C2:C6)"]]})).ok();
+        if sentence.starts_with("اشرح") {
+            app.session.execute("selection.set", json!({"cell": "D2"})).expect("select");
+        }
+        let mut mark = None;
+        let before = snapshot(&app);
+        let mut advisor = Advisor::new();
+        let mut host = SheetsHost { app: &mut app, mark: &mut mark };
+        advisor.ask(sentence, &mut host);
+        let first = match &advisor.stage {
+            Stage::Choose(m) => format!("asked-which {:?}", m.iter().map(|m| m.action.id.as_str()).collect::<Vec<_>>()),
+            Stage::Ask { action, .. } => format!("question {}", action.id),
+            Stage::Options { action, proposals, .. } => format!("options {} x{}", action.id, proposals.len()),
+            Stage::Guide { action, .. } => format!("steps-only {}", action.id),
+            Stage::Done { .. } => "done".to_string(),
+            Stage::Idle => format!("stopped: {}", advisor.problem.as_ref().map_or("", |p| p.ar.as_str())),
+        };
+        for _ in 0..6 {
+            match &advisor.stage {
+                Stage::Choose(m) => {
+                    let Some(pick) = m.iter().find(|m| wanted.contains(&m.action.id.as_str())).map(|m| m.action) else { break };
+                    advisor.pick(pick, &mut host);
+                }
+                Stage::Ask { question, .. } => {
+                    let Some(value) = question.choices.first().map(|c| c.value.clone()) else { break };
+                    advisor.answer(value, &mut host);
+                }
+                _ => break,
+            }
+        }
+        let reached = match &advisor.stage {
+            Stage::Options { action, .. } | Stage::Guide { action, .. } => action.id.clone(),
+            Stage::Ask { action, .. } => format!("{} (still asking)", action.id),
+            _ => String::new(),
+        };
+        advisor.apply(&mut host);
+        let applied = matches!(advisor.stage, Stage::Done { .. });
+        let changed = snapshot(&app) != before;
+        println!("WALK|{}|{sentence}|{first}|reached={reached}|right={}|applied={applied}|changed={changed}", n + 1, wanted.contains(&reached.as_str()));
+    }
+}
