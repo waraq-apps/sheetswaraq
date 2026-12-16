@@ -137,3 +137,21 @@ fn waraq_arabic_interface_screens() {
         h.run_steps(4);
     }
 }
+
+/// The Borders menu in English and Arabic, and the button's face after picking Thick Bottom Border.
+#[test]
+#[ignore = "writes screenshots; run by the build workflow"]
+fn waraq_borders_screens() {
+    use egui_kittest::kittest::Queryable as _;
+    for lang in ["en", "ar"] {
+        let mut h = harness(session(None, false));
+        h.state_mut().run("app.language.set", json!({"language": lang})).unwrap();
+        h.run_steps(10);
+        h.get_by_label("Border presets").click();
+        h.run_steps(6);
+        shot(&mut h, &format!("borders-menu-{lang}"));
+        h.get_by_label("Thick Bottom Border").click();
+        h.run_steps(8);
+        shot(&mut h, &format!("borders-face-{lang}"));
+    }
+}

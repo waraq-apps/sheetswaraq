@@ -21,6 +21,18 @@ impl SheetApp {
         r
     }
 
+    /// `home.borders` parameters for `preset` with the Borders menu's Line Style and Line Color.
+    pub(crate) fn border_params(&self, preset: &str) -> Json {
+        let mut params = json!({"preset": preset});
+        if self.grid.border_line_style != "thin" {
+            params["style"] = json!(self.grid.border_line_style);
+        }
+        if let Some(color) = &self.grid.border_line_color {
+            params["color"] = json!(color);
+        }
+        params
+    }
+
     /// The licence lock's read-only mode: whether command `id` would change or save the workbook.
     fn lock_refuses(&self, id: &str) -> bool {
         self.locked

@@ -197,3 +197,33 @@ fn frozen_merged_range_keeps_its_outline_when_scrolled() {
         "B's segments end at the freeze line: {right_ends:?} vs {freeze_x}"
     );
 }
+
+/// The button's face repeats the last choice, and an armed Draw Borders tool draws on a clicked cell.
+#[test]
+fn the_menu_remembers_the_last_border_and_draw_border_grid_draws() {
+    let mut h = harness();
+    h.get_by_label("Border presets").click();
+    h.run_steps(6);
+    h.get_by_label("Thick Bottom Border").click();
+    h.run_steps(6);
+    assert_eq!(h.state().grid.last_border, "thickBottom");
+    assert!(h.query_by_label("Thick Bottom Border").is_none(), "the menu closes after a choice");
+    h.get_by_label("Border presets").click();
+    h.run_steps(6);
+    h.get_by_label("Draw Border Grid").click();
+    h.run_steps(6);
+    assert_eq!(h.state().grid.border_tool, Some("grid"));
+    let at = {
+        let app = h.state();
+        let sheet = app.session.active().unwrap().wb.active().unwrap();
+        let geo = sheetswaraq_ui_egui::grid::Geo::new(sheet, app.grid.rect.unwrap(), app.view().scroll);
+        geo.cell_rect(sheet, CellRef::parse("D6").unwrap()).center()
+    };
+    h.hover_at(at);
+    h.drag_at(at);
+    h.run_steps(2);
+    h.drop_at(at);
+    h.run_steps(6);
+    let drawn = borders(&h, "D6");
+    assert!(!drawn.top.is_none() && !drawn.bottom.is_none() && !drawn.left.is_none() && !drawn.right.is_none(), "{drawn:?}");
+}

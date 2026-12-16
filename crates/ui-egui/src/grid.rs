@@ -360,6 +360,12 @@ pub struct GridState {
     pub hover_cell: Option<CellRef>,
     pub last_autosave: f64,
     pub last_border: String,
+    /// Excel's Draw Borders tools: `draw` (outline), `grid` or `erase`, applied to what is dragged over.
+    pub border_tool: Option<&'static str>,
+    /// The Line Style and Line Color chosen in the Borders menu.
+    pub border_line_style: &'static str,
+    pub border_line_color: Option<String>,
+    pub last_underline: &'static str,
     pub last_fill: String,
     pub last_font_color: String,
     pub trace: Option<Trace>,

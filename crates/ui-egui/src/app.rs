@@ -117,6 +117,10 @@ impl SheetApp {
             agent_seen_draft: None,
             grid: grid::GridState {
                 last_border: "bottom".into(),
+                border_tool: None,
+                border_line_style: "thin",
+                border_line_color: None,
+                last_underline: "single",
                 last_fill: "#FFFF00".into(),
                 last_font_color: "#C00000".into(),
                 ..Default::default()

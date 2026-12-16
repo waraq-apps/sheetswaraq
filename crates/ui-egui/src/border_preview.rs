@@ -1,18 +1,34 @@
 //! Original border diagrams, painted with the same strokes as worksheet cells.
 
-use egui::{Align2, Color32, Rect, Response, Sense, Stroke, StrokeKind, Ui, pos2, vec2};
+use egui::{Align2, Color32, Painter, Rect, Response, Sense, Stroke, StrokeKind, Ui, pos2, vec2};
 use sheetswaraq_engine::model::{BorderStyle, Borders, Theme};
 
 use crate::grid::paint_border;
 use crate::theme::{self, Tokens};
 
-/// A labelled menu button with a two-by-two diagram to distinguish inside edges
-/// from the selection outline. Labels stay available to accessibility tools.
-pub(crate) fn preset_button(ui: &mut Ui, label: &str, preset: &str) -> Response {
+/// One row of the Borders menu: its drawing at the reading-start edge, then the translated label.
+/// `label` stays the accessibility name.
+pub(crate) fn menu_row(ui: &mut Ui, label: &str, paint: impl FnOnce(&Painter, Rect)) -> Response {
     let response = ui.add(egui::Button::new("").frame(false).min_size(vec2(254.0, 26.0)));
     response.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, ui.is_enabled(), label));
     let t = Tokens::get(ui.ctx());
-    let rect = Rect::from_center_size(pos2(response.rect.left() + 16.0, response.rect.center().y), vec2(20.0, 16.0));
+    if response.hovered() {
+        ui.painter().rect_filled(response.rect, 4.0, t.hover);
+    }
+    let rtl = crate::rtl::on(ui.ctx());
+    let y = response.rect.center().y;
+    let (icon_x, text_x, align) = if rtl {
+        (response.rect.right() - 16.0, response.rect.right() - 36.0, Align2::RIGHT_CENTER)
+    } else {
+        (response.rect.left() + 16.0, response.rect.left() + 36.0, Align2::LEFT_CENTER)
+    };
+    paint(ui.painter(), Rect::from_center_size(pos2(icon_x, y), vec2(16.0, 16.0)));
+    ui.painter().text(pos2(text_x, y), align, crate::i18n::current(ui.ctx()).tr(label), theme::ui_font(12.5), t.text);
+    response
+}
+
+/// Excel's drawing of a border preset: the chosen edges solid, the rest of a two-by-two grid dotted.
+pub(crate) fn preset_icon(p: &Painter, rect: Rect, preset: &str, color: Color32, faint: Color32) {
     let edges = [
         [rect.left_top(), rect.right_top()],
         [rect.left_bottom(), rect.right_bottom()],
@@ -38,15 +54,17 @@ pub(crate) fn preset_button(ui: &mut Ui, label: &str, preset: &str) -> Response 
         "inside" => [None, None, None, None, Thin, Thin],
         _ => [None; 6],
     };
+    // Dotted edges first, so a solid one is never broken by them.
     for (points, style) in edges.into_iter().zip(styles) {
         if style == None {
-            ui.painter().extend(egui::Shape::dotted_line(&points, t.text_disabled, 3.0, 0.45));
-        } else {
-            paint_border(ui.painter(), points, style, t.text);
+            p.extend(egui::Shape::dotted_line(&points, faint, 3.0, 0.6));
         }
     }
-    ui.painter().text(pos2(response.rect.left() + 36.0, response.rect.center().y), Align2::LEFT_CENTER, label, theme::ui_font(12.5), t.text);
-    response
+    for (points, style) in edges.into_iter().zip(styles) {
+        if style != None {
+            paint_border(p, points, style, color);
+        }
+    }
 }
 
 /// Preview only reads the dialog draft. A white worksheet surface keeps automatic
