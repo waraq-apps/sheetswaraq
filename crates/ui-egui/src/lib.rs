@@ -28,6 +28,7 @@ pub const UPDATE_APP_AR: waraq_update::app::App = waraq_update::app::App {
 };
 
 #[cfg(not(target_arch = "wasm32"))]
+mod advisor;
 pub mod agents;
 pub mod backstage;
 mod border_preview;
@@ -148,6 +149,8 @@ pub struct UiState {
     pub recent: Vec<String>,
     /// Workbooks pinned on the File tab's Home page; kept even when they leave `recent`.
     pub pinned: Vec<String>,
+    /// How often each advisor action was chosen, so it ranks a little higher. Stays on this computer.
+    pub advisor_memory: std::collections::BTreeMap<String, u32>,
     /// One-shot keytip request for a ribbon control: set when a keytip action resolves to
     /// [`keytips::Action::Control`], consumed (and cleared) by the control's render site.
     #[serde(skip)]
@@ -199,6 +202,7 @@ impl Default for UiState {
             autosave: false,
             recent: vec![],
             pinned: vec![],
+            advisor_memory: Default::default(),
             keytip_invoke: None,
             keytip_invoke_next: None,
             language: i18n::Language::En,
@@ -302,6 +306,8 @@ pub struct SheetApp {
     pub editor: Option<editor::EditState>,
     pub text_box_editor: Option<text_box::EditState>,
     pub dialog: Option<dialogs::Dialog>,
+    /// «المستشار», the panel that turns a sentence into the app's own commands.
+    advisor: advisor::State,
     /// The File tab's Backstage view, when open (UI-only; replaces the ribbon, grid and tabs).
     pub backstage: Option<backstage::Backstage>,
     pub message: Option<(String, String)>,

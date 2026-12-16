@@ -536,6 +536,7 @@ pub(super) fn translate(text: &str) -> Option<&'static str> {
         "Import a text or CSV file" => "استيراد ملف نصي أو CSV",
         "Insert\nSlicer" => "إدراج\nمقسّم تصفية",
         "Insert Function (⇧F3)" => "إدراج دالة (⇧F3)",
+        "Advisor" => "المستشار",
         "Insert Link" => "إدراج رابط",
         "Insert Sheet" => "إدراج ورقة",
         "Insert Slicer" => "إدراج مقسّم تصفية",

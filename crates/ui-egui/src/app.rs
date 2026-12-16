@@ -91,6 +91,7 @@ impl SheetApp {
             editor: None,
             text_box_editor: None,
             dialog: None,
+            advisor: Default::default(),
             backstage: None,
             message: None,
             toast: None,
@@ -321,6 +322,7 @@ impl SheetApp {
                 tabs::status_bar(self, ui);
             }
             tabs::sheet_tabs(self, ui);
+            crate::advisor::show(self, ui);
             pivot_pane::show(self, ui);
             panes::show(self, ui);
             egui::CentralPanel::default().frame(egui::Frame::NONE.fill(t.grid_bg)).show(ui, |ui| {

@@ -181,7 +181,7 @@ pub fn specs() -> Vec<CommandSpec> {
             "insert.link",
             "Link",
             ["Insert", "Links"],
-            Some("Cmd+K"),
+            None,
             "{cell?, target: \"https://…\" | \"Book.xlsx\" | \"Sheet2!A1\" | \"mailto:…\", text?, tooltip?, remove?: bool}",
             has_doc,
             insert_link

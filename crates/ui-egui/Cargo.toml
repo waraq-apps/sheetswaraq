@@ -17,6 +17,8 @@ waraq-host = { workspace = true }
 waraq-keymap = { workspace = true }
 waraq-print = { workspace = true }
 waraq-theme = { workspace = true }
+# «المستشار»: the advisor shared by the Waraq apps (engine and side panel; offline).
+waraq-advisor = { path = "../waraq-advisor" }
 waraq-window = { workspace = true }
 sheetswaraq-engine = { workspace = true }
 sheetswaraq-chart = { workspace = true }

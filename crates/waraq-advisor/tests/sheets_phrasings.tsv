@@ -1,0 +1,299 @@
+# sentence	accepted action id(s), separated by |
+# Written apart from the catalogue's phrase lists: how people actually type, with dialect, slips and mixed languages.
+لخّص المبيعات حسب المدينة	summary_by_group
+ابي ملخص المبيعات لكل فرع	summary_by_group
+كم مجموع كل قسم	summary_by_group|subtotals
+اجمالي لكل عميل لو سمحت	summary_by_group
+summarize revenue by region	summary_by_group
+total amount per city	summary_by_group
+سوّ رسم بياني	chart_create
+ابغى شارت للمبيعات	chart_create
+ارسم لي البيانات	chart_create
+make me a graph	chart_create
+please chart this	chart_create
+احذف المكرر	remove_duplicates
+شيل لي المكررات من الجدول	remove_duplicates
+ابغا امسح الصفوف المتكررة	remove_duplicates
+remove the duplicate entries	remove_duplicates
+delete dupes	remove_duplicates
+احذف المكرار	remove_duplicates
+اجمع العمود	sum_column
+اجمع لي عمود المبلغ	sum_column
+كم مجموع هالعمود	sum_column
+sum the amount column	sum_column
+add up these numbers	sum_column
+رتّب حسب التاريخ	sort_by_date|sort_data
+رتّب حسب التاريخ من الأحدث	sort_by_date|sort_data
+رتبهم من الاقدم للاحدث	sort_by_date
+sort by date newest first	sort_by_date|sort_data
+رتب الأسماء أبجديًا	sort_alpha|t_class_roster
+رتب المبالغ من الأكبر	sort_largest
+sort names a to z	sort_alpha
+افصل الاسم الأول والأخير	split_names
+ابي افصل اسم العائلة عن الاسم	split_names|extract_last_word
+split full name into first and last	split_names
+صحّح التواريخ	fix_dates
+التواريخ مكتوبة كنص صلحها	fix_dates
+fix the dates column	fix_dates
+لوّن الأرقام السالبة	color_negative
+خل السالب بالأحمر	color_negative|negative_red
+highlight negative values in red	color_negative
+جمّد الصف الأول	freeze_header
+ثبت لي صف العناوين	freeze_header
+freeze the first row	freeze_header
+حوّل لجدول منسّق	format_as_table
+سو لي جدول مرتب وحلو	format_as_table
+format this as a table	format_as_table
+ابغى فلتر	filter_data|filter_on_off
+وريني بس اللي من الرياض	filter_data
+show only paid invoices	filter_data
+شيل الفلتر	filter_clear
+remove the filter	filter_clear
+اعرض أعلى ١٠ مبيعات	filter_top|color_top10
+top 5 customers only	filter_top
+اللي فوق المتوسط بس	filter_above_average|color_above_average
+علم المكرر بدون ما تحذف	highlight_duplicates
+highlight duplicate values	highlight_duplicates
+كم مرة تكرر كل اسم	count_duplicates
+احذف الصفوف الفاضية	delete_blank_rows
+delete empty rows	delete_blank_rows
+عبي الفراغات من اللي فوقها	fill_blanks_above
+حط صفر مكان الفاضي	fill_blanks_zero
+شيل المسافات الزايدة	trim_spaces
+trim extra spaces from names	trim_spaces
+وحد الهمزات في الأسماء	normalize_arabic
+الأرقام ما تنجمع	text_to_number
+numbers stored as text fix them	text_to_number
+حول الأرقام العربية لانجليزية	arabic_digits_to_western
+خل الحروف كابيتال	upper_case
+make names proper case	proper_case
+استبدل كلمة جده بجدة	find_replace
+find and replace riyal with sar	find_replace
+دور على أحمد	find_text
+قسم العمود بالفاصلة	split_column
+text to columns	split_column
+ادمج العمودين في واحد	merge_columns
+combine first and last name columns	merge_columns
+حط رمز INV قبل كل رقم	add_prefix
+طلع الرقم من داخل النص	extract_digits
+اقلب الصفوف أعمدة	transpose_data
+transpose the table	transpose_data
+طلع القيم بدون تكرار	unique_list|sorted_unique_list
+قارن العمودين وش الناقص	compare_lists
+استورد ملف csv	import_csv
+رقم الصفوف تلقائي	serial_numbers
+add row numbers	serial_numbers
+صف المجموع تحت كل الأعمدة	totals_row|add_column_totals
+add a totals row	totals_row
+المتوسط حق الدرجات	average_column
+what is the average price	average_column
+أعلى قيمة بالعمود	max_column
+أقل سعر	min_column
+كم عدد الصفوف المعبأة	count_filled
+كم خلية فاضية	count_blank
+احسب الوسيط	median_column
+standard deviation of sales	stdev_column
+اجمع الظاهر بعد الفلتر	sum_visible
+اجمع مبيعات الرياض فقط	sumif
+sum if city is jeddah	sumif
+كم مرة ظهر اسم سارة	countif
+count how many are pending	countif
+المجموع التراكمي	running_total
+running total of payments	running_total
+كل بند كم نسبته من الإجمالي	percent_of_total
+نسبة النمو بين الشهرين	percent_change
+ارفع الأسعار ١٠٪	increase_percent
+زد الرواتب بنسبة 5	increase_percent
+خصم 20% على الأسعار	discount_percent
+apply 15 percent discount	discount_percent
+أضف ضريبة القيمة المضافة	vat_add
+add vat to prices	vat_add
+كم السعر قبل الضريبة	vat_remove
+price without tax	vat_remove
+احسب قيمة الضريبة	vat_amount
+اضرب الكمية في السعر	qty_times_price
+multiply qty by unit price	qty_times_price
+اطرح المصروفات من الايرادات	subtract_columns
+هامش الربح لكل صنف	profit_margin
+كم القسط الشهري للقرض	loan_payment
+monthly loan installment	loan_payment
+مكافأة نهاية الخدمة للموظفين	gratuity
+خصم التأمينات	gosi_employee
+حساب الأوفر تايم	overtime
+قرب الأرقام لخانتين	round_numbers
+round the prices	round_numbers
+قرب لأقرب خمسة	round_nearest
+رتب الطلاب من الأول	rank_values
+rank the students by score	rank_values
+اكتب المبلغ بالحروف	amount_in_words
+تفقيط المبلغ	amount_in_words
+ابغى أرقام عشوائية	random_number
+اختار فائز عشوائي	random_pick
+عبي تواريخ الشهر	fill_series
+انسخ المعادلة لتحت	fill_down
+جيب السعر من جدول الأصناف	lookup_value
+vlookup the price	lookup_value
+لو الدرجة أكبر من 60 اكتب ناجح	if_condition
+pass or fail column	if_condition
+شيل الـ #N/A من المعادلات	handle_errors
+hide the errors in formulas	handle_errors
+صنف العملاء عالي ومتوسط ومنخفض	tier_classify
+حول الدرجات لتقدير	grade_letter
+احسب العمر من تاريخ الميلاد	age_from_date
+calculate ages	age_from_date
+كم سنة خدمة لكل موظف	service_years
+كم يوم بين التاريخين	days_between
+أيام العمل بدون الجمعة والسبت	working_days
+working days between two dates	working_days
+تاريخ الاستحقاق بعد 30 يوم	due_date
+كم باقي على انتهاء الإقامة	days_until|expiry_status
+كم يوم متأخرة الفواتير	days_overdue
+اسم الشهر من التاريخ	month_name
+وش اليوم اللي يوافق التاريخ	day_name
+حول التاريخ لهجري	hijri_date
+convert to hijri	hijri_date
+حط تاريخ اليوم	today_date
+احسب ساعات الدوام من الدخول والخروج	hours_worked
+دقائق التأخير للموظفين	late_minutes
+غير تنسيق التاريخ	date_format
+نسق الأرقام	number_format
+خل المبالغ بالريال	currency_sar
+format as saudi riyal	currency_sar
+حطها بالدولار	currency_usd
+حط فاصلة الآلاف	thousands_separator
+بدون كسور	no_decimals
+حولها لنسبة مئوية	percent_format
+show as percentage	percent_format
+الصفر الأول يختفي من رقم الموظف	leading_zeros
+زيد خانة عشرية	more_decimals
+خط غامق للعناوين	bold|color_header
+make it bold	bold
+كبر الخط شوي	bigger_font
+الخط صغير مرة	bigger_font
+خل لون الخط أزرق	font_color
+لون الخلايا المحددة أصفر	fill_color
+لون صف العناوين	color_header
+ظلل صف وصف	zebra_rows
+وسط الكلام	align_center
+خلي النص يلف داخل الخلية	wrap_text
+ادمج الخلايا ووسطها	merge_cells|title_across
+unmerge the cells	unmerge_cells
+حط حدود على الجدول	borders_all
+add borders	borders_all
+شيل الحدود	borders_none
+وسع الأعمدة على قد الكلام	autofit_columns
+الأرقام طالعة ####	autofit_columns
+autofit column width	autofit_columns
+امسح كل التنسيق	clear_formats
+لون الأقل من 50 بالأحمر	color_less_than
+highlight values below 100	color_less_than
+ظلل الأكثر من 1000 بالأخضر	color_greater_than
+لون المدفوع أخضر	color_status
+تدرج ألوان على المبيعات	color_scale
+heat map colors	color_scale
+أشرطة داخل الخلايا	data_bars
+لون التواريخ المتأخرة	color_overdue
+اللي بينتهي خلال شهر لونه	color_expiring
+شيل التنسيق الشرطي	clear_rules
+أضف صف جديد	insert_row
+insert a new column	insert_column
+احذف هالعمود	delete_column
+اخف العمود	hide_columns
+فيه أعمدة مختفية رجعها	unhide_columns
+جمد أول عمود	freeze_first_column
+فك التثبيت	unfreeze
+خل الورقة من اليمين لليسار	sheet_rtl
+اخفي خطوط الشبكة	gridlines_off
+وريني المعادلات	show_formulas
+المعادلات ما تتحدث	auto_calc
+ورقة جديدة	sheet_new
+غير اسم الشيت	sheet_rename
+انسخ الورقة كاملة	sheet_duplicate
+مخطط دائري للمصروفات	chart_pie
+pie chart of expenses	chart_pie
+مخطط أعمدة	chart_column
+line chart of monthly sales	chart_line
+رسم خطي للمبيعات مع الوقت	chart_line
+مخطط أشرطة أفقي	chart_bar
+حط عنوان للمخطط	chart_title
+اظهر القيم فوق الأعمدة في الرسم	chart_labels
+احذف الرسم	chart_delete
+رسم صغير داخل الخلية لكل صف	sparklines
+سو جدول محوري	pivot_table
+create a pivot table	pivot_table
+حدث الجدول المحوري	pivot_refresh
+مجاميع تحت كل مدينة	subtotals
+قائمة منسدلة للحالة	dropdown_list
+add a dropdown list	dropdown_list
+امنع ادخال غير الأرقام	validate_number
+امنع تكرار رقم الفاتورة عند الإدخال	validate_no_duplicates
+احم الورقة من التعديل	protect_sheet
+lock the sheet with password	protect_password|protect_sheet
+أضف تعليق على الخلية	add_comment
+الصق القيم فقط بدون معادلات	paste_values
+paste values only	paste_values
+حول المعادلات لأرقام ثابتة	formulas_to_values
+ابغى أتراجع	undo_last
+خل الجدول يطلع في صفحة وحدة	print_fit_page
+الطباعة تقطع الأعمدة	print_fit_page
+اطبع بالعرض	print_landscape
+كرر العناوين في كل صفحة مطبوعة	print_titles
+حط رقم الصفحة أسفل	page_numbers
+هوامش أضيق	margins_narrow
+اطبع الملف	print_now
+صدّر PDF	export_pdf
+احفظه كملف pdf	export_pdf
+save as pdf please	export_pdf
+الملف كبير مرة صغره	shrink_file
+احفظ باسم ثاني	save_as
+احفظ	save_file
+أضف صورة الشعار	insert_picture
+سجل ماكرو	macro_record
+كم لازم أبيع عشان أربح 5000	goal_seek
+توقع مبيعات الأشهر الجاية	forecast
+طابق كشف البنك مع الدفاتر	ac_bank_recon
+أعمار الديون على العملاء	aging_buckets
+جهز إقرار الضريبة	ac_vat_return_boxes
+هل الميزان متوازن	ac_trial_balance_check
+احسب الإهلاك السنوي للأصول	ac_depr_straight|ac_depr_schedule_assets
+زكاة المال كم	ac_zakat_nisab_personal
+صافي القيمة الحالية للمشروع	fa_npv
+معدل العائد الداخلي	fa_irr
+نقطة التعادل	fa_break_even
+معدل النمو السنوي المركب	fa_cagr
+متوسط متحرك 3 أشهر	fa_moving_average
+النسب المالية	fa_ratio_analysis
+اكتشف القيم الشاذة	da_outliers_iqr|da_outliers_z
+حول الأشهر من أعمدة لصفوف	da_unpivot
+أسماء متشابهة بإملاء مختلف	da_fuzzy_dedupe
+اربط جدولين برقم العميل	da_join_left|da_join_inner|lookup_value
+سو لي داشبورد	bi_dashboard_layout|m_dashboard_basic
+مخطط جانت للمشروع	pm_gantt|qs_gantt_simple
+جدول كميات للمشروع	qs_boq_build|pr_tender_boq
+وزن الحديد بالقطر	qs_rebar_weight
+فحص المدفوعات المكررة	au_dup_payments
+قانون بنفورد	au_benford_first
+احسب معدلي التراكمي	st_gpa_calc
+كشف حضور الطلاب للشهر	t_attendance_sheet
+رصيد الإجازات للموظفين	hr_leave_balance
+مسير الرواتب	hr_payroll_basic
+عمولة المندوبين	sa_commission
+جرد المحل	sh_stock_sheet
+فاتورة ضريبية للعميل	sh_invoice_vat
+ميزانية البيت الشهرية	hh_monthly_budget
+فواتير ناقصة في التسلسل	ac_invoice_seq_gaps
+ليش يطلع #VALUE	e_value_fix
+العربي طالع رموز غريبة في ملف csv	pg_csv_arabic_encoding
+قائمة تعتمد على قائمة ثانية	pg_dependent_dropdown
+وقت التوقيع ورقة حضور للاجتماع	s_signature_sheet
+رتب حسب تاريح	sort_by_date|sort_data
+احذف التكرارت	remove_duplicates
+رسم بيان	chart_create
+filtr the data	filter_data
+freze top row	freeze_header
+remve duplicates	remove_duplicates
+sort by التاريخ	sort_by_date|sort_data
+سو pivot table	pivot_table
+ابغى chart للـ sales	chart_create
+اعمل format للتاريخ	date_format
+حط filter على الجدول	filter_data|filter_on_off

@@ -1,0 +1,328 @@
+//! Understand, ask what is missing, propose, apply, undo.
+
+use std::collections::BTreeMap;
+
+use serde_json::Value;
+
+use crate::matcher::{ActionDef, Catalogue, Match, contenders, said_key};
+use crate::slots::{Column, Slots};
+use crate::text::L;
+
+/// What is known so far about the chosen action, by parameter name.
+pub type Answers = BTreeMap<String, Value>;
+
+#[derive(Clone, Debug, PartialEq)]
+pub struct Choice {
+    pub value: Value,
+    pub label: L,
+}
+
+impl Choice {
+    pub fn new(value: impl Into<Value>, label: L) -> Choice {
+        Choice { value: value.into(), label }
+    }
+}
+
+/// What the user may type instead of picking a choice.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Free {
+    Number,
+    /// A file size; answered in bytes. A bare number means megabytes.
+    Size,
+    Text,
+}
+
+#[derive(Clone, Debug, PartialEq)]
+pub struct Question {
+    pub param: String,
+    pub text: L,
+    pub choices: Vec<Choice>,
+    pub free: Option<Free>,
+}
+
+/// A few rows of the result.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct Table {
+    pub header: Vec<String>,
+    pub rows: Vec<Vec<String>>,
+}
+
+/// One way of doing what was asked.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Proposal {
+    pub title: L,
+    /// What it will do, or the expected result ("12 rows removed", "about 340 KB").
+    pub estimate: L,
+    pub preview: Option<Table>,
+    /// The app's own description of the work; the advisor only hands it back.
+    pub payload: Value,
+}
+
+#[derive(Clone, Debug, PartialEq)]
+pub struct Applied {
+    pub summary: L,
+    /// Whether the app can take it back with one click.
+    pub undoable: bool,
+}
+
+/// What an app gives the advisor.
+pub trait Host {
+    fn catalogue(&self) -> &'static Catalogue;
+    /// The kinds of data in hand ("number", "date", "text"): they make some actions likelier.
+    fn kinds(&mut self) -> Vec<&'static str> {
+        Vec::new()
+    }
+    /// How often the user chose each action before. Kept on this computer only.
+    fn memory(&self) -> BTreeMap<String, u32> {
+        BTreeMap::new()
+    }
+    fn remember(&mut self, _action: &str) {}
+    /// The columns of the data in hand, for reading column names out of a sentence.
+    fn columns(&mut self) -> Vec<Column> {
+        Vec::new()
+    }
+    /// The answers the sentence already gave for this action.
+    fn prefill(&mut self, _action: &ActionDef, _slots: &Slots) -> Answers {
+        Answers::new()
+    }
+    /// The next thing to ask, or `None` when the action can be proposed. An error says why the
+    /// action can't run here (no data, a protected sheet).
+    fn question(&mut self, action: &ActionDef, answers: &Answers) -> Result<Option<Question>, L>;
+    /// Two or three ways of doing it.
+    fn proposals(&mut self, action: &ActionDef, answers: &Answers) -> Result<Vec<Proposal>, L>;
+    /// What the advisor says above the proposals («وجدت ٣ مدن… كيف تبغاه؟»).
+    fn lead(&mut self, _action: &ActionDef, _answers: &Answers) -> Option<L> {
+        None
+    }
+    fn apply(&mut self, action: &ActionDef, proposal: &Proposal) -> Result<Applied, L>;
+    fn undo(&mut self) -> Result<(), L>;
+}
+
+#[derive(Clone, Debug, Default)]
+pub enum Stage {
+    /// Waiting for a sentence.
+    #[default]
+    Idle,
+    /// The sentence fits more than one action.
+    Choose(Vec<Match>),
+    Ask {
+        action: &'static ActionDef,
+        question: Question,
+    },
+    Options {
+        action: &'static ActionDef,
+        proposals: Vec<Proposal>,
+        /// The card picked; «نفّذ» runs it.
+        selected: usize,
+        /// Whether its preview table is shown.
+        preview: bool,
+        lead: Option<L>,
+    },
+    /// The app has no single command for it: the steps to do it by hand.
+    Guide {
+        action: &'static ActionDef,
+        lines: Vec<L>,
+        /// Other things the sentence may mean that can be run.
+        near: Vec<Match>,
+    },
+    Done {
+        applied: Applied,
+        undone: bool,
+    },
+}
+
+/// The conversation so far.
+#[derive(Debug, Default)]
+pub struct Advisor {
+    /// The sentence being typed.
+    pub input: String,
+    /// The last sentence sent, shown as what the user said.
+    pub asked: String,
+    /// What is typed in answer to a question.
+    pub reply: String,
+    pub stage: Stage,
+    /// The last thing that went wrong, or that was not understood.
+    pub problem: Option<L>,
+    answers: Answers,
+    slots: Slots,
+    matches: Vec<Match>,
+}
+
+impl Advisor {
+    pub fn new() -> Advisor {
+        Advisor::default()
+    }
+
+    pub fn reset(&mut self) {
+        *self = Advisor::default();
+    }
+
+    pub fn answers(&self) -> &Answers {
+        &self.answers
+    }
+
+    /// Sends `sentence`, as typing it and pressing Enter would.
+    pub fn ask(&mut self, sentence: &str, host: &mut dyn Host) {
+        self.input = sentence.to_string();
+        self.submit(host);
+    }
+
+    /// Reads the sentence in [`Advisor::input`].
+    pub fn submit(&mut self, host: &mut dyn Host) {
+        let sentence = self.input.trim().to_string();
+        self.problem = None;
+        self.answers.clear();
+        self.stage = Stage::Idle;
+        if sentence.is_empty() {
+            return;
+        }
+        self.input.clear();
+        self.slots = Slots::read(&sentence, &host.columns());
+        self.matches = host.catalogue().rank(&sentence, &host.kinds(), &host.memory());
+        self.asked = sentence;
+        let close = contenders(&self.matches);
+        match close.as_slice() {
+            [] => {
+                self.problem = Some(L::new(
+                    "ما فهمت طلبك. قلها بطريقة ثانية، مثل: لخّص المبيعات حسب المدينة.",
+                    "I didn't understand that. Try other words, for example: summarize sales by city.",
+                ));
+            }
+            [only] => self.begin(only.action, host),
+            // Two actions that fit about as well: the user says which.
+            _ => self.stage = Stage::Choose(close),
+        }
+    }
+
+    /// Starts an action the user picked (from the matches or a suggestion).
+    pub fn pick(&mut self, action: &'static ActionDef, host: &mut dyn Host) {
+        self.problem = None;
+        self.answers.clear();
+        host.remember(&action.id);
+        // The same sentence next time goes straight to what was picked for it (kept on this computer).
+        if !self.matches.is_empty() {
+            host.remember(&said_key(&self.asked, &action.id));
+        }
+        self.begin(action, host);
+    }
+
+    /// A suggestion chip: the action by its own name, with nothing read from a sentence.
+    pub fn suggest(&mut self, action: &'static ActionDef, host: &mut dyn Host) {
+        self.asked = action.title.ar.clone();
+        self.slots = Slots::default();
+        self.matches.clear();
+        self.problem = None;
+        self.answers.clear();
+        self.begin(action, host);
+    }
+
+    fn begin(&mut self, action: &'static ActionDef, host: &mut dyn Host) {
+        if let Some(lines) = action.guide() {
+            let near = self.matches.iter().filter(|m| m.action.id != action.id && m.action.guide().is_none()).take(3).copied().collect();
+            self.stage = Stage::Guide { action, lines, near };
+            return;
+        }
+        self.answers = host.prefill(action, &self.slots);
+        self.advance(action, host);
+    }
+
+    fn advance(&mut self, action: &'static ActionDef, host: &mut dyn Host) {
+        self.reply.clear();
+        let next = match host.question(action, &self.answers) {
+            // A question already answered would be asked for ever.
+            Ok(Some(question)) if !self.answers.contains_key(&question.param) => Ok(Stage::Ask { action, question }),
+            Ok(_) => host.proposals(action, &self.answers).map(|proposals| {
+                let lead = host.lead(action, &self.answers);
+                Stage::Options { action, proposals, selected: 0, preview: false, lead }
+            }),
+            Err(why) => Err(why),
+        };
+        match next {
+            Ok(Stage::Options { proposals, .. }) if proposals.is_empty() => {
+                self.stage = Stage::Idle;
+                self.problem = Some(L::new("ما فيه شيء أسويه على هذي البيانات.", "There is nothing to do on this data."));
+            }
+            Ok(stage) => self.stage = stage,
+            Err(why) => {
+                self.stage = Stage::Idle;
+                self.problem = Some(why);
+            }
+        }
+    }
+
+    /// Picks a proposal card.
+    pub fn select(&mut self, index: usize) {
+        if let Stage::Options { proposals, selected, .. } = &mut self.stage
+            && index < proposals.len()
+        {
+            *selected = index;
+        }
+    }
+
+    /// Shows or hides the picked card's preview («معاينة»).
+    pub fn toggle_preview(&mut self) {
+        if let Stage::Options { preview, .. } = &mut self.stage {
+            *preview = !*preview;
+        }
+    }
+
+    /// Answers the current question.
+    pub fn answer(&mut self, value: Value, host: &mut dyn Host) {
+        let Stage::Ask { action, question } = &self.stage else { return };
+        let (action, param) = (*action, question.param.clone());
+        self.problem = None;
+        self.answers.insert(param, value);
+        self.advance(action, host);
+    }
+
+    /// Answers the current question with what was typed in [`Advisor::reply`].
+    pub fn answer_typed(&mut self, host: &mut dyn Host) {
+        let Stage::Ask { question, .. } = &self.stage else { return };
+        let Some(free) = question.free else { return };
+        let typed = self.reply.trim().to_string();
+        let slots = Slots::read(&typed, &[]);
+        let value = match free {
+            Free::Text => (!typed.is_empty()).then(|| Value::from(typed)),
+            Free::Number => slots.number.map(Value::from),
+            Free::Size => slots.size_bytes.or_else(|| slots.number.filter(|n| *n > 0.0).map(|n| (n * 1024.0 * 1024.0) as u64)).map(Value::from),
+        };
+        match value {
+            Some(v) => self.answer(v, host),
+            None => self.problem = Some(L::new("اكتب رقمًا من فضلك.", "Please type a number.")),
+        }
+    }
+
+    /// Runs the picked proposal («نفّذ»).
+    pub fn apply(&mut self, host: &mut dyn Host) {
+        let Stage::Options { action, proposals, selected, .. } = &self.stage else { return };
+        let Some(proposal) = proposals.get(*selected) else { return };
+        let action = *action;
+        match host.apply(action, proposal) {
+            Ok(applied) => {
+                host.remember(&action.id);
+                self.problem = None;
+                self.stage = Stage::Done { applied, undone: false };
+            }
+            Err(why) => self.problem = Some(why),
+        }
+    }
+
+    /// Takes the applied proposal back.
+    pub fn undo(&mut self, host: &mut dyn Host) {
+        let Stage::Done { applied, undone } = &mut self.stage else { return };
+        if !applied.undoable || *undone {
+            return;
+        }
+        match host.undo() {
+            Ok(()) => *undone = true,
+            Err(why) => self.problem = Some(why),
+        }
+    }
+
+    /// Back to the sentence box.
+    pub fn back(&mut self) {
+        self.stage = Stage::Idle;
+        self.problem = None;
+        self.answers.clear();
+    }
+}

@@ -111,6 +111,7 @@ pub fn show(app: &mut SheetApp, ui: &mut Ui) {
                             keytip(app, ui, sequence, pos2(r.center().x, r.bottom() - 1.0));
                         }
                     }
+                    crate::advisor::tab_button(app, ui);
                 });
             });
             if collapsed {

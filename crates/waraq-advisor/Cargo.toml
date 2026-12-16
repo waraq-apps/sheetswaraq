@@ -1,0 +1,26 @@
+[package]
+name = "waraq-advisor"
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.92"
+license = "MIT OR Apache-2.0"
+description = "The Advisor (المستشار) of the Waraq apps: offline intent matching, a question-and-option flow and a panel"
+repository = "https://github.com/waraq-apps/waraq-advisor"
+publish = false
+
+[features]
+default = ["ui"]
+# The egui panel. Without it the crate is the engine only (no dependencies on a UI).
+ui = ["dep:egui", "dep:image"]
+
+[dependencies]
+egui = { workspace = true, features = ["default_fonts"], optional = true }
+image = { workspace = true, optional = true }
+serde_json = "1"
+
+[lints.rust]
+unsafe_code = "forbid"
+
+[lints.clippy]
+too_many_arguments = "deny"
+wildcard_imports = "deny"
