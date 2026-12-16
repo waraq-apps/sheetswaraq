@@ -12,6 +12,8 @@ use crate::text::{L, Lang};
 /// Words that mean the same, words that carry little, and verbs that are each other's opposite.
 const LEXICON: &str = include_str!("lexicon.json");
 
+/// Below this a sentence asks for nothing in particular.
+const ENOUGH: f32 = 0.45;
 /// An action runs straight to its options only when it fits well and leads the next one clearly;
 /// anything less is put to the user, so a miss is never what gets proposed.
 const SURE: f32 = 1.0;
