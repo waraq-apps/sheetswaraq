@@ -7,7 +7,7 @@ name: Build Windows (SheetsWaraq)
 on:
   workflow_dispatch:
   push:
-    branches: [main, home-screen]
+    branches: [main]
     paths-ignore: ["README.md", "Cargo.lock"]
 
 concurrency:
@@ -219,6 +219,17 @@ jobs:
           name: cargo-lock
           path: Cargo.lock
           retention-days: 1
+
+      # Arabic shaping and right-to-left rendering of the egui revision this app pins (waraq-libs).
+      - uses: actions/checkout@v4
+        with:
+          repository: waraq-apps/waraq-libs
+          ref: arabic-check-v1
+          path: .waraq-libs
+          persist-credentials: false
+      - name: Arabic render check
+        shell: bash
+        run: bash .waraq-libs/tools/arabic-check/run.sh Cargo.toml
 
   # Publishes only when the build AND the tests passed, and only from main: a run on a branch only builds
   # and tests (a dispatch on a branch once published a release by mistake).
