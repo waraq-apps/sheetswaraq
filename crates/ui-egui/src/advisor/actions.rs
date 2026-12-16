@@ -213,7 +213,7 @@ pub(super) fn proposals(s: &mut Session, action: &ActionDef, a: &Answers) -> Res
 pub(super) fn lead(s: &Session, action: &ActionDef, a: &Answers) -> Option<L> {
     if let Some((count, _)) = text_numbers(s, action) {
         return Some(L::new(
-            format!("انتبه: {count} رقم مكتوب كنص ولن يُحسب. كيف تبغاه؟"),
+            format!("انتبه: {count} رقم مكتوب كنص ولن يحسب. كيف تبغاه؟"),
             format!("Note: {count} numbers are typed as text and won't be counted. How do you want it?"),
         ));
     }

@@ -468,6 +468,7 @@ fn walkthrough_of_common_tasks() {
             Stage::Options { action, proposals, .. } => format!("options {} x{}", action.id, proposals.len()),
             Stage::Explain { action, .. } => format!("explained {}", action.id),
             Stage::Gallery(_) => "gallery".to_string(),
+            Stage::Tool(found) => format!("tool {:?}", found.opened.as_ref().map(|t| &t.id)),
             Stage::Guide { action, .. } => format!("steps-only {}", action.id),
             Stage::Done { action, .. } => format!("done {}", action.id),
             Stage::Idle => format!("stopped: {}", advisor.problem.as_ref().map_or("", |p| p.ar.as_str())),
@@ -510,7 +511,7 @@ fn every_gallery_example_goes_straight_to_its_answer() {
             let mut advisor = Advisor::new();
             let mut host = SheetsHost { app: &mut app, done: &mut done };
             advisor.ask(&sentence.ar, &mut host);
-            let straight = matches!(advisor.stage, Stage::Ask { .. } | Stage::Options { .. } | Stage::Done { .. } | Stage::Guide { .. } | Stage::Explain { .. });
+            let straight = matches!(advisor.stage, Stage::Ask { .. } | Stage::Options { .. } | Stage::Done { .. } | Stage::Guide { .. } | Stage::Explain { .. }) || matches!(&advisor.stage, Stage::Tool(found) if found.opened.is_some());
             assert!(straight, "{}: {:?} {:?}", sentence.ar, advisor.stage, advisor.problem);
         }
     }
