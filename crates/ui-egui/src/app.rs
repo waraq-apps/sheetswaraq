@@ -156,6 +156,7 @@ impl SheetApp {
             started: now_ms(),
             allow_close: false,
             restart_for_update: false,
+            hub_check_requested: false,
             window_controls: false,
             viewport_commands: Vec::new(),
             bring_forward: false,
