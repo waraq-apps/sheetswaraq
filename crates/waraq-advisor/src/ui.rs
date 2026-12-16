@@ -185,6 +185,10 @@ pub fn panel(ui: &mut Ui, advisor: &mut Advisor, host: &mut dyn Host, lang: Lang
             ui.with_layout(look.column(), |ui| foot(ui, &look, advisor, host, focus, &mut act));
         });
         egui::CentralPanel::default().frame(Frame::NONE).show(ui, |ui| {
+            // The suggestion list can take the whole panel: no conversation rather than a sliver behind the box.
+            if ui.available_height() < 64.0 {
+                return;
+            }
             ScrollArea::vertical().auto_shrink([false, false]).show(ui, |ui| {
                 ui.with_layout(look.column(), |ui| {
                     conversation(ui, &look, advisor, intro, &mut act);
