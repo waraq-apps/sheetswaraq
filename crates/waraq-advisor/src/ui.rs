@@ -207,20 +207,23 @@ fn foot(ui: &mut Ui, look: &Look<'_>, advisor: &mut Advisor, host: &mut dyn Host
     if let Stage::Options { proposals, selected, .. } = &advisor.stage {
         run_buttons(ui, look, proposals.get(*selected).is_some_and(|p| p.preview.is_some()), act);
     }
-    one_line(ui, look.row().with_main_wrap(true), |ui| {
-        for id in ["chart_create", "remove_duplicates", "sort_by_date", "summary_by_group"] {
-            if let Some(action) = catalogue.get(id) {
-                let chip = Button::new(RichText::new(action.name(look.lang)).size(12.0).color(look.style.ink))
-                    .fill(look.style.panel)
-                    .stroke(Stroke::new(1.0, look.style.line))
-                    .corner_radius(12);
-                if ui.add(chip).clicked() {
-                    *act = Some(Act::Suggest(action));
+    // While cards are on offer the room is theirs: all three stay in sight.
+    if !matches!(advisor.stage, Stage::Options { .. }) {
+        one_line(ui, look.row().with_main_wrap(true), |ui| {
+            for id in ["chart_create", "remove_duplicates", "sort_by_date", "summary_by_group"] {
+                if let Some(action) = catalogue.get(id) {
+                    let chip = Button::new(RichText::new(action.name(look.lang)).size(12.0).color(look.style.ink))
+                        .fill(look.style.panel)
+                        .stroke(Stroke::new(1.0, look.style.line))
+                        .corner_radius(12);
+                    if ui.add(chip).clicked() {
+                        *act = Some(Act::Suggest(action));
+                    }
                 }
             }
-        }
-    });
-    ui.add_space(6.0);
+        });
+        ui.add_space(6.0);
+    }
     Frame::NONE.stroke(Stroke::new(1.0, look.style.line)).corner_radius(8).inner_margin(Margin::symmetric(8, 4)).show(ui, |ui| {
         ui.allocate_ui_with_layout(vec2(ui.available_width(), 28.0), look.end(), |ui| {
             let send = ui.add(Button::new(RichText::new(look.t("إرسال", "Send")).color(look.style.blue)).frame(false));
