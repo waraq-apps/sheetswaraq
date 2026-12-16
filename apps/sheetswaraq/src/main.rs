@@ -111,6 +111,9 @@ impl eframe::App for App {
                 end: status.end.clone(),
             });
         }
+        if std::mem::take(&mut self.app.hub_check_requested) {
+            let _ = self.update_bar.check_now(ui.ctx());
+        }
         // Restart to update: quit as usual (unsaved workbooks are asked about), then `on_exit` hands over.
         if self.update_bar.show(ui, lang) == waraq_update_notice::ui::BarAction::Restart {
             self.app.restart_for_update = true;

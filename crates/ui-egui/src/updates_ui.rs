@@ -59,6 +59,11 @@ pub(crate) fn start(app: &mut SheetApp, manual: bool) {
         app.updates_rt.arabic = arabic;
         app.updates_rt.updater = Updater::new(if arabic { &crate::UPDATE_APP_AR } else { &crate::UPDATE_APP }, VERSION).with_source(site_check());
     }
+    // With the Waraq Hub installed, a check the user asked for is the Hub's: the update bar shows it.
+    if manual && site_config().hub_installed() {
+        app.hub_check_requested = true;
+        return;
+    }
     // The check at start is the update bar's: only Help ▸ Check for Updates… runs the updater.
     if manual {
         app.updates_rt.manual = true;
