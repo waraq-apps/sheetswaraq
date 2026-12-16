@@ -176,7 +176,7 @@ Comments pane|H|جزء التعليقات|Comments|التعليقات,عرض ا�
 Notes|P|الملاحظات|Notes|ملاحظه,ملاحظات,نوت,note,notes
 """),
 ("Review", "الحماية", "Protect", """
-Protect\\nSheet|D:protectSheet|حماية الورقة|Protect Sheet|حمايه الورقه,احم الشيت,قفل الشيت,باسورد للورقه,protect sheet,lock sheet
+Protect Sheet|D:protectSheet|حماية الورقة|Protect Sheet|حمايه الورقه,احم الشيت,قفل الشيت,باسورد للورقه,protect sheet,lock sheet
 Protect Workbook structure|H|حماية المصنف|Protect Workbook|حمايه المصنف,حمايه الملف,protect workbook
 Allow Edit Ranges|H|السماح بتحرير النطاقات|Allow Edit Ranges|السماح بالتحرير,allow edit ranges
 """),
