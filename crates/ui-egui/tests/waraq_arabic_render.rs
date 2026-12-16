@@ -174,9 +174,12 @@ fn waraq_advisor_screens() {
         h.run_steps(8);
         shot(&mut h, name);
     }
+    // The whole flow on one request: said, offered, done with «تراجع».
+    h.state_mut().ask_advisor("لخّص المبيعات حسب المدينة");
+    h.run_steps(8);
     h.query_all_by_label("نفّذ").next().expect("the apply button is on screen").click();
     h.run_steps(10);
-    shot(&mut h, "advisor-table-done");
+    shot(&mut h, "advisor-result");
     h.state_mut().run("app.language.set", json!({"language": "en"})).unwrap();
     h.state_mut().ask_advisor("filter المبلغ over 1000");
     h.run_steps(8);

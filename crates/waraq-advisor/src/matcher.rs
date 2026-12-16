@@ -12,12 +12,12 @@ use crate::text::{L, Lang};
 /// Words that mean the same, words that carry little, and verbs that are each other's opposite.
 const LEXICON: &str = include_str!("lexicon.json");
 
-/// Below this a sentence asks for nothing in particular.
-const ENOUGH: f32 = 0.45;
-/// Two actions this near to each other: the user says which.
-const CLOSE: f32 = 0.1;
-/// A sentence that is one of the catalogue's own ways of asking needs no question.
-const SURE: f32 = 1.3;
+/// An action runs straight to its options only when it fits well and leads the next one clearly;
+/// anything less is put to the user, so a miss is never what gets proposed.
+const SURE: f32 = 1.0;
+const LEAD: f32 = 0.24;
+/// What the user picked for this very sentence last time.
+const SAID: f32 = 1.0;
 
 /// One thing the app can do, as the catalogue declares it.
 #[derive(Clone, Debug, Default)]
@@ -62,13 +62,18 @@ pub struct Match {
     pub score: f32,
 }
 
-/// The matches to ask about: the best one, and others about as good.
+/// The matches to ask about: the best one when it is clearly ahead, otherwise the best three.
 pub fn contenders(ranked: &[Match]) -> Vec<Match> {
     let Some(best) = ranked.first() else { return Vec::new() };
-    if best.score >= SURE && ranked.get(1).is_none_or(|second| second.score < best.score) {
+    if best.score >= SURE && ranked.get(1).is_none_or(|second| best.score - second.score >= LEAD) {
         return vec![*best];
     }
-    ranked.iter().copied().filter(|m| m.score >= best.score - CLOSE).take(3).collect()
+    ranked.iter().copied().take(3).collect()
+}
+
+/// The key under which the memory keeps a pick made for one sentence.
+pub fn said_key(sentence: &str, action: &str) -> String {
+    format!("said:{}\n{action}", sentence.trim().to_lowercase())
 }
 
 fn strings(v: Option<&Value>) -> Vec<String> {
@@ -387,6 +392,9 @@ impl Catalogue {
             }
             // What the user picked before ranks a little higher, never enough to override the words.
             s += memory.get(&a.id).map_or(0.0, |n| (*n as f32 * 0.02).min(0.08));
+            if memory.contains_key(&said_key(sentence, &a.id)) {
+                s += SAID;
+            }
             if s >= ENOUGH {
                 out.push(Match { action: a, score: s });
             }

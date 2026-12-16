@@ -298,7 +298,7 @@ fn conversation(ui: &mut Ui, look: &Look<'_>, advisor: &mut Advisor, act: &mut O
             }
         }
         Stage::Choose(matches) => {
-            says(ui, look, look.t("تقصد أي واحد؟", "Which do you mean?"));
+            says(ui, look, look.t("هل تقصد…؟", "Did you mean…?"));
             offers(ui, look, matches, act);
         }
         Stage::Ask { action, question } => {

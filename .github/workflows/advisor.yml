@@ -151,3 +151,16 @@ jobs:
           New-Item -ItemType Directory -Force dist\gate | Out-Null
           Copy-Item target\x86_64-pc-windows-msvc\release\sheetswaraq.exe dist\gate\
           ./packaging/waraq/word-gate.ps1 -Package dist\gate
+      - name: Size and hash of the build
+        shell: pwsh
+        run: |
+          $f = Get-Item dist\gate\sheetswaraq.exe
+          "version $($f.VersionInfo.ProductVersion)"
+          "bytes $($f.Length)"
+          "sha256 $((Get-FileHash $f -Algorithm SHA256).Hash.ToLower())"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: advisor-windows-exe
+          path: dist/gate/sheetswaraq.exe
+          if-no-files-found: error
+          retention-days: 14

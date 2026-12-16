@@ -183,3 +183,25 @@ fn what_cannot_be_run_is_explained() {
     advisor.ask("zzzz qqqq", &mut host);
     assert!(advisor.problem.is_some());
 }
+
+/// A match that isn't clearly ahead is asked about, and the answer is remembered for that sentence.
+#[test]
+fn a_close_call_is_asked_and_remembered() {
+    let catalogue: &'static Catalogue = Box::leak(Box::new(
+        Catalogue::parse(
+            r#"{"actions": [
+                {"id": "a", "title": {"ar": "لون الخلايا", "en": "colour cells"}, "phrases": {"ar": ["لون"], "en": ["colour"]}, "run": {}},
+                {"id": "b", "title": {"ar": "لون الخط", "en": "colour text"}, "phrases": {"ar": ["لون"], "en": ["colour"]}, "run": {}}
+            ]}"#,
+        )
+        .expect("catalogue"),
+    ));
+    let mut memory = std::collections::BTreeMap::new();
+    let ranked = catalogue.rank("لون", &[], &memory);
+    assert_eq!(waraq_advisor::contenders(&ranked).len(), 2, "two equals are both offered");
+    memory.insert(waraq_advisor::said_key("لون", "b"), 1);
+    let ranked = catalogue.rank("لون", &[], &memory);
+    let close = waraq_advisor::contenders(&ranked);
+    assert_eq!(close.first().map(|m| m.action.id.as_str()), Some("b"));
+    assert_eq!(close.len(), 1, "the remembered pick is clearly ahead");
+}

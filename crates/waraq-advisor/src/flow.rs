@@ -4,7 +4,7 @@ use std::collections::BTreeMap;
 
 use serde_json::Value;
 
-use crate::matcher::{ActionDef, Catalogue, Match, contenders};
+use crate::matcher::{ActionDef, Catalogue, Match, contenders, said_key};
 use crate::slots::{Column, Slots};
 use crate::text::L;
 
@@ -199,6 +199,10 @@ impl Advisor {
         self.problem = None;
         self.answers.clear();
         host.remember(&action.id);
+        // The same sentence next time goes straight to what was picked for it (kept on this computer).
+        if !self.matches.is_empty() {
+            host.remember(&said_key(&self.asked, &action.id));
+        }
         self.begin(action, host);
     }
 
