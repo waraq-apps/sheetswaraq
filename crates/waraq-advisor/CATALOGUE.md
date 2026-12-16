@@ -106,7 +106,7 @@ Rules every app keeps:
 
 ## The panel (approved design)
 
-Docked right in Arabic, left in English, about 320 px. Header: sparkle, «المستشار», a `Alt+Q` chip,
+Docked right in Arabic, left in English, about 320 px. Header: the identity's sparkle leaf, «المستشار», a `Alt+Q` chip,
 close. The user's words in a bubble; the advisor's question or lead line; 2-3 radio cards, each a
 title and one line; a blue «نفّذ» and a plain «معاينة». At the foot: suggestion chips (summary by
 group first), the box «اكتب ما تريد…» with send, and a green dot «يعمل بدون إنترنت». After applying,

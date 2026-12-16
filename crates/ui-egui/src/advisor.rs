@@ -157,7 +157,15 @@ pub(crate) fn tab_button(app: &mut SheetApp, ui: &mut egui::Ui) {
     let text = egui::RichText::new(label).font(if open { theme::ui_bold(13.5) } else { theme::ui_font(13.5) }).color(t.accent);
     ui.add_space(10.0);
     let tip = shortcut_name(ui.ctx());
-    if ui.add(egui::Button::new(text).stroke(egui::Stroke::new(1.0, t.accent)).corner_radius(6.0).selected(open)).on_hover_text(tip).clicked() {
+    let button = egui::Button::image_and_text(waraq_advisor::ui::mark(ui.ctx(), 16.0), text).stroke(egui::Stroke::new(1.0, t.accent)).corner_radius(6.0).selected(open);
+    let hint = |ui: &mut egui::Ui| {
+        ui.horizontal(|ui| {
+            let leaf = waraq_advisor::ui::mark(ui.ctx(), 16.0);
+            ui.add(leaf);
+            ui.label(tip);
+        });
+    };
+    if ui.add(button).on_hover_ui(hint).clicked() {
         app.toggle_advisor();
     }
 }

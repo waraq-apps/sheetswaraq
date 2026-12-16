@@ -3,7 +3,7 @@
 //! and the offline badge. The host puts it in a side panel at the start of the reading direction.
 
 use egui::{
-    Align, Align2, Button, Color32, Context, CornerRadius, Frame, Id, Key, Layout, Margin, Order, Rect, RichText, ScrollArea, Sense, Shape, Stroke,
+    Align, Align2, Button, Color32, Context, CornerRadius, Frame, Id, Key, Layout, Margin, Order, Rect, RichText, ScrollArea, Sense, Stroke,
     TextEdit, Ui, pos2, vec2,
 };
 
@@ -138,17 +138,27 @@ pub fn title() -> L {
     L::new("المستشار", "Advisor")
 }
 
-/// The four-pointed sparkle of the advisor.
-fn sparkle(ui: &mut Ui, size: f32, color: Color32) {
-    let (rect, _) = ui.allocate_exact_size(vec2(size, size), Sense::hover());
-    let (c, r, waist) = (rect.center(), size / 2.0, size / 9.0);
-    let painter = ui.painter();
-    for diamond in [
-        vec![pos2(c.x, c.y - r), pos2(c.x + waist, c.y), pos2(c.x, c.y + r), pos2(c.x - waist, c.y)],
-        vec![pos2(c.x - r, c.y), pos2(c.x, c.y - waist), pos2(c.x + r, c.y), pos2(c.x, c.y + waist)],
-    ] {
-        painter.add(Shape::convex_polygon(diamond, color, Stroke::NONE));
-    }
+/// The advisor's mark: the sparkle leaf of the Waraq identity, as the identity ships it.
+const MARK: &[u8] = include_bytes!("../assets/spare-sparkle-96.png");
+
+/// The mark at `size` points. It is only scaled, to the exact pixels it will cover.
+pub fn mark(ctx: &Context, size: f32) -> egui::Image<'static> {
+    let pixels = (size * ctx.pixels_per_point()).round().max(1.0) as u32;
+    let id = Id::new(("waraq_advisor_mark", pixels));
+    let texture = ctx.data(|d| d.get_temp::<egui::TextureHandle>(id)).unwrap_or_else(|| {
+        let picture = image::load_from_memory(MARK).map_or_else(|_| image::RgbaImage::new(1, 1), |i| i.to_rgba8());
+        let scaled = image::imageops::resize(&picture, pixels, pixels, image::imageops::FilterType::Lanczos3);
+        let shown = egui::ColorImage::from_rgba_unmultiplied([pixels as usize, pixels as usize], scaled.as_raw());
+        let texture = ctx.load_texture("waraq advisor mark", shown, egui::TextureOptions::LINEAR);
+        ctx.data_mut(|d| d.insert_temp(id, texture.clone()));
+        texture
+    });
+    egui::Image::from_texture((texture.id(), vec2(size, size)))
+}
+
+fn leaf(ui: &mut Ui, size: f32) {
+    let image = mark(ui.ctx(), size);
+    ui.add(image);
 }
 
 /// Draws the advisor. `focus` puts the cursor in the sentence box (when the panel opens);
@@ -187,7 +197,7 @@ pub fn panel(ui: &mut Ui, advisor: &mut Advisor, host: &mut dyn Host, lang: Lang
 
 fn header(ui: &mut Ui, look: &Look<'_>, shortcut: &str, events: &mut Events) {
     ui.allocate_ui_with_layout(vec2(ui.available_width(), 26.0), look.row(), |ui| {
-        sparkle(ui, 16.0, look.style.blue);
+        leaf(ui, 20.0);
         ui.label(RichText::new(title().get(look.lang)).size(17.0).strong().color(look.style.ink));
         ui.with_layout(look.end(), |ui| {
             if ui.add(Button::new(RichText::new("✕").color(look.style.mute)).frame(false)).on_hover_text(look.t("إغلاق", "Close")).clicked() {
@@ -275,7 +285,7 @@ fn run_buttons(ui: &mut Ui, look: &Look<'_>, can_preview: bool, act: &mut Option
 /// What the advisor says.
 fn says(ui: &mut Ui, look: &Look<'_>, text: &str) {
     one_line(ui, look.row().with_main_wrap(true), |ui| {
-        sparkle(ui, 13.0, look.style.blue);
+        leaf(ui, 16.0);
         ui.label(RichText::new(text).color(look.style.ink));
     });
     ui.add_space(6.0);
@@ -364,7 +374,7 @@ fn conversation(ui: &mut Ui, look: &Look<'_>, advisor: &mut Advisor, act: &mut O
                 says(ui, look, look.t("رجّعت التغيير.", "The change was undone."));
             } else {
                 says(ui, look, applied.summary.get(look.lang));
-                if applied.undoable && ui.button(look.t("↩ تراجع", "↩ Undo")).clicked() {
+                if applied.undoable && ui.button(look.t("تراجع", "Undo")).clicked() {
                     *act = Some(Act::Undo);
                 }
             }
@@ -449,8 +459,8 @@ pub fn toast(ctx: &Context, over: Rect, advisor: &mut Advisor, host: &mut dyn Ho
         Frame::NONE.fill(style.toast).corner_radius(8).inner_margin(Margin::symmetric(14, 8)).show(ui, |ui| {
             // A fixed width: an area gives its content no width to lay a row out in.
             ui.allocate_ui_with_layout(vec2(150.0, 22.0), look.row(), |ui| {
-                ui.label(RichText::new(look.t("✓ تم —", "✓ Done —")).color(style.toast_ink));
-                let link = Button::new(RichText::new(look.t("↶ تراجع", "↶ Undo")).strong().color(style.toast_ink)).frame(false);
+                ui.label(RichText::new(look.t("تم —", "Done —")).color(style.toast_ink));
+                let link = Button::new(RichText::new(look.t("تراجع", "Undo")).strong().color(style.toast_ink)).frame(false);
                 undo = ui.add(link).clicked();
             });
         });
