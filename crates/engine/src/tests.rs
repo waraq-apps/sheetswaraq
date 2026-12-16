@@ -3788,9 +3788,10 @@ fn removing_a_rules_top_left_cell_rewrites_its_formulas_for_the_new_one() {
 
 #[test]
 fn samples_build() {
-    for (name, _) in crate::sample::SAMPLES {
+    for (name, _) in crate::sample::SAMPLES.iter().chain(crate::sample::SAMPLES_AR) {
         let wb = crate::sample::build(name).unwrap_or_else(|| panic!("sample {name}"));
         assert!(!wb.sheets[0].cells.is_empty());
+        assert_eq!(wb.sheets[0].right_to_left, name.ends_with("-ar"), "{name}");
     }
 }
 

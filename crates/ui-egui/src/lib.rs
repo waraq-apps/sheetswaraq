@@ -146,6 +146,8 @@ pub struct UiState {
     /// change. A preference like the rest of this struct — it stays on across restarts (#1901).
     pub autosave: bool,
     pub recent: Vec<String>,
+    /// Workbooks pinned on the File tab's Home page; kept even when they leave `recent`.
+    pub pinned: Vec<String>,
     /// One-shot keytip request for a ribbon control: set when a keytip action resolves to
     /// [`keytips::Action::Control`], consumed (and cleared) by the control's render site.
     #[serde(skip)]
@@ -196,6 +198,7 @@ impl Default for UiState {
             highlight_active_row: false,
             autosave: false,
             recent: vec![],
+            pinned: vec![],
             keytip_invoke: None,
             keytip_invoke_next: None,
             language: i18n::Language::En,
@@ -264,10 +267,24 @@ pub(crate) type AgentRoots = std::sync::Arc<sheetswaraq_engine::file_access::Aut
 #[cfg(not(target_arch = "wasm32"))]
 pub(crate) type WorkbookSnapshot = Vec<(u64, std::sync::Arc<sheetswaraq_engine::model::Workbook>)>;
 
+/// What the File tab's Account page shows about the licence; the host fills it in.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct LicenceSummary {
+    pub name: String,
+    pub email: String,
+    pub signed_in: bool,
+    pub owner: bool,
+    pub days_left: Option<i64>,
+    /// `YYYY-MM-DD`, `None` = no end.
+    pub end: Option<String>,
+}
+
 pub struct SheetApp {
     pub session: Session,
     /// The licence lock is in read-only mode: no editing, saving or exporting until it opens.
     pub locked: bool,
+    /// The licence's account, plan end and days left, when the host knows them.
+    pub licence: Option<LicenceSummary>,
     /// The framework host was built with the Arabic app name.
     host_arabic: bool,
     /// Set by File ▸ Account ▸ Licence; the host opens the licence account window and clears it.

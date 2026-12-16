@@ -99,6 +99,15 @@ impl eframe::App for App {
             return; // the gate drew its own screen
         }
         self.app.locked = !self.gate.can_edit();
+        let status = self.gate.status();
+        self.app.licence = Some(sheetswaraq_ui_egui::LicenceSummary {
+            name: status.name.clone(),
+            email: status.email.clone(),
+            signed_in: status.signed_in(),
+            owner: status.owner,
+            days_left: status.days_left,
+            end: status.end.clone(),
+        });
         let windows = &mut self.windows;
         self.app.with_agent_input(|app| windows.show(app, ui));
     }

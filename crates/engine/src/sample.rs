@@ -10,8 +10,11 @@ use crate::{DocState, Session};
 
 pub const SAMPLES: &[(&str, &str)] = &[("budget", "Household Budget"), ("sales", "Quarterly Sales Dashboard"), ("grades", "Gradebook")];
 
+/// Arabic templates (right-to-left, Arabic content), shown when the interface is Arabic.
+pub const SAMPLES_AR: &[(&str, &str)] = &[("budget-ar", "ميزانية"), ("attendance-ar", "جدول حضور"), ("sales-ar", "لوحة مبيعات"), ("grades-ar", "سجل الدرجات")];
+
 pub fn title(name: &str) -> String {
-    SAMPLES.iter().find(|(n, _)| *n == name).map(|(_, t)| t.to_string()).unwrap_or_else(|| "Sample".into())
+    SAMPLES.iter().chain(SAMPLES_AR).find(|(n, _)| *n == name).map(|(_, t)| t.to_string()).unwrap_or_else(|| "Sample".into())
 }
 
 /// Builds a sample by replaying commands (so samples also exercise the command layer).
@@ -23,6 +26,10 @@ pub fn build(name: &str) -> Option<Workbook> {
             "budget" => "Budget".into(),
             "sales" => "Sales".into(),
             "grades" => "Grades".into(),
+            "budget-ar" => "الميزانية".into(),
+            "attendance-ar" => "الحضور".into(),
+            "sales-ar" => "المبيعات".into(),
+            "grades-ar" => "الدرجات".into(),
             _ => return None,
         };
     }
@@ -31,6 +38,10 @@ pub fn build(name: &str) -> Option<Workbook> {
         "budget" => budget(&mut s),
         "sales" => sales(&mut s),
         "grades" => grades(&mut s),
+        "budget-ar" => budget_ar(&mut s),
+        "attendance-ar" => attendance_ar(&mut s),
+        "sales-ar" => sales_ar(&mut s),
+        "grades-ar" => grades_ar(&mut s),
         _ => false,
     };
     if !ok {
@@ -40,6 +51,7 @@ pub fn build(name: &str) -> Option<Workbook> {
     wb.set_active_sheet(0);
     if let Some(sh) = wb.sheet_mut(0) {
         sh.view_active = sheetswaraq_core::CellRef::default();
+        sh.right_to_left = name.ends_with("-ar");
     }
     Some(wb)
 }
@@ -206,6 +218,129 @@ fn grades(s: &mut Session) -> bool {
         json!({"range": "G2:G9", "rule": {"type": "cellIs", "operator": "equal", "value": "A", "preset": "greenFillDarkGreenText"}}),
     );
     ok &= run(s, "home.conditionalFormat", json!({"range": "F2:F9", "rule": {"type": "dataBar", "color": "#63BE7B"}}));
+    ok
+}
+
+fn budget_ar(s: &mut Session) -> bool {
+    let rows = json!([
+        ["البند", "المخطط", "الفعلي", "الفرق", "نسبة الصرف"],
+        ["الإيجار", 3000, 3000],
+        ["المؤونة", 1800, 1954],
+        ["الكهرباء والماء", 450, 410],
+        ["المواصلات", 500, 560],
+        ["الاتصالات والإنترنت", 300, 300],
+        ["الصحة", 250, 190],
+        ["التعليم", 700, 700],
+        ["الترفيه", 400, 325],
+        ["الادخار", 1500, 1500],
+    ]);
+    let mut ok = run(s, "range.setValues", json!({"range": "A1", "values": [["الميزانية الشهرية"]]}));
+    ok &= run(s, "home.cellStyle", json!({"range": "A1", "name": "Title"}));
+    ok &= run(s, "range.setValues", json!({"range": "A3", "values": rows}));
+    for r in 4..=12 {
+        ok &= run(s, "cell.set", json!({"cell": format!("D{r}"), "input": format!("=B{r}-C{r}")}));
+        ok &= run(s, "cell.set", json!({"cell": format!("E{r}"), "input": format!("=C{r}/B{r}")}));
+    }
+    ok &= run(s, "range.setValues", json!({"range": "A13", "values": [["الإجمالي"]]}));
+    for c in ["B", "C", "D"] {
+        ok &= run(s, "cell.set", json!({"cell": format!("{c}13"), "input": format!("=SUM({c}4:{c}12)")}));
+    }
+    ok &= run(s, "cell.set", json!({"cell": "E13", "input": "=C13/B13"}));
+    ok &= run(s, "home.cellStyle", json!({"range": "A3:E3", "name": "Heading 3"}));
+    ok &= run(s, "home.cellStyle", json!({"range": "A13:E13", "name": "Total"}));
+    ok &= run(s, "home.numberFormat", json!({"range": "B4:D13", "code": "#,##0"}));
+    ok &= run(s, "home.numberFormat", json!({"range": "E4:E13", "code": "0%"}));
+    ok &= run(s, "home.columnWidth", json!({"cols": "A:A", "width": 150}));
+    ok &= run(s, "home.columnWidth", json!({"cols": "B:E", "width": 90}));
+    ok &= run(s, "selection.set", json!({"range": "A3:C12"}));
+    ok &= run(s, "insert.chart", json!({"type": "bar", "title": "المخطط مقابل الفعلي", "at": "G3", "width": 440, "height": 300}));
+    ok &= run(s, "view.freezePanes", json!({"cell": "A4"}));
+    ok &= run(s, "selection.set", json!({"cell": "A1"}));
+    ok
+}
+
+fn attendance_ar(s: &mut Session) -> bool {
+    let names = ["أحمد علي", "سارة محمد", "خالد يوسف", "نورة حسن", "مريم إبراهيم", "عمر فهد", "ليلى ناصر", "ياسر سالم"];
+    let mut ok = run(s, "range.setValues", json!({"range": "A1", "values": [["جدول الحضور الأسبوعي"]]}));
+    ok &= run(s, "home.cellStyle", json!({"range": "A1", "name": "Title"}));
+    ok &= run(
+        s,
+        "range.setValues",
+        json!({"range": "A3", "values": [["الاسم", "الأحد", "الاثنين", "الثلاثاء", "الأربعاء", "الخميس", "أيام الحضور"]]}),
+    );
+    for (i, name) in names.iter().enumerate() {
+        let r = i + 4;
+        let marks: Vec<&str> = (0..5).map(|d| if (i * 3 + d) % 7 == 0 { "غائب" } else { "حاضر" }).collect();
+        ok &= run(s, "range.setValues", json!({"range": format!("A{r}"), "values": [[name, marks[0], marks[1], marks[2], marks[3], marks[4]]]}));
+        ok &= run(s, "cell.set", json!({"cell": format!("G{r}"), "input": format!("=COUNTIF(B{r}:F{r},\"حاضر\")")}));
+    }
+    ok &= run(s, "home.cellStyle", json!({"range": "A3:G3", "name": "Heading 3"}));
+    ok &= run(
+        s,
+        "home.conditionalFormat",
+        json!({"range": "B4:F11", "rule": {"type": "cellIs", "operator": "equal", "value": "غائب", "preset": "lightRedFillDarkRedText"}}),
+    );
+    ok &= run(s, "home.columnWidth", json!({"cols": "A:A", "width": 140}));
+    ok &= run(s, "home.columnWidth", json!({"cols": "B:G", "width": 80}));
+    ok &= run(s, "view.freezePanes", json!({"cell": "B4"}));
+    ok &= run(s, "selection.set", json!({"cell": "A1"}));
+    ok
+}
+
+fn sales_ar(s: &mut Session) -> bool {
+    let rows = json!([
+        ["المنطقة", "الربع الأول", "الربع الثاني", "الربع الثالث", "الربع الرابع", "الإجمالي"],
+        ["الشمال", 48200, 51340, 56010, 61870],
+        ["الجنوب", 39150, 37980, 42400, 45120],
+        ["الشرق", 55300, 58910, 57230, 63480],
+        ["الغرب", 61020, 64400, 70150, 76390],
+        ["الوسط", 28740, 31260, 33980, 36510],
+    ]);
+    let mut ok = run(s, "range.setValues", json!({"range": "A1", "values": [["لوحة المبيعات الفصلية"]]}));
+    ok &= run(s, "home.cellStyle", json!({"range": "A1", "name": "Title"}));
+    ok &= run(s, "range.setValues", json!({"range": "A3", "values": rows}));
+    for r in 4..=8 {
+        ok &= run(s, "cell.set", json!({"cell": format!("F{r}"), "input": format!("=SUM(B{r}:E{r})")}));
+    }
+    ok &= run(s, "range.setValues", json!({"range": "A9", "values": [["الإجمالي"]]}));
+    for c in ["B", "C", "D", "E", "F"] {
+        ok &= run(s, "cell.set", json!({"cell": format!("{c}9"), "input": format!("=SUM({c}4:{c}8)")}));
+    }
+    ok &= run(s, "home.cellStyle", json!({"range": "A3:F3", "name": "Heading 3"}));
+    ok &= run(s, "home.cellStyle", json!({"range": "A9:F9", "name": "Total"}));
+    ok &= run(s, "home.numberFormat", json!({"range": "B4:F9", "code": "#,##0"}));
+    ok &= run(s, "home.conditionalFormat", json!({"range": "F4:F8", "rule": {"type": "dataBar", "color": "#63BE7B"}}));
+    ok &= run(s, "home.columnWidth", json!({"cols": "A:A", "width": 130}));
+    ok &= run(s, "home.columnWidth", json!({"cols": "B:F", "width": 100}));
+    ok &= run(s, "selection.set", json!({"range": "A3:E8"}));
+    ok &= run(s, "insert.chart", json!({"type": "column", "title": "المبيعات حسب المنطقة", "at": "H3", "width": 460, "height": 290}));
+    ok &= run(s, "selection.set", json!({"cell": "A1"}));
+    ok
+}
+
+fn grades_ar(s: &mut Session) -> bool {
+    let rows = json!([
+        ["الطالب", "الواجب", "الاختبار النصفي", "المشروع", "النهائي", "المعدل", "التقدير"],
+        ["أحمد علي", 92, 88, 95, 91],
+        ["سارة محمد", 98, 95, 97, 99],
+        ["خالد يوسف", 78, 82, 74, 80],
+        ["نورة حسن", 85, 91, 89, 94],
+        ["مريم إبراهيم", 88, 84, 90, 86],
+        ["عمر فهد", 67, 72, 80, 70],
+    ]);
+    let mut ok = run(s, "range.setValues", json!({"range": "A1", "values": rows}));
+    for r in 2..=7 {
+        ok &= run(s, "cell.set", json!({"cell": format!("F{r}"), "input": format!("=AVERAGE(B{r}:E{r})")}));
+        ok &= run(
+            s,
+            "cell.set",
+            json!({"cell": format!("G{r}"), "input": format!("=IFS(F{r}>=90,\"ممتاز\",F{r}>=80,\"جيد جدا\",F{r}>=70,\"جيد\",TRUE,\"مقبول\")")}),
+        );
+    }
+    ok &= run(s, "home.numberFormat", json!({"range": "F2:F7", "code": "0.0"}));
+    ok &= run(s, "home.cellStyle", json!({"range": "A1:G1", "name": "Heading 3"}));
+    ok &= run(s, "home.columnWidth", json!({"cols": "A:A", "width": 130}));
+    ok &= run(s, "home.columnWidth", json!({"cols": "B:G", "width": 100}));
     ok
 }
 

@@ -57,6 +57,7 @@ impl SheetApp {
             locked: false,
             host_arabic: false,
             licence_requested: false,
+            licence: None,
             ui: UiState::default(),
             chrome: Chrome::default(),
             views: HashMap::new(),

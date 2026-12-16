@@ -1177,3 +1177,46 @@ fn a_download_asks_before_it_drops_a_print_exclusion() {
         assert_eq!((names.len(), names.first().map(|n| n.ends_with(kind.unwrap_or_default()))), (usize::from(kind.is_some()), kind.map(|_| true)));
     }
 }
+
+#[test]
+fn the_file_view_hides_what_needs_a_workbook_and_the_arabic_home_offers_arabic_templates() {
+    let mut h = harness(Services::default());
+    h.get_by_label("File").click();
+    h.run_steps(3);
+    assert!(h.query_by_role_and_label(egui::accesskit::Role::Button, "Export").is_some());
+    h.state_mut().run("file.close", serde_json::json!({})).unwrap();
+    h.run_steps(3);
+    if h.state().session.active().is_none() {
+        for label in ["Info", "Save", "Save As", "Print", "Export", "Close"] {
+            assert!(h.query_by_role_and_label(egui::accesskit::Role::Button, label).is_none(), "{label} needs a workbook");
+        }
+    }
+    h.state_mut().ui.language = Language::Ar;
+    h.run_steps(4);
+    h.get_by_role_and_label(egui::accesskit::Role::Button, "جدول حضور").click();
+    h.run_steps(4);
+    assert!(h.state().backstage.is_none());
+    let d = h.state().session.active().unwrap();
+    assert!(d.wb.sheets[0].right_to_left, "an Arabic template is a right-to-left sheet");
+}
+
+#[test]
+fn recent_workbooks_can_be_searched_pinned_and_removed() {
+    let mut h = harness(Services::default());
+    h.state_mut().ui.recent = vec!["/nowhere/Alpha.xlsx".into(), "/nowhere/Beta.xlsx".into()];
+    h.get_by_label("File").click();
+    h.run_steps(4);
+    let pins = h.query_all_by_label("Pin").count();
+    assert_eq!(pins, 2);
+    h.query_all_by_label("Pin").next().unwrap().click();
+    h.run_steps(3);
+    assert_eq!(h.state().ui.pinned, ["/nowhere/Alpha.xlsx"]);
+    click(&mut h, "Pinned");
+    assert!(h.query_by_label("Beta.xlsx").is_none());
+    assert!(h.query_by_label("Alpha.xlsx").is_some());
+    click(&mut h, "Recent");
+    h.query_all_by_label("Remove from list").next().unwrap().click();
+    h.run_steps(3);
+    assert_eq!(h.state().ui.recent, ["/nowhere/Beta.xlsx"]);
+    assert!(h.state().ui.pinned.is_empty());
+}
