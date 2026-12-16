@@ -106,9 +106,13 @@ pub trait Host {
     fn gallery(&mut self) -> Vec<(L, Vec<L>)> {
         Vec::new()
     }
-    /// The line to ask with when `proposal` would delete or overwrite data; `None` runs it at once.
-    fn confirm(&mut self, _action: &ActionDef, _proposal: &Proposal) -> Option<L> {
-        None
+    /// The advisor's own actions that can still be taken back, newest first.
+    fn history(&mut self) -> Vec<L> {
+        Vec::new()
+    }
+    /// Takes back entry `index` of [`Host::history`] and everything done after it.
+    fn undo_to(&mut self, _index: usize) -> Result<(), L> {
+        Ok(())
     }
     /// What is selected, as text: a change of it brings back the suggestions for the selection.
     fn context(&mut self) -> String {
@@ -142,13 +146,6 @@ pub enum Stage {
         action: &'static ActionDef,
         proposals: Vec<Proposal>,
         lead: Option<L>,
-    },
-    /// It would delete or overwrite data: one line, «نفّذ» or «إلغاء».
-    Confirm {
-        action: &'static ActionDef,
-        proposals: Vec<Proposal>,
-        selected: usize,
-        line: L,
     },
     /// The app has no single command for it: the steps to do it by hand.
     Guide {
@@ -326,7 +323,7 @@ impl Advisor {
                     if proposals.len() > 1 && proposals[0].payload.get("undoable").and_then(Value::as_bool) == Some(false) {
                         self.stage = Stage::Options { action, proposals, lead };
                     } else {
-                        self.run(action, proposals, 0, lead, host);
+                        self.execute(action, proposals, 0, lead, host);
                     }
                     return;
                 }
@@ -337,15 +334,6 @@ impl Advisor {
         };
         self.stage = Stage::Idle;
         self.problem = Some(problem);
-    }
-
-    /// Runs `proposals[index]` at once, unless it would lose data.
-    fn run(&mut self, action: &'static ActionDef, proposals: Vec<Proposal>, index: usize, lead: Option<L>, host: &mut dyn Host) {
-        let Some(proposal) = proposals.get(index) else { return };
-        match host.confirm(action, proposal) {
-            Some(line) => self.stage = Stage::Confirm { action, proposals, selected: index, line },
-            None => self.execute(action, proposals, index, lead, host),
-        }
     }
 
     fn execute(&mut self, action: &'static ActionDef, proposals: Vec<Proposal>, selected: usize, lead: Option<L>, host: &mut dyn Host) {
@@ -369,7 +357,7 @@ impl Advisor {
     pub fn choose(&mut self, index: usize, host: &mut dyn Host) {
         let Stage::Options { action, proposals, lead } = &self.stage else { return };
         let (action, proposals, lead) = (*action, proposals.clone(), lead.clone());
-        self.run(action, proposals, index, lead, host);
+        self.execute(action, proposals, index, lead, host);
     }
 
     /// Takes the result back and runs another of the choices instead.
@@ -384,7 +372,7 @@ impl Advisor {
             return;
         }
         self.problem = None;
-        self.run(action, proposals, index, lead, host);
+        self.execute(action, proposals, index, lead, host);
     }
 
     /// Answers the current question.
@@ -413,13 +401,6 @@ impl Advisor {
         }
     }
 
-    /// «نفّذ»: go ahead with what was asked about.
-    pub fn apply(&mut self, host: &mut dyn Host) {
-        let Stage::Confirm { action, proposals, selected, .. } = &self.stage else { return };
-        let (action, proposals, selected) = (*action, proposals.clone(), *selected);
-        self.execute(action, proposals, selected, None, host);
-    }
-
     /// Takes the applied proposal back.
     pub fn undo(&mut self, host: &mut dyn Host) {
         let Stage::Done { applied, undone, .. } = &mut self.stage else { return };
@@ -428,6 +409,22 @@ impl Advisor {
         }
         match host.undo() {
             Ok(()) => *undone = true,
+            Err(why) => self.problem = Some(why),
+        }
+    }
+
+    /// «تراجع» in the history: that action and the ones after it.
+    pub fn undo_to(&mut self, index: usize, host: &mut dyn Host) {
+        match host.undo_to(index) {
+            Ok(()) => {
+                self.problem = None;
+                // The result on show is the newest action, so it went too.
+                if let Stage::Done { applied, undone, .. } = &mut self.stage
+                    && applied.undoable
+                {
+                    *undone = true;
+                }
+            }
             Err(why) => self.problem = Some(why),
         }
     }

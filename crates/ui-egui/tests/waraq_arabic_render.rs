@@ -184,15 +184,16 @@ fn waraq_advisor_screens() {
         h.query_all_by_label(label).next().unwrap_or_else(|| panic!("«{label}» is on screen")).click();
         h.run_steps(10);
     };
-    // A chain of three: sort, then what follows it (asked, as it deletes), then what follows that.
+    // A chain of three, each run at once, then the history takes two back.
     ask(&mut h, "رتّب حسب التاريخ");
     shot(&mut h, "advisor-chain-1-sorted");
     press(&mut h, "حذف التكرار");
-    shot(&mut h, "advisor-chain-2-confirm");
-    press(&mut h, "نفّذ");
     shot(&mut h, "advisor-chain-2-removed");
     press(&mut h, "صف المجاميع");
     shot(&mut h, "advisor-chain-3-totals");
+    h.query_all_by_label("تراجع").last().expect("an older entry").click();
+    h.run_steps(10);
+    shot(&mut h, "advisor-history-undone");
     h.state_mut().session.execute("selection.set", json!({"cell": "B2"})).unwrap();
     h.run_steps(8);
     shot(&mut h, "advisor-text-selected");

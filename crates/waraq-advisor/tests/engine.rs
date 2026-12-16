@@ -129,15 +129,11 @@ static SMALL: LazyLock<Catalogue> = LazyLock::new(|| {
 struct Fake {
     chosen: Vec<String>,
     applied: usize,
-    asks: bool,
 }
 
 impl Host for Fake {
     fn catalogue(&self) -> &'static Catalogue {
         &SMALL
-    }
-    fn confirm(&mut self, _: &ActionDef, _: &Proposal) -> Option<L> {
-        self.asks.then(|| L::same("sure?"))
     }
     fn remember(&mut self, action: &str) {
         self.chosen.push(action.to_string());
@@ -209,16 +205,4 @@ fn a_close_call_is_asked_and_remembered() {
     let close = waraq_advisor::contenders(&ranked);
     assert_eq!(close.first().map(|m| m.action.id.as_str()), Some("b"));
     assert_eq!(close.len(), 1, "the remembered pick is clearly ahead");
-}
-
-#[test]
-fn what_would_lose_data_is_asked_first() {
-    let (mut advisor, mut host) = (Advisor::new(), Fake { asks: true, ..Fake::default() });
-    advisor.ask("sort", &mut host);
-    advisor.answer(json!("A"), &mut host);
-    assert!(matches!(&advisor.stage, Stage::Confirm { .. }), "{:?}", advisor.stage);
-    assert_eq!(host.applied, 0);
-    advisor.apply(&mut host);
-    assert_eq!(host.applied, 1);
-    assert!(matches!(advisor.stage, Stage::Done { .. }));
 }

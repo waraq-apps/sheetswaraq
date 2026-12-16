@@ -84,8 +84,8 @@ enum Act {
     Typed,
     Choose(usize),
     Swap(usize),
-    Apply,
     Undo,
+    UndoTo(usize),
     Back,
     Gallery,
     Example(String),
@@ -171,6 +171,7 @@ pub fn panel(ui: &mut Ui, advisor: &mut Advisor, host: &mut dyn Host, lang: Lang
     let mut events = Events::default();
     let mut act = None;
     let intro = !host.memory().contains_key(INTRO_SEEN);
+    let done = host.history();
     ui.with_layout(look.column(), |ui| {
         header(ui, &look, shortcut, &mut events);
         ui.separator();
@@ -179,7 +180,10 @@ pub fn panel(ui: &mut Ui, advisor: &mut Advisor, host: &mut dyn Host, lang: Lang
         });
         egui::CentralPanel::default().frame(Frame::NONE).show(ui, |ui| {
             ScrollArea::vertical().auto_shrink([false, false]).show(ui, |ui| {
-                ui.with_layout(look.column(), |ui| conversation(ui, &look, advisor, intro, &mut act));
+                ui.with_layout(look.column(), |ui| {
+                    conversation(ui, &look, advisor, intro, &mut act);
+                    history(ui, &look, &done, &mut act);
+                });
             });
         });
     });
@@ -191,7 +195,7 @@ pub fn panel(ui: &mut Ui, advisor: &mut Advisor, host: &mut dyn Host, lang: Lang
         Some(Act::Typed) => advisor.answer_typed(host),
         Some(Act::Choose(i)) => advisor.choose(i, host),
         Some(Act::Swap(i)) => advisor.swap(i, host),
-        Some(Act::Apply) => advisor.apply(host),
+        Some(Act::UndoTo(i)) => advisor.undo_to(i, host),
         Some(Act::Undo) => advisor.undo(host),
         Some(Act::Back) => advisor.back(),
         Some(Act::Gallery) => advisor.show_gallery(host),
@@ -226,7 +230,7 @@ fn foot(ui: &mut Ui, look: &Look<'_>, advisor: &mut Advisor, host: &mut dyn Host
     };
     ui.add_space(6.0);
     // While a question is open its answers are the only choices.
-    if !matches!(advisor.stage, Stage::Ask { .. } | Stage::Confirm { .. }) {
+    if !matches!(advisor.stage, Stage::Ask { .. }) {
         if followed {
             ui.label(RichText::new(look.t("وبعدها؟", "What next?")).size(12.0).color(look.style.mute));
         }
@@ -289,8 +293,8 @@ fn introduction(ui: &mut Ui, look: &Look<'_>, act: &mut Option<Act>) {
     Frame::NONE.fill(look.style.blue_soft).corner_radius(10).inner_margin(Margin::same(10)).show(ui, |ui| {
         ui.with_layout(look.column(), |ui| {
             let text = look.t(
-                "قل لي وش تبغى بكلامك، وأنفّذه على طول، وتقدر تتراجع. وإذا كان بيحذف أو يستبدل بيانات أسألك أول.",
-                "Say what you want in your own words and it is done at once, with Undo. If it would delete or replace data I ask first.",
+                "قل لي وش تبغى بكلامك، وأنفّذه على طول، وأي شيء سوّيته ترجعه بضغطة «تراجع» أو Ctrl+Z.",
+                "Say what you want in your own words and it is done at once. Whatever I did, Undo or Ctrl+Z takes it back.",
             );
             ui.label(RichText::new(text).color(look.style.ink));
             ui.add_space(6.0);
@@ -374,17 +378,6 @@ fn conversation(ui: &mut Ui, look: &Look<'_>, advisor: &mut Advisor, intro: bool
                 }
             }
         }
-        Stage::Confirm { action, line, .. } => {
-            says(ui, look, line.get(look.lang));
-            ui.label(RichText::new(action.name(look.lang)).size(12.0).color(look.style.mute));
-            let run = Button::new(RichText::new(look.t("نفّذ", "Apply")).size(15.0).color(look.style.blue_ink)).fill(look.style.blue).corner_radius(8);
-            if ui.add_sized([ui.available_width(), 34.0], run).clicked() {
-                *act = Some(Act::Apply);
-            }
-            if wide(ui, look.style, look.t("إلغاء", "Cancel")).clicked() {
-                *act = Some(Act::Back);
-            }
-        }
         Stage::Guide { action, lines, near } => {
             let how = if action.planned {
                 look.t("ما أقدر أسويها بضغطة للحين، وهذي خطواتها:", "I can't do this in one click yet. Here are the steps:")
@@ -451,6 +444,33 @@ fn conversation(ui: &mut Ui, look: &Look<'_>, advisor: &mut Advisor, intro: bool
                 }
             }
         }
+    }
+}
+
+/// «آخر ما نفّذه المستشار»: the latest ten, each with its own «تراجع».
+fn history(ui: &mut Ui, look: &Look<'_>, done: &[L], act: &mut Option<Act>) {
+    if done.is_empty() {
+        return;
+    }
+    ui.add_space(14.0);
+    ui.separator();
+    ui.label(RichText::new(look.t("آخر ما نفّذه المستشار", "Done by the Advisor")).strong().color(look.style.ink));
+    if done.len() > 1 {
+        let note = look.t("التراجع عن قديم يلغي كل ما بعده، ومنه تعديلاتك.", "Undoing an older one also undoes everything after it, your edits included.");
+        ui.label(RichText::new(note).size(11.0).color(look.style.mute));
+    }
+    for (i, what) in done.iter().enumerate() {
+        ui.allocate_ui_with_layout(vec2(ui.available_width(), 22.0), look.row(), |ui| {
+            let link = Button::new(RichText::new(look.t("تراجع", "Undo")).size(12.0).color(look.style.blue)).frame(false);
+            ui.with_layout(look.end(), |ui| {
+                if ui.add(link).clicked() {
+                    *act = Some(Act::UndoTo(i));
+                }
+                ui.with_layout(look.row(), |ui| {
+                    ui.add(egui::Label::new(RichText::new(what.get(look.lang)).size(12.0).color(look.style.ink)).truncate());
+                });
+            });
+        });
     }
 }
 

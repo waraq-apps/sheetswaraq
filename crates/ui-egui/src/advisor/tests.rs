@@ -52,9 +52,9 @@ fn snapshot(app: &SheetApp) -> String {
 }
 
 /// Asks, answers each question with its first choice, and returns the advisor at its options.
-fn ask(app: &mut SheetApp, mark: &mut Option<super::Mark>, sentence: &str) -> Advisor {
+fn ask(app: &mut SheetApp, done: &mut super::history::Done, sentence: &str) -> Advisor {
     let mut advisor = Advisor::new();
-    let mut host = SheetsHost { app, mark };
+    let mut host = SheetsHost { app, done };
     advisor.ask(sentence, &mut host);
     for _ in 0..5 {
         let value = match &advisor.stage {
@@ -75,17 +75,12 @@ fn ask(app: &mut SheetApp, mark: &mut Option<super::Mark>, sentence: &str) -> Ad
 /// Applies the first option and takes it back; the workbook must change and then return.
 fn round_trip(sentence: &str, action: &str) {
     let mut app = app();
-    let mut mark = None;
+    let mut done = Default::default();
     let before = snapshot(&app);
-    let mut advisor = ask(&mut app, &mut mark, sentence);
-    let asked = matches!(advisor.stage, Stage::Confirm { .. });
-    if asked {
-        assert_eq!(snapshot(&app), before, "{sentence}: nothing happens before «نفّذ»");
-        advisor.apply(&mut SheetsHost { app: &mut app, mark: &mut mark });
-    }
+    let mut advisor = ask(&mut app, &mut done, sentence);
     assert!(matches!(&advisor.stage, Stage::Done { action: found, .. } if found.id == action), "{sentence}: {:?} ({:?})", advisor.stage, advisor.problem);
     assert_ne!(snapshot(&app), before, "{sentence}: nothing changed");
-    advisor.undo(&mut SheetsHost { app: &mut app, mark: &mut mark });
+    advisor.undo(&mut SheetsHost { app: &mut app, done: &mut done });
     assert_eq!(advisor.problem, None, "{sentence}: undo");
     assert_eq!(snapshot(&app), before, "{sentence}: one undo restores everything");
 }
@@ -98,8 +93,7 @@ fn sort_by_date() {
 #[test]
 fn sort_in_english_takes_the_direction_from_the_sentence() {
     let mut app = app();
-    let mut advisor = ask(&mut app, &mut None, "sort by المبلغ descending");
-    advisor.apply(&mut SheetsHost { app: &mut app, mark: &mut None });
+    let mut advisor = ask(&mut app, &mut Default::default(), "sort by المبلغ descending");
     let sh = app.session.active().and_then(|d| d.wb.active()).expect("sheet");
     assert_eq!(sh.value(CellRef::new(1, 2)).as_f64(), Some(3100.0));
 }
@@ -178,7 +172,7 @@ fn clear_formatting() {
 #[test]
 fn pdf_options_are_measured() {
     let mut app = app();
-    let advisor = ask(&mut app, &mut None, "صدر PDF");
+    let advisor = ask(&mut app, &mut Default::default(), "صدر PDF");
     assert!(matches!(&advisor.stage, Stage::Options { proposals, .. } if proposals.len() == 3 && proposals[0].payload["undoable"] == Json::Bool(false)));
 }
 
@@ -188,7 +182,7 @@ fn shrink_asks_the_size_and_measures() {
     // Formatting left far below the data.
     app.run("home.formatCells", json!({"range": "A500:F900", "style": {"font": {"bold": true}}})).expect("format");
     let before = snapshot(&app);
-    let mut advisor = ask(&mut app, &mut None, "أبغى أصغّر الملف");
+    let mut advisor = ask(&mut app, &mut Default::default(), "أبغى أصغّر الملف");
     assert!(matches!(&advisor.stage, Stage::Done { action, .. } if action.id == "shrink_file"), "{:?} ({:?})", advisor.stage, advisor.problem);
     assert_ne!(snapshot(&app), before);
 }
@@ -206,9 +200,9 @@ fn every_runnable_action_answers_on_sample_data() {
     let before = snapshot(&app);
     let mut broken = Vec::new();
     for action in catalogue::CATALOGUE.actions.iter().filter(|a| a.guide().is_none()) {
-        let mut mark = None;
+        let mut done = Default::default();
         let mut advisor = Advisor::new();
-        let mut host = DryHost(SheetsHost { app: &mut app, mark: &mut mark });
+        let mut host = DryHost(SheetsHost { app: &mut app, done: &mut done });
         advisor.pick(action, &mut host);
         for _ in 0..5 {
             let Stage::Ask { question, .. } = &advisor.stage else { break };
@@ -244,9 +238,6 @@ impl Host for DryHost<'_> {
     fn proposals(&mut self, action: &ActionDef, answers: &Answers) -> Result<Vec<Proposal>, L> {
         self.0.proposals(action, answers)
     }
-    fn confirm(&mut self, action: &ActionDef, proposal: &Proposal) -> Option<L> {
-        self.0.confirm(action, proposal)
-    }
     fn apply(&mut self, _: &ActionDef, _: &Proposal) -> Result<Applied, L> {
         Ok(Applied { summary: L::same("dry"), undoable: false })
     }
@@ -255,36 +246,99 @@ impl Host for DryHost<'_> {
     }
 }
 
-/// What deletes or overwrites data is asked about; what only adds is not.
-#[test]
-fn only_losing_data_is_asked() {
-    for (action, asks) in [("remove_duplicates", true), ("freeze_header", false), ("sum_column", false), ("sort_by_date", false), ("format_as_table", false)] {
-        let mut app = app();
-        let mut mark = None;
-        let mut advisor = Advisor::new();
-        let mut host = SheetsHost { app: &mut app, mark: &mut mark };
+/// What the data is, byte for byte.
+fn bytes(app: &SheetApp) -> Vec<u8> {
+    serde_json::to_vec(&*app.session.active().expect("a workbook").wb).expect("serialises")
+}
+
+fn three_actions(app: &mut SheetApp, done: &mut super::history::Done) -> Advisor {
+    let mut advisor = Advisor::new();
+    let mut host = SheetsHost { app, done };
+    for action in ["remove_duplicates", "sort_by_date", "chart_create"] {
         advisor.suggest(catalogue::CATALOGUE.get(action).expect(action), &mut host);
         for _ in 0..4 {
-            let Stage::Ask { question, .. } = &advisor.stage else { break };
-            let value = question.choices.first().map(|c| c.value.clone()).expect("choice");
+            let value = match &advisor.stage {
+                Stage::Ask { question, .. } => question.choices.first().map(|c| c.value.clone()),
+                _ => None,
+            };
+            let Some(value) = value else { break };
             advisor.answer(value, &mut host);
         }
-        match &advisor.stage {
-            Stage::Confirm { line, .. } => assert!(asks, "{action} asked: {}", line.ar),
-            Stage::Done { .. } => assert!(!asks, "{action} ran unasked"),
-            other => panic!("{action}: {other:?} ({:?})", advisor.problem),
+        assert!(matches!(advisor.stage, Stage::Done { .. }), "{action} runs at once: {:?} ({:?})", advisor.stage, advisor.problem);
+    }
+    assert_eq!(host.history().len(), 3);
+    advisor
+}
+
+/// Deletions run at once too; three times Ctrl+Z puts every byte back.
+#[test]
+fn three_undos_restore_the_data() {
+    let mut app = app();
+    let original = bytes(&app);
+    let mut done = Default::default();
+    three_actions(&mut app, &mut done);
+    assert_ne!(bytes(&app), original);
+    for _ in 0..3 {
+        app.run("edit.undo", json!({})).expect("undo");
+    }
+    assert!(bytes(&app) == original, "the data is not as it was");
+    assert!(SheetsHost { app: &mut app, done: &mut done }.history().is_empty(), "nothing left to take back");
+}
+
+/// «تراجع» on an older entry takes back the ones after it as well, and no more.
+#[test]
+fn undoing_an_older_entry_takes_the_later_ones() {
+    let mut app = app();
+    let original = bytes(&app);
+    let mut done = Default::default();
+    let mut advisor = three_actions(&mut app, &mut done);
+    let after_first = {
+        app.run("edit.undo", json!({"steps": 2})).expect("undo");
+        let b = bytes(&app);
+        app.run("edit.redo", json!({"steps": 2})).expect("redo");
+        b
+    };
+    let mut host = SheetsHost { app: &mut app, done: &mut done };
+    advisor.undo_to(1, &mut host);
+    assert_eq!(advisor.problem, None);
+    assert_eq!(host.history().len(), 1);
+    assert!(bytes(host.app) == after_first);
+    advisor.undo_to(0, &mut host);
+    assert!(bytes(host.app) == original);
+}
+
+/// The history shows ten; the program's undo stack keeps them all.
+#[test]
+fn the_history_shows_the_latest_ten() {
+    let mut app = app();
+    let original = bytes(&app);
+    let mut done = Default::default();
+    let mut advisor = Advisor::new();
+    let mut host = SheetsHost { app: &mut app, done: &mut done };
+    for _ in 0..12 {
+        advisor.suggest(catalogue::CATALOGUE.get("sum_column").expect("sum"), &mut host);
+        for _ in 0..3 {
+            let value = match &advisor.stage {
+                Stage::Ask { question, .. } => question.choices.first().map(|c| c.value.clone()),
+                _ => None,
+            };
+            let Some(value) = value else { break };
+            advisor.answer(value, &mut host);
         }
     }
+    assert_eq!(host.history().len(), 10);
+    app.run("edit.undo", json!({"steps": 12})).expect("undo");
+    assert!(bytes(&app) == original);
 }
 
 /// Three steps, each offering what follows the one before; a new selection brings its own.
 #[test]
 fn suggestions_follow_the_work() {
     let mut app = app();
-    let mut mark = None;
+    let mut done = Default::default();
     app.session.execute("selection.set", json!({"cell": "C2"})).expect("select");
     let mut advisor = Advisor::new();
-    let mut host = SheetsHost { app: &mut app, mark: &mut mark };
+    let mut host = SheetsHost { app: &mut app, done: &mut done };
     let ids = |next: &[&ActionDef]| next.iter().map(|a| a.id.clone()).collect::<Vec<_>>();
     let step = |advisor: &mut Advisor, host: &mut SheetsHost, action: &str| {
         advisor.suggest(catalogue::CATALOGUE.get(action).expect(action), host);
@@ -323,22 +377,26 @@ fn suggestions_follow_the_work() {
 #[test]
 fn a_summary_shows_each_total() {
     let mut app = app();
-    let advisor = ask(&mut app, &mut None, "لخّص المبلغ حسب العميل");
+    let advisor = ask(&mut app, &mut Default::default(), "لخّص المبلغ حسب العميل");
     let Stage::Done { proposals, lead, .. } = &advisor.stage else { panic!("{:?} {:?}", advisor.stage, advisor.problem) };
     assert_eq!(proposals.len(), 3);
     assert!(proposals[0].estimate.ar.contains("7,400"), "{}", proposals[0].estimate.ar);
     assert!(lead.as_ref().is_some_and(|l| l.ar.contains('3')));
 }
 
+/// «تراجع» goes back to before the action, so an edit made after it goes too (the panel says so).
 #[test]
-fn an_edit_after_applying_stops_one_click_undo() {
+fn undo_after_a_later_edit_takes_both() {
     let mut app = app();
-    let mut mark = None;
-    let mut advisor = ask(&mut app, &mut mark, "ثبت العنوان");
-    advisor.apply(&mut SheetsHost { app: &mut app, mark: &mut mark });
+    let original = bytes(&app);
+    let mut done = Default::default();
+    let mut advisor = ask(&mut app, &mut done, "ثبت العنوان");
     app.run("cell.set", json!({"cell": "E1", "input": "x"})).expect("edit");
-    advisor.undo(&mut SheetsHost { app: &mut app, mark: &mut mark });
-    assert!(advisor.problem.is_some());
+    advisor.undo(&mut SheetsHost { app: &mut app, done: &mut done });
+    assert_eq!(advisor.problem, None);
+    assert!(bytes(&app) == original);
+    advisor.undo_to(0, &mut SheetsHost { app: &mut app, done: &mut done });
+    assert!(advisor.problem.is_some(), "there is nothing left");
 }
 
 /// Alt+Q opens and closes the panel; Ctrl+K is still Insert Link.
@@ -399,16 +457,15 @@ fn walkthrough_of_common_tasks() {
         if sentence.starts_with("اشرح") {
             app.session.execute("selection.set", json!({"cell": "D2"})).expect("select");
         }
-        let mut mark = None;
+        let mut done = Default::default();
         let before = snapshot(&app);
         let mut advisor = Advisor::new();
-        let mut host = SheetsHost { app: &mut app, mark: &mut mark };
+        let mut host = SheetsHost { app: &mut app, done: &mut done };
         advisor.ask(sentence, &mut host);
         let first = match &advisor.stage {
             Stage::Choose(m) => format!("asked-which {:?}", m.iter().map(|m| m.action.id.as_str()).collect::<Vec<_>>()),
             Stage::Ask { action, .. } => format!("question {}", action.id),
             Stage::Options { action, proposals, .. } => format!("options {} x{}", action.id, proposals.len()),
-            Stage::Confirm { line, .. } => format!("confirm {}", line.ar),
             Stage::Explain { action, .. } => format!("explained {}", action.id),
             Stage::Gallery(_) => "gallery".to_string(),
             Stage::Guide { action, .. } => format!("steps-only {}", action.id),
@@ -429,11 +486,10 @@ fn walkthrough_of_common_tasks() {
             }
         }
         let reached = match &advisor.stage {
-            Stage::Options { action, .. } | Stage::Guide { action, .. } | Stage::Confirm { action, .. } | Stage::Done { action, .. } | Stage::Explain { action, .. } => action.id.clone(),
+            Stage::Options { action, .. } | Stage::Guide { action, .. } | Stage::Done { action, .. } | Stage::Explain { action, .. } => action.id.clone(),
             Stage::Ask { action, .. } => format!("{} (still asking)", action.id),
             _ => String::new(),
         };
-        advisor.apply(&mut host);
         let applied = matches!(advisor.stage, Stage::Done { .. });
         let changed = snapshot(&app) != before;
         println!("WALK|{}|{sentence}|{first}|reached={reached}|right={}|applied={applied}|changed={changed}", n + 1, wanted.contains(&reached.as_str()));
@@ -450,11 +506,11 @@ fn every_gallery_example_goes_straight_to_its_answer() {
             if sentence.ar.starts_with("اشرح") {
                 app.session.execute("selection.set", json!({"cell": "D2"})).expect("select");
             }
-            let mut mark = None;
+            let mut done = Default::default();
             let mut advisor = Advisor::new();
-            let mut host = SheetsHost { app: &mut app, mark: &mut mark };
+            let mut host = SheetsHost { app: &mut app, done: &mut done };
             advisor.ask(&sentence.ar, &mut host);
-            let straight = matches!(advisor.stage, Stage::Ask { .. } | Stage::Options { .. } | Stage::Confirm { .. } | Stage::Done { .. } | Stage::Guide { .. } | Stage::Explain { .. });
+            let straight = matches!(advisor.stage, Stage::Ask { .. } | Stage::Options { .. } | Stage::Done { .. } | Stage::Guide { .. } | Stage::Explain { .. });
             assert!(straight, "{}: {:?} {:?}", sentence.ar, advisor.stage, advisor.problem);
         }
     }
@@ -464,9 +520,9 @@ fn every_gallery_example_goes_straight_to_its_answer() {
 #[test]
 fn suggestions_follow_the_selection() {
     let mut app = app();
-    let mut mark = None;
+    let mut done = Default::default();
     app.session.execute("selection.set", json!({"cell": "C2"})).expect("select");
-    let mut host = SheetsHost { app: &mut app, mark: &mut mark };
+    let mut host = SheetsHost { app: &mut app, done: &mut done };
     let ids: Vec<&str> = host.suggestions().iter().map(|a| a.id.as_str()).collect();
     assert!(ids.contains(&"sum_column") && ids.len() >= 3, "{ids:?}");
     let mut advisor = Advisor::new();

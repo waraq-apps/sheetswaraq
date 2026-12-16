@@ -5,7 +5,7 @@ mod actions;
 mod catalogue;
 mod data;
 mod discover;
-mod guard;
+mod history;
 mod generic;
 mod plan;
 mod tafqit;
@@ -28,13 +28,7 @@ pub struct State {
     pub open: bool,
     focus: bool,
     advisor: Advisor,
-    mark: Option<Mark>,
-}
-
-/// The workbook as the last applied proposal left it: what one-click undo may take back.
-struct Mark {
-    doc: u64,
-    after: Arc<Workbook>,
+    done: history::Done,
 }
 
 impl SheetApp {
@@ -52,14 +46,14 @@ impl SheetApp {
     pub fn ask_advisor(&mut self, sentence: &str) {
         let mut state = std::mem::take(&mut self.advisor);
         state.open = true;
-        state.advisor.ask(sentence, &mut SheetsHost { app: self, mark: &mut state.mark });
+        state.advisor.ask(sentence, &mut SheetsHost { app: self, done: &mut state.done });
         self.advisor = state;
     }
 }
 
 struct SheetsHost<'a> {
     app: &'a mut SheetApp,
-    mark: &'a mut Option<Mark>,
+    done: &'a mut history::Done,
 }
 
 impl Host for SheetsHost<'_> {
@@ -118,8 +112,12 @@ impl Host for SheetsHost<'_> {
         discover::next_steps(&self.app.session, &action.id)
     }
 
-    fn confirm(&mut self, _action: &ActionDef, proposal: &Proposal) -> Option<L> {
-        guard::confirm(&self.app.session, proposal)
+    fn history(&mut self) -> Vec<L> {
+        history::titles(&self.app.session, self.done)
+    }
+
+    fn undo_to(&mut self, index: usize) -> Result<(), L> {
+        history::undo_to(self.app, self.done, index)
     }
 
     fn context(&mut self) -> String {
@@ -151,18 +149,14 @@ impl Host for SheetsHost<'_> {
             return Err(why);
         }
         let changed = self.app.session.group_end(token).map_err(|e| plan::failed(&e.to_string()))?;
-        *self.mark = self.app.session.active().filter(|_| changed).map(|d| Mark { doc: d.uid, after: d.wb.clone() });
-        Ok(Applied { summary, undoable: self.mark.is_some() })
+        if changed {
+            history::record(&self.app.session, self.done, summary.clone());
+        }
+        Ok(Applied { summary, undoable: changed })
     }
 
     fn undo(&mut self) -> Result<(), L> {
-        let untouched = self.mark.as_ref().zip(self.app.session.active()).is_some_and(|(m, d)| m.doc == d.uid && Arc::ptr_eq(&m.after, &d.wb));
-        if !untouched {
-            return Err(L::new("تغيّر الملف بعدها؛ استخدم تراجع (Ctrl+Z).", "The file changed since; use Undo (Ctrl+Z)."));
-        }
-        self.app.run("edit.undo", json!({})).map_err(|e| plan::failed(&e))?;
-        *self.mark = None;
-        Ok(())
+        history::undo_latest(self.app, self.done)
     }
 }
 
@@ -228,11 +222,11 @@ pub(crate) fn show(app: &mut SheetApp, ui: &mut egui::Ui) {
         .max_size(max)
         .resizable(true)
         .frame(frame)
-        .show(ui, |ui| waraq_advisor::ui::panel(ui, &mut state.advisor, &mut SheetsHost { app, mark: &mut state.mark }, lang, &style, shortcut, focus))
+        .show(ui, |ui| waraq_advisor::ui::panel(ui, &mut state.advisor, &mut SheetsHost { app, done: &mut state.done }, lang, &style, shortcut, focus))
         .inner;
     // What is left is the sheet's area: the «done, undo» note goes over its foot.
     let sheet = ui.available_rect_before_wrap();
-    waraq_advisor::ui::toast(ui.ctx(), sheet, &mut state.advisor, &mut SheetsHost { app, mark: &mut state.mark }, lang, &style);
+    waraq_advisor::ui::toast(ui.ctx(), sheet, &mut state.advisor, &mut SheetsHost { app, done: &mut state.done }, lang, &style);
     if events.close {
         state.open = false;
     }

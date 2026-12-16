@@ -1,5 +1,5 @@
 //! A proposal is a list of the app's own commands. It is tried on a copy of the workbook for the
-//! preview, and run on the real one when the user clicks Apply.
+//! preview, and run on the real one at once, as one undo step.
 
 use serde_json::{Value as Json, json};
 use sheetswaraq_engine::{DocState, Session};
