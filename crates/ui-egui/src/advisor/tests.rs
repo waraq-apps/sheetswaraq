@@ -445,7 +445,7 @@ fn walkthrough_of_common_tasks() {
         ("حول لأرقام بفاصلة وخانتين", "two_decimals|number_format|thousands_format"),
         ("حط صف المجموع", "totals_row"),
         ("ابحث واستبدل", "find_replace"),
-        ("قائمة منسدلة", "dropdown_list"),
+        ("اعمل قائمة منسدلة", "dropdown_list"),
         ("احم الورقة", "protect_sheet"),
         ("جهز للطباعة", "print_ready"),
         ("اشرح المعادلة", "explain_formula|explain_formula_guide"),
@@ -530,4 +530,65 @@ fn suggestions_follow_the_selection() {
     assert!(matches!(&advisor.stage, Stage::Done { next, .. } if !next.is_empty()), "{:?}", advisor.stage);
     advisor.ask("وش تقدر", &mut host);
     assert!(matches!(&advisor.stage, Stage::Gallery(groups) if groups.len() > 3), "{:?}", advisor.stage);
+}
+
+/// The requests of tools_requests.tsv: each must end on its tool, and no other.
+#[test]
+fn every_tool_request_opens_its_tool() {
+    let cases: Vec<(&str, &str)> = include_str!("tools_requests.tsv").lines().filter(|l| !l.starts_with('#')).filter_map(|l| l.split_once('\t')).collect();
+    assert!(cases.len() >= 150, "{}", cases.len());
+    let mut failed = Vec::new();
+    for (request, want) in &cases {
+        let mut app = app();
+        let mut done = Default::default();
+        let mut advisor = Advisor::new();
+        advisor.ask(request, &mut SheetsHost { app: &mut app, done: &mut done });
+        let got = match &advisor.stage {
+            Stage::Tool(found) => found.opened.as_ref().map(|t| t.id.clone()),
+            _ => None,
+        };
+        if got.as_deref() != Some(format!("tool:{want}").as_str()) {
+            failed.push(format!("{request}: {got:?}, not {want}"));
+        }
+    }
+    println!("TOOLS| {} of {} requests opened the right tool", cases.len() - failed.len(), cases.len());
+    assert!(failed.is_empty(), "{}", failed.join("\n"));
+}
+
+/// Every tool of the index, opened in a window: its button is there to be pointed at, and a
+/// dropdown really opens.
+#[test]
+fn every_tool_is_found_on_its_tab() {
+    let mut failed = Vec::new();
+    for tool in super::tools::TOOLS.iter().filter(|t| !t.anchor.is_empty() && !t.open.starts_with("N:")) {
+        let mut app = app();
+        if tool.tab == "Table Design" {
+            app.session.execute("home.formatAsTable", json!({"range": "A1:C6"})).expect("a table");
+        }
+        if tool.tab == "Chart Design" {
+            app.session.execute("insert.chart", json!({"range": "B1:C6", "type": "column"})).expect("a chart");
+            let id = app.session.active().and_then(|d| d.wb.active()).and_then(|s| s.charts.first()).map(|c| c.id);
+            app.select_object_id(id);
+        }
+        let ctx = egui::Context::default();
+        crate::framework::install_headless(&ctx);
+        let frame = |app: &mut SheetApp| {
+            let input = egui::RawInput { screen_rect: Some(egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(1600.0, 900.0))), ..Default::default() };
+            let mut out = ctx.run_ui(input, |ui| app.ui(ui));
+            out.textures_delta.clear();
+        };
+        frame(&mut app);
+        super::tools::open(&mut app, &format!("tool:{}", tool.name_en));
+        for _ in 0..3 {
+            frame(&mut app);
+        }
+        let spot = ctx.data(|d| d.get_temp::<crate::widgets::Spot>(crate::widgets::spot_id()));
+        // Dialog tools close the pointer's popup but the button is still marked.
+        if !spot.is_some_and(|s| s.hit) {
+            failed.push(format!("{}: «{}» not on {}", tool.name_en, tool.anchor, tool.tab));
+        } else if tool.open == "P" && !egui::Popup::is_any_open(&ctx) {
+            failed.push(format!("{}: its list did not open", tool.name_en));
+        }
+    }
+    assert!(failed.is_empty(), "{}", failed.join("\n"));
 }

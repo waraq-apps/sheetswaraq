@@ -92,6 +92,7 @@ impl SheetApp {
             text_box_editor: None,
             dialog: None,
             advisor: Default::default(),
+            tool_spot: None,
             backstage: None,
             message: None,
             toast: None,
@@ -311,6 +312,7 @@ impl SheetApp {
             self.licence_bars(ui);
             backstage::show(self, ui);
         } else {
+            crate::advisor::hand_over(self, ui.ctx());
             ribbon::show(self, ui);
             self.licence_bars(ui);
             widgets::notice_bar(self, ui);

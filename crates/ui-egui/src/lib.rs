@@ -308,6 +308,8 @@ pub struct SheetApp {
     pub dialog: Option<dialogs::Dialog>,
     /// «المستشار», the panel that turns a sentence into the app's own commands.
     advisor: advisor::State,
+    /// The ribbon control the advisor is about to point at (taken by the next frame).
+    pub(crate) tool_spot: Option<widgets::Spot>,
     /// The File tab's Backstage view, when open (UI-only; replaces the ribbon, grid and tabs).
     pub backstage: Option<backstage::Backstage>,
     pub message: Option<(String, String)>,

@@ -9,6 +9,8 @@ mod history;
 mod generic;
 mod plan;
 mod tafqit;
+mod tools;
+pub(crate) use tools::hand_over;
 #[cfg(test)]
 mod tests;
 
@@ -17,7 +19,7 @@ use std::sync::Arc;
 
 use serde_json::{Value as Json, json};
 use sheetswaraq_engine::model::Workbook;
-use waraq_advisor::{ActionDef, Advisor, Answers, Applied, Catalogue, Column, Host, L, Lang, Proposal, Question, Slots, ui::Style};
+use waraq_advisor::{ActionDef, Advisor, Answers, Applied, Catalogue, Column, Found, Host, L, Lang, Proposal, Question, Slots, ui::Style};
 
 use crate::SheetApp;
 use crate::theme::{self, Tokens};
@@ -122,6 +124,14 @@ impl Host for SheetsHost<'_> {
 
     fn context(&mut self) -> String {
         discover::context(&self.app.session)
+    }
+
+    fn find_tool(&mut self, sentence: &str, strict: bool) -> Option<Found> {
+        tools::find(sentence, strict, &self.app.ui.advisor_memory)
+    }
+
+    fn open_tool(&mut self, id: &str) -> Option<L> {
+        tools::open(self.app, id)
     }
 
     fn explain(&mut self, action: &ActionDef) -> Option<Result<Vec<L>, L>> {
@@ -231,4 +241,8 @@ pub(crate) fn show(app: &mut SheetApp, ui: &mut egui::Ui) {
         state.open = false;
     }
     app.advisor = state;
+    // A tool to point at is picked up by the ribbon on the next frame.
+    if app.tool_spot.is_some() {
+        ui.ctx().request_repaint();
+    }
 }

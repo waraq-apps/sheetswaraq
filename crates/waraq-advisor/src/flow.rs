@@ -65,6 +65,26 @@ pub struct Applied {
     pub undoable: bool,
 }
 
+/// A tool of the app's own interface: a button, a menu or a dialog.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Tool {
+    pub id: String,
+    pub name: L,
+    /// Where it lives («الرئيسية ← الخط ← الحدود»).
+    pub path: L,
+}
+
+/// The tools a sentence may mean.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct Found {
+    /// The one asked for, when it is clear: it is opened at once.
+    pub opened: Option<Tool>,
+    /// Others it may be, best first.
+    pub others: Vec<Tool>,
+    /// What opening it did.
+    pub note: Option<L>,
+}
+
 /// What an app gives the advisor.
 pub trait Host {
     fn catalogue(&self) -> &'static Catalogue;
@@ -126,6 +146,15 @@ pub trait Host {
     fn explain(&mut self, _action: &ActionDef) -> Option<Result<Vec<L>, L>> {
         None
     }
+    /// The tool a sentence asks for. With `strict`, only a sentence that names a tool or asks
+    /// where it is (it then goes before the actions); without, the closest ones, never none.
+    fn find_tool(&mut self, _sentence: &str, _strict: bool) -> Option<Found> {
+        None
+    }
+    /// Shows the tool in the app's interface and opens it; says what it did.
+    fn open_tool(&mut self, _id: &str) -> Option<L> {
+        None
+    }
     fn apply(&mut self, action: &ActionDef, proposal: &Proposal) -> Result<Applied, L>;
     fn undo(&mut self) -> Result<(), L>;
 }
@@ -171,6 +200,8 @@ pub enum Stage {
         action: &'static ActionDef,
         lines: Vec<L>,
     },
+    /// A tool of the interface, asked for by name.
+    Tool(Found),
     /// «ماذا أستطيع أن أفعل؟»
     Gallery(Vec<(L, Vec<L>)>),
 }
@@ -239,21 +270,56 @@ impl Advisor {
             self.show_gallery(host);
             return;
         }
+        if let Some(found) = host.find_tool(&sentence, true) {
+            self.asked = sentence;
+            self.matches.clear();
+            self.show_tool(found, host);
+            return;
+        }
         self.slots = Slots::read(&sentence, &host.columns());
         self.matches = host.catalogue().rank(&sentence, &host.kinds(), &host.memory());
         self.asked = sentence;
         let close = contenders(&self.matches);
         match close.as_slice() {
-            [] => {
-                self.problem = Some(L::new(
-                    "ما فهمت طلبك. قلها بطريقة ثانية، مثل: لخّص المبيعات حسب المدينة.",
-                    "I didn't understand that. Try other words, for example: summarize sales by city.",
-                ));
-            }
+            // Not an action it knows: the closest tools, so there is always an answer.
+            [] => match host.find_tool(&self.asked.clone(), false) {
+                Some(found) => self.show_tool(found, host),
+                None => {
+                    self.problem = Some(L::new(
+                        "ما فهمت طلبك. قلها بطريقة ثانية، مثل: لخّص المبيعات حسب المدينة.",
+                        "I didn't understand that. Try other words, for example: summarize sales by city.",
+                    ));
+                }
+            },
             [only] => self.begin(only.action, host),
             // Two actions that fit about as well: the user says which.
             _ => self.stage = Stage::Choose(close),
         }
+    }
+
+    fn show_tool(&mut self, mut found: Found, host: &mut dyn Host) {
+        if let Some(tool) = &found.opened {
+            found.note = host.open_tool(&tool.id);
+        }
+        self.stage = Stage::Tool(found);
+    }
+
+    /// One of the tools offered was clicked: it is opened, and remembered for this sentence.
+    pub fn open_tool(&mut self, id: &str, host: &mut dyn Host) {
+        let Stage::Tool(found) = &self.stage else { return };
+        let mut found = found.clone();
+        let Some(at) = found.others.iter().position(|t| t.id == id) else {
+            // The one already open, asked for again.
+            host.open_tool(id);
+            return;
+        };
+        host.remember(&said_key(&self.asked, id));
+        let tool = found.others.remove(at);
+        if let Some(before) = found.opened.replace(tool) {
+            found.others.insert(0, before);
+        }
+        self.problem = None;
+        self.show_tool(found, host);
     }
 
     /// Starts an action the user picked (from the matches or a suggestion).

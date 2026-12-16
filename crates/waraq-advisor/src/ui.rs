@@ -88,6 +88,7 @@ enum Act {
     UndoTo(usize),
     Back,
     Gallery,
+    Tool(String),
     Example(String),
     Intro,
 }
@@ -199,6 +200,7 @@ pub fn panel(ui: &mut Ui, advisor: &mut Advisor, host: &mut dyn Host, lang: Lang
         Some(Act::Undo) => advisor.undo(host),
         Some(Act::Back) => advisor.back(),
         Some(Act::Gallery) => advisor.show_gallery(host),
+        Some(Act::Tool(id)) => advisor.open_tool(&id, host),
         Some(Act::Example(sentence)) => advisor.ask(&sentence, host),
         Some(Act::Intro) => host.remember(INTRO_SEEN),
         None => {}
@@ -405,6 +407,30 @@ fn conversation(ui: &mut Ui, look: &Look<'_>, advisor: &mut Advisor, intro: bool
                     ui.label(RichText::new(line.get(look.lang)).color(look.style.ink));
                 });
                 ui.add_space(4.0);
+            }
+        }
+        Stage::Tool(found) => {
+            if let Some(tool) = &found.opened {
+                says(ui, look, &format!("{}: {}", tool.name.get(look.lang), tool.path.get(look.lang)));
+                if let Some(note) = &found.note {
+                    ui.label(RichText::new(note.get(look.lang)).size(12.0).color(look.style.mute));
+                }
+                if wide(ui, look.style, look.t("ورّني مرة ثانية", "Show me again")).clicked() {
+                    *act = Some(Act::Tool(tool.id.clone()));
+                }
+            }
+            if !found.others.is_empty() {
+                if found.opened.is_some() {
+                    ui.add_space(8.0);
+                    ui.label(RichText::new(look.t("أو تقصد:", "Or did you mean:")).size(12.0).color(look.style.mute));
+                } else {
+                    says(ui, look, look.t("هل تقصد…؟", "Did you mean…?"));
+                }
+                for tool in &found.others {
+                    if wide(ui, look.style, tool.name.get(look.lang)).on_hover_text(tool.path.get(look.lang)).clicked() {
+                        *act = Some(Act::Tool(tool.id.clone()));
+                    }
+                }
             }
         }
         Stage::Gallery(groups) => {

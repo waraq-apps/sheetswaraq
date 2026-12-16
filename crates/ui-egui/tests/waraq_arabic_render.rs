@@ -210,6 +210,15 @@ fn waraq_advisor_screens() {
     h.state_mut().run("app.language.set", json!({"language": "en"})).unwrap();
     ask(&mut h, "filter المبلغ over 1000");
     shot(&mut h, "advisor-en-filter");
+    // Asking for a tool: it is found, its tab shown and its list opened.
+    h.state_mut().run("app.language.set", json!({"language": "ar"})).unwrap();
+    h.run_steps(10);
+    for (sentence, name) in [("أداة البوردر", "advisor-tool-borders"), ("وين الفلتر تيبل", "advisor-tool-table"), ("وين التجميد", "advisor-tool-freeze"), ("zxqv", "advisor-tool-unsure")] {
+        h.key_press(Key::Escape);
+        h.run_steps(4);
+        ask(&mut h, sentence);
+        shot(&mut h, name);
+    }
 }
 
 /// The Borders menu in English and Arabic, and the button's face after picking Thick Bottom Border.

@@ -88,7 +88,7 @@ pub(super) fn next_steps(session: &Session, action: &str) -> Vec<&'static Action
 /// The gallery «ماذا أستطيع أن أفعل؟»: sentences said the way a user would, grouped.
 pub(super) fn gallery() -> Vec<(L, Vec<L>)> {
     const GROUPS: &[(&str, &str, &[(&str, &str)])] = &[
-        ("الحساب", "Calculate", &[("اجمع العمود", "sum the column"), ("احسب المتوسط", "average the column"), ("حط صف المجموع", "add a totals row")]),
+        ("الحساب", "Calculate", &[("اجمع العمود", "sum the column"), ("احسب متوسط العمود", "average the column"), ("حط صف المجموع", "add a totals row")]),
         (
             "الترتيب والتصفية",
             "Sort and filter",
@@ -104,7 +104,7 @@ pub(super) fn gallery() -> Vec<(L, Vec<L>)> {
         (
             "الورقة والطباعة",
             "Sheet and print",
-            &[("قائمة منسدلة", "drop-down list"), ("احم الورقة", "protect the sheet"), ("جهز للطباعة", "make it print ready"), ("ابحث واستبدل", "find and replace")],
+            &[("اعمل قائمة منسدلة", "make a drop-down list"), ("احم الورقة", "protect the sheet"), ("جهز للطباعة", "make it print ready"), ("ابحث واستبدل", "find and replace")],
         ),
         ("المعادلات", "Formulas", &[("دالة البحث", "look up a value"), ("اشرح المعادلة", "explain the formula")]),
     ];

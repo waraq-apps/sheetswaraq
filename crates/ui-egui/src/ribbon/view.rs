@@ -27,12 +27,14 @@ pub(super) fn view(app: &mut SheetApp, ui: &mut Ui) {
         let mut ruler = !app.session.hide_ruler;
         let ruler_resp = ui.add_enabled(page_layout, egui::Checkbox::new(&mut ruler, lang.tr("Ruler")));
         control_keytip(app, ui, &ruler_resp, "view.ruler");
+        crate::widgets::point_at(ui, &ruler_resp, "Ruler");
         if ruler_resp.changed() {
             act(app, "view.ruler", json!({"on": ruler}));
         }
         let mut g = s.0;
         let resp = ui.checkbox(&mut g, lang.tr("Gridlines"));
         control_keytip(app, ui, &resp, "view.gridlines");
+        crate::widgets::point_at(ui, &resp, "Gridlines");
         if resp.changed() {
             act(app, "view.gridlines", json!({"on": g}));
         }
@@ -42,12 +44,14 @@ pub(super) fn view(app: &mut SheetApp, ui: &mut Ui) {
         let mut fb = app.session.prefs.formula_bar;
         let resp = ui.checkbox(&mut fb, lang.tr("Formula Bar"));
         control_keytip(app, ui, &resp, "view.formulaBar");
+        crate::widgets::point_at(ui, &resp, "Formula Bar");
         if resp.changed() || invoke(app, "view.formulaBar") {
             act(app, "view.formulaBar", json!({"on": checkbox_on(resp.changed(), fb)}));
         }
         let mut h = s.1;
         let resp = ui.checkbox(&mut h, lang.tr("Headings"));
         control_keytip(app, ui, &resp, "view.headings");
+        crate::widgets::point_at(ui, &resp, "Headings");
         if resp.changed() {
             act(app, "view.headings", json!({"on": h}));
         }
@@ -107,7 +111,7 @@ pub(super) fn view(app: &mut SheetApp, ui: &mut Ui) {
             "dark" => "Dark",
             _ => "Light",
         };
-        egui::ComboBox::from_id_salt("display_theme")
+        let shown = egui::ComboBox::from_id_salt("display_theme")
             .selected_text(lang.tr(label))
             .width(88.0)
             .show_ui(ui, |ui| {
@@ -119,6 +123,7 @@ pub(super) fn view(app: &mut SheetApp, ui: &mut Ui) {
             })
             .response
             .labelled_by(label_response.id);
+        crate::widgets::point_at(ui, &shown, "Display theme");
         let mut animations = app.ui.animations;
         let hint = lang.tr("Glide the selection outline to the cell you move to instead of jumping there");
         if ui.checkbox(&mut animations, lang.tr("Animations")).on_hover_text(hint).changed() {
@@ -131,7 +136,7 @@ pub(super) fn view(app: &mut SheetApp, ui: &mut Ui) {
         let label = ui.label(egui::RichText::new(lang.tr("Interface size")).font(theme::ui_font(11.5)).color(t.text_dim));
         let current = app.ui.interface_scale;
         let text = |v: u16| if v == 100 { lang.tr("Auto").to_string() } else { format!("{v}%") };
-        egui::ComboBox::from_id_salt("ui_interface_size")
+        let shown = egui::ComboBox::from_id_salt("ui_interface_size")
             .width(120.0)
             .selected_text(egui::RichText::new(text(current)).font(theme::ui_font(12.5)))
             .show_ui(ui, |ui| {
@@ -143,12 +148,13 @@ pub(super) fn view(app: &mut SheetApp, ui: &mut Ui) {
             })
             .response
             .labelled_by(label.id);
+        crate::widgets::point_at(ui, &shown, "Interface size");
     });
     // Interface language: settings live in the View tab, like Excel's Options. The label follows
     // the current language so it stays readable; the choices are always shown in their own script.
     crate::rtl::vertical(ui, |ui| {
         let label = ui.label(egui::RichText::new(lang.tr("Interface language")).font(theme::ui_font(11.5)).color(t.text_dim));
-        egui::ComboBox::from_id_salt("ui_language")
+        let shown = egui::ComboBox::from_id_salt("ui_language")
             .width(120.0)
             .selected_text(egui::RichText::new(lang.name()).font(theme::ui_font(12.5)))
             .show_ui(ui, |ui| {
@@ -160,6 +166,7 @@ pub(super) fn view(app: &mut SheetApp, ui: &mut Ui) {
             })
             .response
             .labelled_by(label.id);
+        crate::widgets::point_at(ui, &shown, "Interface language");
     });
 }
 
