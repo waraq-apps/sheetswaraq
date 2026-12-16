@@ -82,6 +82,7 @@ objc2-app-kit = { version = "=0.3.2", default-features = false, features = ["std
 p256 = { version = "0.13", default-features = false, features = ["ecdsa", "std"] }
 base64 = "0.22"
 serde_json = "1"
+egui_kittest = { workspace = true, features = ["wgpu"] }
 
 [[test]]
 name = "mac_menu_appkit"

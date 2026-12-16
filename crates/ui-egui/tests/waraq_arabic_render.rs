@@ -121,6 +121,9 @@ fn waraq_arabic_interface_screens() {
         match h.state_mut().run(id, params) {
             Ok(_) => {
                 h.run_steps(8);
+                // The recent list hears from the file system on a thread of its own.
+                std::thread::sleep(std::time::Duration::from_millis(300));
+                h.run_steps(4);
                 shot(&mut h, name);
             }
             Err(e) => println!("SCREEN SKIPPED {name}: {e}"),

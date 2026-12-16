@@ -347,6 +347,16 @@ fn section(ui: &mut Ui, lang: Language, title: &str) {
     ui.add_space(8.0);
 }
 
+/// A label and its value on one row, the label in a column of its own at the starting edge.
+fn field(ui: &mut Ui, label: &str, value: &str) {
+    let t = Tokens::get(ui.ctx());
+    ui.horizontal(|ui| {
+        let shown = ui.label(RichText::new(label).color(t.text_dim));
+        ui.add_space((160.0 - shown.rect.width()).max(12.0));
+        ui.label(value);
+    });
+}
+
 fn dim(ui: &mut Ui, text: &str) {
     let t = Tokens::get(ui.ctx());
     ui.label(RichText::new(text).font(theme::ui_font(12.5)).color(t.text_dim));
@@ -371,7 +381,7 @@ fn preview(name: &'static str) -> Option<Arc<Preview>> {
     }
     let wb = sheetswaraq_engine::sample::build(name)?;
     let sheet = wb.sheets.first()?;
-    let at = |r: u32, c: u32| sheet.cell(CellRef::new(r, c)).map(|cell| cell.value.display()).unwrap_or_default();
+    let at = |r: u32, c: u32| sheetswaraq_engine::display::cell_text(&wb, sheet, CellRef::new(r, c));
     // The first row and column with something in them.
     let top = (0..20).find(|r| (0..10).any(|c| !at(*r, c).is_empty()))?;
     let left = (0..10).find(|c| (top..top + 20).any(|r| !at(r, *c).is_empty()))?;
@@ -407,11 +417,12 @@ fn tile(ui: &mut Ui, label: &str, sample: Option<&'static str>) -> egui::Respons
         for (r, row) in preview.rows.iter().enumerate() {
             for (c, value) in row.iter().enumerate().filter(|(_, v)| !v.is_empty()) {
                 let cell = Rect::from_min_size(pos2(column(c), inner.top() + r as f32 * rh), vec2(cw, rh));
-                // A title may run over its neighbours; the other cells keep to their own.
-                let clip = if r == 0 { inner } else { cell.shrink(1.0) };
+                // A title (alone in its row) may run over its neighbours; other cells keep to their own.
+                let alone = row.iter().filter(|v| !v.is_empty()).count() == 1;
+                let clip = if alone { inner } else { cell.shrink(1.0) };
                 let (x, align) = if rtl { (cell.right() - 2.0, Align2::RIGHT_CENTER) } else { (cell.left() + 2.0, Align2::LEFT_CENTER) };
-                let short: String = value.chars().take(if r == 0 { 40 } else { 9 }).collect();
-                let size = if r == 0 { 9.5 } else { 7.5 };
+                let short: String = value.chars().take(if alone { 40 } else { 9 }).collect();
+                let size = if alone { 9.5 } else { 7.5 };
                 p.with_clip_rect(clip.intersect(p.clip_rect())).text(pos2(x, cell.center().y), align, short, theme::ui_font(size), t.text);
             }
         }
@@ -963,7 +974,6 @@ fn account(app: &mut SheetApp, ui: &mut Ui) {
     let lang = app.ui.language;
     if let Some(l) = app.licence.clone() {
         section(ui, lang, "Account");
-        egui::Grid::new("backstage_licence").num_columns(2).spacing(vec2(18.0, 8.0)).show(ui, |ui| {
             let unknown = lang.tr("Not signed in").to_string();
             let days = if l.owner {
                 lang.tr("Unlimited").to_string()
@@ -980,11 +990,8 @@ fn account(app: &mut SheetApp, ui: &mut Ui) {
                 ("E-mail", if l.signed_in { l.email.clone() } else { unknown.clone() }),
                 ("Days left", days),
             ] {
-                ui.label(RichText::new(lang.tr(label)).color(t.text_dim));
-                ui.label(value);
-                ui.end_row();
+                field(ui, lang.tr(label), &value);
             }
-        });
         ui.add_space(10.0);
         if ui.button(lang.tr(if l.signed_in { "Sign out" } else { "Sign in" })).clicked() {
             // The licence window signs in, and asks before signing out.
@@ -995,15 +1002,9 @@ fn account(app: &mut SheetApp, ui: &mut Ui) {
     section(ui, lang, "Product Information");
     ui.label(RichText::new(lang.tr(crate::channel::name())).font(theme::ui_bold(16.0)).color(t.text));
     ui.add_space(8.0);
-    egui::Grid::new("backstage_account").num_columns(2).spacing(vec2(18.0, 8.0)).show(ui, |ui| {
-        for (label, value) in
-            [("Version", crate::channel::version().to_string()), ("Platform", platform()), ("Licence", env!("CARGO_PKG_LICENSE").to_string())]
-        {
-            ui.label(RichText::new(lang.tr(label)).color(t.text_dim));
-            ui.label(value);
-            ui.end_row();
-        }
-    });
+    for (label, value) in [("Version", crate::channel::version().to_string()), ("Platform", platform()), ("Licence", env!("CARGO_PKG_LICENSE").to_string())] {
+        field(ui, lang.tr(label), &value);
+    }
     ui.add_space(18.0);
     ui.horizontal(|ui| {
         if square_button(ui, Icon::Info, lang.tr("About SheetsWaraq")).clicked() {

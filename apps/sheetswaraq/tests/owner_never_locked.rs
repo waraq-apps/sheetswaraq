@@ -129,3 +129,35 @@ fn the_owner_is_never_read_only() {
     assert!(!app.locked);
     app.run("cell.set", json!({"cell": "A1", "input": "x"})).expect("the owner edits");
 }
+
+/// The licence-ended card, then the read-only workbook under it, as pictures for review.
+#[test]
+#[ignore = "writes screenshots; run by the build workflow"]
+fn licence_ended_screens() {
+    static CLOCK: AtomicU64 = AtomicU64::new(NOW as u64);
+    let out = std::path::PathBuf::from(std::env::var("WARAQ_OUT").expect("WARAQ_OUT"));
+    let mut h = egui_kittest::Harness::builder()
+        .with_context_setup(sheetswaraq_ui_egui::framework::install_headless)
+        .with_size(egui::vec2(1400.0, 820.0))
+        .wgpu()
+        .build_ui_state(
+            |ui, app: &mut SheetApp| {
+                if let Some(gate) = &mut app.gate {
+                    gate.show(ui, waraq_licence::ui::Lang::Ar);
+                    app.locked = gate.is_read_only();
+                }
+                let ctx = ui.ctx().clone();
+                app.logic(&ctx);
+                app.ui(ui);
+            },
+            app_with(ended_trial(&CLOCK)),
+        );
+    h.run_steps(10);
+    std::thread::sleep(std::time::Duration::from_millis(500));
+    h.run_steps(6);
+    h.render().expect("render").save(out.join("licence-ended-card.png")).expect("save");
+    use egui_kittest::kittest::Queryable as _;
+    h.get_by_label("افتح للقراءة فقط").click();
+    h.run_steps(10);
+    h.render().expect("render").save(out.join("licence-ended-read-only.png")).expect("save");
+}

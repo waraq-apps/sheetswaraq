@@ -85,6 +85,7 @@ jobs:
         run: |
           mkdir -p "$WARAQ_OUT"
           cargo test -p sheetswaraq-ui-egui --test waraq_arabic_render -- --ignored --nocapture
+          cargo test -p sheetswaraq --test owner_never_locked -- --ignored --nocapture
       - uses: actions/upload-artifact@v4
         if: ${{ !cancelled() }}
         with:
