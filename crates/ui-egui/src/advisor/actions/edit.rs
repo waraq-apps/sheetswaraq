@@ -139,23 +139,34 @@ pub(super) fn merge(s: &Session, d: &Data, a: &Answers) -> Result<Vec<Proposal>,
         .collect()
 }
 
+/// One card per format that would change how the column looks.
 fn apply_format(s: &Session, d: &Data, col: &Col, ways: Vec<(L, &str)>) -> Result<Vec<Proposal>, L> {
     let name = column_label(col);
-    ways.into_iter()
-        .map(|(title, code)| {
-            let steps = vec![step("home.numberFormat", json!({"range": d.body_of(col).a1(), "code": code}))];
-            let (after, _) = trial(s, &steps)?;
-            let shown = RangeRef::new(CellRef::new(d.range.start.row, col.index), CellRef::new(d.range.end.row, col.index));
-            Ok(Plan {
+    let shown = RangeRef::new(CellRef::new(d.range.start.row, col.index), CellRef::new(d.range.end.row, col.index));
+    let now = sample(s, shown);
+    let mut out = Vec::new();
+    for (title, code) in ways {
+        let steps = vec![step("home.numberFormat", json!({"range": d.body_of(col).a1(), "code": code}))];
+        let (after, _) = trial(s, &steps)?;
+        let preview = sample(&after, shown);
+        if preview == now {
+            continue;
+        }
+        out.push(
+            Plan {
                 title,
                 estimate: L::new(format!("على «{}»؛ القيم لا تتغير", name.ar), format!("On “{}”; values don't change", name.en)),
-                preview: sample(&after, shown),
+                preview,
                 steps,
                 done: L::new("تم التنسيق.", "Formatted."),
             }
-            .proposal())
-        })
-        .collect()
+            .proposal(),
+        );
+    }
+    if out.is_empty() {
+        return Err(L::new("العمود منسّق كذا من قبل.", "The column already looks like that."));
+    }
+    Ok(out)
 }
 
 pub(super) fn number_question(d: &Data, a: &Answers) -> Result<Option<Question>, L> {

@@ -55,19 +55,25 @@ pub(super) fn prefill(s: &Session, action: &ActionDef, slots: &Slots) -> Answers
 
 fn prefill_builtin(s: &Session, action: &str, slots: &Slots) -> Answers {
     let mut a = Answers::new();
-    let col = data::read(s).ok().and_then(|d| slots.column.as_ref().and_then(|k| d.col(k).cloned()));
+    let d = data::read(s).ok();
+    let col = d.as_ref().and_then(|d| slots.column.as_ref().and_then(|k| d.col(k).cloned()));
     let has = |words: &[&str]| slots.words.iter().any(|w| words.contains(&w.as_str()));
     let mut set = |name: &str, value: Json| {
         a.insert(name.to_string(), value);
     };
-    if let Some(col) = &col {
+    // «لخّص المبلغ حسب العميل» names both: the number is added up, the other is what it is grouped by.
+    if matches!(action, "pivot" | "summary" | "subtotals") {
+        for c in slots.columns.iter().filter_map(|k| d.as_ref().and_then(|d| d.col(k))) {
+            let name = if c.kind == Kind::Number { "value" } else { "group" };
+            set(name, json!(c.key));
+        }
+    } else if let Some(col) = &col {
         let number = col.kind == Kind::Number;
         let name = match action {
             "sort" | "filter" | "dedupe" => Some("column"),
             "colors" | "numfmt" => number.then_some("column"),
             "datefmt" => (col.kind == Kind::Date).then_some("column"),
             "split" => (col.kind == Kind::Text).then_some("column"),
-            "pivot" | "summary" | "subtotals" => Some(if number { "value" } else { "group" }),
             "tafqit" | "vatColumns" => number.then_some("column"),
             "merge" => Some("first"),
             _ => None,
