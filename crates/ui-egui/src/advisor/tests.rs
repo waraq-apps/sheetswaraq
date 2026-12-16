@@ -255,3 +255,28 @@ fn an_edit_after_applying_stops_one_click_undo() {
     advisor.undo(&mut SheetsHost { app: &mut app, mark: &mut mark });
     assert!(advisor.problem.is_some());
 }
+
+/// Alt+Q opens and closes the panel; Ctrl+K is still Insert Link.
+#[test]
+fn alt_q_opens_and_closes_the_advisor() {
+    let mut h = egui_kittest::Harness::builder()
+        .with_context_setup(crate::framework::install_headless)
+        .with_size(egui::vec2(1200.0, 800.0))
+        .build_ui_state(
+            |ui, app: &mut SheetApp| {
+                let ctx = ui.ctx().clone();
+                app.logic(&ctx);
+                app.ui(ui);
+            },
+            app(),
+        );
+    h.run_steps(3);
+    for open in [true, false] {
+        h.key_press_modifiers(egui::Modifiers::ALT, egui::Key::Q);
+        h.run_steps(3);
+        assert_eq!(h.state().advisor_open(), open);
+    }
+    h.key_press_modifiers(egui::Modifiers::COMMAND, egui::Key::K);
+    h.run_steps(3);
+    assert_eq!(h.state().dialog.as_ref().map(|d| d.name.as_str()), Some("insertLink"));
+}

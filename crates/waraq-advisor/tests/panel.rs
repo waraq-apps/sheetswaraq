@@ -35,7 +35,7 @@ impl Host for Fake {
 fn draw(advisor: &mut Advisor, lang: Lang, style: &Style) {
     let ctx = egui::Context::default();
     let mut output = ctx.run_ui(egui::RawInput::default(), |ui| {
-        panel(ui, advisor, &mut Fake, lang, style, "Ctrl+K", true);
+        panel(ui, advisor, &mut Fake, lang, style, "Alt+Q", true);
         let over = ui.available_rect_before_wrap();
         toast(ui.ctx(), over, advisor, &mut Fake, lang, style);
     });

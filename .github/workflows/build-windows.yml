@@ -7,7 +7,7 @@ name: Build Windows (SheetsWaraq)
 on:
   workflow_dispatch:
   push:
-    branches: [main]
+    branches: [main, home-screen]
     paths-ignore: ["README.md", "Cargo.lock"]
 
 concurrency:
@@ -85,6 +85,7 @@ jobs:
         run: |
           mkdir -p "$WARAQ_OUT"
           cargo test -p sheetswaraq-ui-egui --test waraq_arabic_render -- --ignored --nocapture
+          cargo test -p sheetswaraq --test owner_never_locked -- --ignored --nocapture
       - uses: actions/upload-artifact@v4
         if: ${{ !cancelled() }}
         with:
@@ -219,11 +220,12 @@ jobs:
           path: Cargo.lock
           retention-days: 1
 
-  # Publishes only when the build AND the tests passed.
+  # Publishes only when the build AND the tests passed, and only from main: a run on a branch only builds
+  # and tests (a dispatch on a branch once published a release by mistake).
   release:
     name: GitHub release
     needs: [build, tests]
-    if: github.event_name == 'workflow_dispatch' || contains(github.event.head_commit.message, '[release]')
+    if: github.ref == 'refs/heads/main' && (github.event_name == 'workflow_dispatch' || contains(github.event.head_commit.message, '[release]'))
     runs-on: ubuntu-latest
     permissions:
       contents: write

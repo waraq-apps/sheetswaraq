@@ -15,6 +15,8 @@ use std::sync::{Arc, Mutex, PoisonError};
 use egui::{Align2, Color32, Key, Modifiers, Rect, RichText, Sense, Stroke, StrokeKind, Ui, pos2, vec2};
 use serde_json::{Value as Json, json};
 
+use sheetswaraq_engine::core::CellRef;
+
 use crate::SheetApp;
 use crate::i18n::{self, Language};
 use crate::icons::{self, Icon};
@@ -28,8 +30,8 @@ use print::print;
 
 /// Width of the navigation column.
 const NAV_W: f32 = 196.0;
-/// Width of the content column (pages are left-aligned like a document, not stretched).
-const CONTENT_W: f32 = 760.0;
+/// Widest the content column grows on a large window.
+const CONTENT_W: f32 = 1200.0;
 
 /// A Backstage page.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -153,6 +155,10 @@ pub struct Backstage {
     pub save_format: &'static str,
     /// Home and Open: when the recent workbooks were last changed.
     recent: RecentFiles,
+    /// Home and Open: the text the recent list is filtered by.
+    search: String,
+    /// Home and Open: show the pinned workbooks instead of the recent ones.
+    pinned_tab: bool,
 }
 
 /// Save As file types: (extension, label). The first is the workbook itself; the others are
@@ -172,6 +178,8 @@ impl Backstage {
             preview: None,
             save_format: "xlsx",
             recent: RecentFiles::default(),
+            search: String::new(),
+            pinned_tab: false,
         }
     }
 }
@@ -187,6 +195,9 @@ struct Outcome {
 pub fn show(app: &mut SheetApp, ui: &mut Ui) {
     let Some(mut bs) = app.backstage.take() else { return };
     let ctx = ui.ctx().clone();
+    if app.session.active().is_none() && matches!(bs.page, Page::Info | Page::SaveAs | Page::Print | Page::Export) {
+        bs.page = Page::Home;
+    }
     // Esc inside a text field leaves the field; it closes the view only from outside one.
     let typing = bs.text_edit_focused;
     let t = Tokens::get(&ctx);
@@ -209,27 +220,37 @@ pub fn show(app: &mut SheetApp, ui: &mut Ui) {
                     out.page = Some(page);
                 }
             }
-            nav_separator(ui, nav_text);
-            if nav_item(ui, Page::Info.icon(), lang.tr("Info"), bs.page == Page::Info, nav_text, nav_sel).clicked() {
-                out.page = Some(Page::Info);
-            }
-            if nav_item(ui, Icon::Save, lang.tr("Save"), false, nav_text, nav_sel).clicked() {
-                save(app, &mut out);
-            }
-            for page in [Page::SaveAs, Page::Print, Page::Export] {
-                if nav_item(ui, page.icon(), lang.tr(page.label()), bs.page == page, nav_text, nav_sel).clicked() {
-                    out.page = Some(page);
+            // What needs an open workbook is left out when there is none.
+            if app.session.active().is_some() {
+                nav_separator(ui, nav_text);
+                if nav_item(ui, Page::Info.icon(), lang.tr("Info"), bs.page == Page::Info, nav_text, nav_sel).clicked() {
+                    out.page = Some(Page::Info);
+                }
+                if nav_item(ui, Icon::Save, lang.tr("Save"), false, nav_text, nav_sel).clicked() {
+                    save(app, &mut out);
+                }
+                for page in [Page::SaveAs, Page::Print, Page::Export] {
+                    if nav_item(ui, page.icon(), lang.tr(page.label()), bs.page == page, nav_text, nav_sel).clicked() {
+                        out.page = Some(page);
+                    }
+                }
+                if nav_item(ui, Icon::Close, lang.tr("Close"), false, nav_text, nav_sel).clicked() {
+                    // A cell still being edited is part of the workbook; Close keeps the unsaved prompt.
+                    if app.commit_edit(0, 0, false, false) {
+                        app.run_or_alert("file.close", json!({}));
+                        out.close = true;
+                    }
                 }
             }
-            if nav_item(ui, Icon::Close, lang.tr("Close"), false, nav_text, nav_sel).clicked() {
-                // A cell still being edited is part of the workbook; Close keeps the unsaved prompt.
-                if app.commit_edit(0, 0, false, false) {
-                    app.run_or_alert("file.close", json!({}));
+            // Bottom up: Account, Options, About, then the other Waraq programs.
+            ui.with_layout(egui::Layout::bottom_up(egui::Align::Min), |ui| {
+                if nav_item(ui, Icon::Link, lang.tr("Waraq apps"), false, nav_text, nav_sel).clicked() {
+                    ui.ctx().open_url(egui::OpenUrl::new_tab("https://waraqapps.com"));
+                }
+                if nav_item(ui, Icon::Info, lang.tr("About"), false, nav_text, nav_sel).clicked() {
+                    app.open_dialog("about", json!({}));
                     out.close = true;
                 }
-            }
-            // Bottom up: Account sits just above Options, as in Excel.
-            ui.with_layout(egui::Layout::bottom_up(egui::Align::Min), |ui| {
                 for page in [Page::Options, Page::Account] {
                     if nav_item(ui, page.icon(), lang.tr(page.label()), bs.page == page, nav_text, nav_sel).clicked() {
                         out.page = Some(page);
@@ -237,10 +258,11 @@ pub fn show(app: &mut SheetApp, ui: &mut Ui) {
                 }
             });
         }).inner});
-    egui::CentralPanel::default().frame(egui::Frame::NONE.fill(t.ribbon)).show(ui, |ui| {crate::rtl::scope(ui, |ui| {
+    egui::CentralPanel::default().frame(egui::Frame::NONE.fill(t.grid_bg)).show(ui, |ui| {crate::rtl::scope(ui, |ui| {
         egui::ScrollArea::vertical().auto_shrink([false, false]).show(ui, |ui| {
             egui::Frame::NONE.inner_margin(egui::Margin { left: 44, right: 32, top: 26, bottom: 32 }).show(ui, |ui| {
-                ui.set_max_width(CONTENT_W);
+                // Never wider than the window: rows end at the visible edge.
+                ui.set_max_width(ui.available_width().min(CONTENT_W));
                 ui.label(RichText::new(lang.tr(bs.page.label())).font(theme::ui_font(28.0)).color(t.text));
                 ui.add_space(18.0);
                 match bs.page {
@@ -325,33 +347,84 @@ fn section(ui: &mut Ui, lang: Language, title: &str) {
     ui.add_space(8.0);
 }
 
+/// A label and its value on one row, the label in a column of its own at the starting edge.
+fn field(ui: &mut Ui, label: &str, value: &str) {
+    let t = Tokens::get(ui.ctx());
+    ui.horizontal(|ui| {
+        let shown = ui.label(RichText::new(label).color(t.text_dim));
+        ui.add_space((160.0 - shown.rect.width()).max(12.0));
+        ui.label(value);
+    });
+}
+
 fn dim(ui: &mut Ui, text: &str) {
     let t = Tokens::get(ui.ctx());
     ui.label(RichText::new(text).font(theme::ui_font(12.5)).color(t.text_dim));
 }
 
-/// A new-workbook tile: a small sheet drawn in code over its name.
-fn tile(ui: &mut Ui, label: &str, sample: Option<usize>) -> egui::Response {
+/// Width of a new-workbook tile.
+const TILE_W: f32 = 190.0;
+
+/// The first cells of a template, for its thumbnail.
+#[derive(Debug)]
+struct Preview {
+    rows: Vec<Vec<String>>,
+    rtl: bool,
+}
+
+/// Builds a template once and keeps the first cells of its first sheet.
+fn preview(name: &'static str) -> Option<Arc<Preview>> {
+    static CACHE: Mutex<Vec<(&str, Arc<Preview>)>> = Mutex::new(Vec::new());
+    let mut cache = CACHE.lock().unwrap_or_else(PoisonError::into_inner);
+    if let Some((_, p)) = cache.iter().find(|(n, _)| *n == name) {
+        return Some(p.clone());
+    }
+    let wb = sheetswaraq_engine::sample::build(name)?;
+    let sheet = wb.sheets.first()?;
+    let at = |r: u32, c: u32| sheetswaraq_engine::display::cell_text(&wb, sheet, CellRef::new(r, c));
+    // The first row and column with something in them.
+    let top = (0..20).find(|r| (0..10).any(|c| !at(*r, c).is_empty()))?;
+    let left = (0..10).find(|c| (top..top + 20).any(|r| !at(r, *c).is_empty()))?;
+    let rows = (top..top + 8).map(|r| (left..left + 5).map(|c| at(r, c)).collect()).collect();
+    let p = Arc::new(Preview { rows, rtl: sheet.right_to_left });
+    cache.push((name, p.clone()));
+    Some(p)
+}
+
+/// A new-workbook tile: the template's first cells (an empty grid for a blank book) over its name.
+fn tile(ui: &mut Ui, label: &str, sample: Option<&'static str>) -> egui::Response {
     let t = Tokens::get(ui.ctx());
-    let (rect, resp) = ui.allocate_exact_size(vec2(150.0, 140.0), Sense::click());
+    let (rect, resp) = ui.allocate_exact_size(vec2(TILE_W, 166.0), Sense::click());
     resp.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, true, label));
     let p = ui.painter();
-    let thumb = Rect::from_min_size(rect.min, vec2(rect.width(), 104.0));
+    let thumb = Rect::from_min_size(rect.min, vec2(rect.width(), 128.0));
     p.rect_filled(thumb, 4.0, t.grid_bg);
     let edge = if resp.hovered() { Stroke::new(2.0, t.accent) } else { Stroke::new(1.0, t.ribbon_border) };
-    let inner = thumb.shrink(10.0);
-    let (rows, cols) = (7, 4);
+    let inner = thumb.shrink(8.0);
+    let (rows, cols) = (8, 5);
     let (rh, cw) = (inner.height() / rows as f32, inner.width() / cols as f32);
-    if let Some(i) = sample {
-        // A header band and a few "values" so each sample reads differently from a blank book.
-        p.rect_filled(Rect::from_min_size(inner.min, vec2(inner.width(), rh)), 0.0, t.accent_soft);
-        for r in 1..rows {
-            let len = ((r * (i + 2) * 7 + i * 3) % 10) as f32 / 10.0;
-            let bar = Rect::from_min_size(
-                pos2(inner.left() + cw + 3.0, inner.top() + r as f32 * rh + 3.0),
-                vec2((cw * 3.0 - 6.0) * (0.25 + 0.75 * len), rh - 6.0),
-            );
-            p.rect_filled(bar, 1.0, t.accent.gamma_multiply(0.75));
+    let preview = sample.and_then(preview);
+    let rtl = preview.as_ref().map_or(crate::rtl::on(ui.ctx()), |p| p.rtl);
+    // Column `c` of the sheet, mirrored when the sheet is.
+    let column = |c: usize| if rtl { inner.right() - (c + 1) as f32 * cw } else { inner.left() + c as f32 * cw };
+    let p = ui.painter();
+    if let Some(preview) = &preview {
+        // The header is the first row that fills at least three columns.
+        let header = preview.rows.iter().position(|r| r.iter().filter(|v| !v.is_empty()).count() >= 3);
+        if let Some(h) = header {
+            p.rect_filled(Rect::from_min_size(pos2(inner.left(), inner.top() + h as f32 * rh), vec2(inner.width(), rh)), 0.0, t.accent_soft);
+        }
+        for (r, row) in preview.rows.iter().enumerate() {
+            for (c, value) in row.iter().enumerate().filter(|(_, v)| !v.is_empty()) {
+                let cell = Rect::from_min_size(pos2(column(c), inner.top() + r as f32 * rh), vec2(cw, rh));
+                // A title (alone in its row) may run over its neighbours; other cells keep to their own.
+                let alone = row.iter().filter(|v| !v.is_empty()).count() == 1;
+                let clip = if alone { inner } else { cell.shrink(1.0) };
+                let (x, align) = if rtl { (cell.right() - 2.0, Align2::RIGHT_CENTER) } else { (cell.left() + 2.0, Align2::LEFT_CENTER) };
+                let short: String = value.chars().take(if alone { 40 } else { 9 }).collect();
+                let size = if alone { 9.5 } else { 7.5 };
+                p.with_clip_rect(clip.intersect(p.clip_rect())).text(pos2(x, cell.center().y), align, short, theme::ui_font(size), t.text);
+            }
         }
     }
     for r in 0..=rows {
@@ -363,13 +436,19 @@ fn tile(ui: &mut Ui, label: &str, sample: Option<usize>) -> egui::Response {
         p.line_segment([pos2(x, inner.top()), pos2(x, inner.bottom())], Stroke::new(1.0, t.gridline));
     }
     p.rect_stroke(thumb, 4.0, edge, StrokeKind::Inside);
-    let galley = p.layout(label.to_string(), theme::ui_font(12.5), t.text, rect.width());
-    p.galley(pos2(rect.left(), thumb.bottom() + 6.0), galley, t.text);
+    let galley = p.layout(label.to_string(), theme::ui_font(13.0), t.text, rect.width());
+    let x = if crate::rtl::on(ui.ctx()) { rect.right() - galley.size().x } else { rect.left() };
+    p.galley(pos2(x, thumb.bottom() + 8.0), galley, t.text);
     resp
 }
 
-/// Blank workbook and the built-in samples.
-fn new_tiles(app: &mut SheetApp, ui: &mut Ui, out: &mut Outcome) {
+/// The templates offered in this language: Arabic ones for an Arabic interface.
+fn templates(lang: Language) -> &'static [(&'static str, &'static str)] {
+    if lang == Language::Ar { sheetswaraq_engine::sample::SAMPLES_AR } else { sheetswaraq_engine::sample::SAMPLES }
+}
+
+/// Blank workbook and the built-in templates (at most `limit` of them).
+fn new_tiles(app: &mut SheetApp, ui: &mut Ui, out: &mut Outcome, limit: usize) {
     let lang = app.ui.language;
     ui.horizontal_wrapped(|ui| {
         ui.spacing_mut().item_spacing = vec2(18.0, 14.0);
@@ -377,8 +456,8 @@ fn new_tiles(app: &mut SheetApp, ui: &mut Ui, out: &mut Outcome) {
             app.run_or_alert("file.new", json!({}));
             out.close = true;
         }
-        for (i, (name, title)) in sheetswaraq_engine::sample::SAMPLES.iter().enumerate() {
-            if tile(ui, title, Some(i)).clicked() {
+        for (name, title) in templates(lang).iter().take(limit) {
+            if tile(ui, lang.tr(title), Some(name)).clicked() {
                 app.run_or_alert("file.new", json!({"sample": name}));
                 out.close = true;
             }
@@ -397,55 +476,120 @@ fn split_path(path: &str) -> (String, String) {
 /// Width of the column that tells when a recent workbook was last changed.
 const MODIFIED_W: f32 = 150.0;
 
-/// Recent workbooks, newest first, each with when it was last changed. Opening one is the user's
-/// explicit choice.
-fn recent_list(app: &mut SheetApp, ui: &mut Ui, bs: &mut Backstage, out: &mut Outcome, limit: usize) {
+/// A pin drawn in code: a head on a needle, filled when the workbook is pinned.
+fn pin_mark(p: &egui::Painter, c: egui::Pos2, filled: bool, color: Color32) {
+    let head = pos2(c.x, c.y - 3.0);
+    if filled {
+        p.circle_filled(head, 4.5, color);
+    } else {
+        p.circle_stroke(head, 4.0, Stroke::new(1.3, color));
+    }
+    p.line_segment([pos2(c.x - 5.0, c.y + 2.0), pos2(c.x + 5.0, c.y + 2.0)], Stroke::new(1.3, color));
+    p.line_segment([pos2(c.x, c.y + 2.0), pos2(c.x, c.y + 8.0)], Stroke::new(1.3, color));
+}
+
+/// The Recent and Pinned tabs and the search box above the list.
+fn recent_header(app: &mut SheetApp, ui: &mut Ui, bs: &mut Backstage) {
     let t = Tokens::get(ui.ctx());
     let lang = app.ui.language;
-    if app.ui.recent.is_empty() {
-        dim(ui, lang.tr("No recent workbooks yet."));
+    ui.horizontal(|ui| {
+        for (pinned, label) in [(false, "Recent"), (true, "Pinned")] {
+            let color = if bs.pinned_tab == pinned { t.accent } else { t.text_dim };
+            let tab = ui.add(egui::Button::new(RichText::new(lang.tr(label)).font(theme::ui_bold(15.0)).color(color)).frame(false));
+            if tab.clicked() {
+                bs.pinned_tab = pinned;
+            }
+            if bs.pinned_tab == pinned {
+                let y = tab.rect.bottom() + 3.0;
+                ui.painter().line_segment([pos2(tab.rect.left(), y), pos2(tab.rect.right(), y)], Stroke::new(2.0, t.accent));
+            }
+            ui.add_space(14.0);
+        }
+        ui.add_space(16.0);
+        let align = if crate::rtl::on(ui.ctx()) { egui::Align::Max } else { egui::Align::Min };
+        ui.add(egui::TextEdit::singleline(&mut bs.search).hint_text(lang.tr("Search")).horizontal_align(align).desired_width(240.0));
+    });
+    ui.add_space(12.0);
+}
+
+/// Recent (or pinned) workbooks, newest first, each with its folder, when it was last changed, a
+/// pin and a remove button. Opening one is the user's explicit choice.
+fn recent_list(app: &mut SheetApp, ui: &mut Ui, bs: &mut Backstage, out: &mut Outcome, limit: usize) {
+    recent_header(app, ui, bs);
+    let t = Tokens::get(ui.ctx());
+    let lang = app.ui.language;
+    let rtl = crate::rtl::on(ui.ctx());
+    let needle = bs.search.trim().to_lowercase();
+    let list = if bs.pinned_tab { &app.ui.pinned } else { &app.ui.recent };
+    let shown: Vec<String> = list.iter().filter(|p| needle.is_empty() || split_path(p).0.to_lowercase().contains(&needle)).take(limit).cloned().collect();
+    if shown.is_empty() {
+        let text = if !needle.is_empty() {
+            "No workbook matches the search."
+        } else if bs.pinned_tab {
+            "No pinned workbooks yet."
+        } else {
+            "No recent workbooks yet."
+        };
+        dim(ui, lang.tr(text));
         return;
     }
     let width = ui.available_width().min(CONTENT_W);
     // What the file system has said so far; the rest arrives in later frames (see `RecentFiles`).
-    let known = bs.recent.known(ui.ctx(), &app.ui.recent);
+    let mut every = app.ui.recent.clone();
+    every.extend(app.ui.pinned.iter().filter(|p| !app.ui.recent.contains(p)).cloned());
+    let known = bs.recent.known(ui.ctx(), &every);
     // The web build has no files to ask about, and a narrow window leaves the names their room.
     let modified_w = if cfg!(target_arch = "wasm32") || width < 420.0 { 0.0 } else { MODIFIED_W };
-    if modified_w > 0.0 {
-        let (head, _) = ui.allocate_exact_size(vec2(width, 20.0), Sense::hover());
-        ui.painter().text(
-            pos2(head.right() - modified_w, head.center().y),
-            Align2::LEFT_CENTER,
-            lang.tr("Modified"),
-            theme::ui_font(11.5),
-            t.text_dim,
-        );
-    }
     let now = crate::now_ms() / 1000.0;
-    for path in app.ui.recent.iter().take(limit).cloned().collect::<Vec<_>>() {
+    for path in shown {
         let (name, folder) = split_path(&path);
-        let (rect, resp) = ui.allocate_exact_size(vec2(width, 44.0), Sense::click());
+        let (rect, resp) = ui.allocate_exact_size(vec2(width, 46.0), Sense::click());
         resp.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, true, &name));
+        // A distance `d` from the row's start edge (the right one in Arabic).
+        let x = |d: f32| if rtl { rect.right() - d } else { rect.left() + d };
+        let align = if rtl { Align2::RIGHT_CENTER } else { Align2::LEFT_CENTER };
+        let missing = matches!(known.get(&path), Some(Modified::Unknown));
+        let pinned = app.ui.pinned.contains(&path);
+        let button = |d: f32| Rect::from_center_size(pos2(x(width - d), rect.center().y), vec2(28.0, 28.0));
+        let (remove_rect, pin_rect) = (button(18.0), button(50.0));
+        let remove = ui.interact(remove_rect, resp.id.with(("remove", &path)), Sense::click());
+        remove.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, true, lang.tr("Remove from list")));
+        let pin = ui.interact(pin_rect, resp.id.with(("pin", &path)), Sense::click());
+        pin.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, true, lang.tr(if pinned { "Unpin" } else { "Pin" })));
         let p = ui.painter();
-        if resp.hovered() {
+        if resp.hovered() || remove.hovered() || pin.hovered() {
             p.rect_filled(rect, 4.0, t.hover);
         }
-        icons::paint(p, Rect::from_center_size(pos2(rect.left() + 20.0, rect.center().y), vec2(20.0, 20.0)), Icon::Book, t.text);
-        // A long name or folder stops short of the column instead of running under it.
-        let room = if modified_w > 0.0 { rect.right() - modified_w - 14.0 } else { rect.right() };
-        let text = p.with_clip_rect(Rect::from_min_max(rect.min, pos2(room, rect.bottom())).intersect(p.clip_rect()));
-        text.text(pos2(rect.left() + 42.0, rect.center().y - 8.0), Align2::LEFT_CENTER, &name, theme::ui_font(13.5), t.text);
-        text.text(pos2(rect.left() + 42.0, rect.center().y + 9.0), Align2::LEFT_CENTER, &folder, theme::ui_font(11.5), t.text_dim);
+        let ink = if missing { t.text_disabled } else { t.text };
+        icons::paint(p, Rect::from_center_size(pos2(x(20.0), rect.center().y), vec2(20.0, 20.0)), Icon::Book, if missing { ink } else { t.accent });
+        // A long name or folder stops short of the columns at the other end.
+        let room = width - 72.0 - modified_w;
+        let clip = Rect::from_x_y_ranges(if rtl { x(room)..=rect.right() } else { rect.left()..=x(room) }, rect.y_range());
+        let text = p.with_clip_rect(clip.intersect(p.clip_rect()));
+        text.text(pos2(x(42.0), rect.center().y - 8.0), align, &name, theme::ui_font(13.5), ink);
+        text.text(pos2(x(42.0), rect.center().y + 10.0), align, &folder, theme::ui_font(11.5), t.text_dim);
         if modified_w > 0.0 {
             let (words, color) = match known.get(&path) {
                 Some(Modified::At(seconds)) => (age(lang, now - seconds), t.text_dim),
-                Some(Modified::Unknown) => (lang.tr("Not available").to_string(), t.text_disabled),
+                Some(Modified::Unknown) => (lang.tr("Not found").to_string(), t.text_disabled),
                 None => (String::new(), t.text_dim),
             };
-            p.text(pos2(rect.right() - modified_w, rect.center().y), Align2::LEFT_CENTER, words, theme::ui_font(12.0), color);
+            p.text(pos2(x(width - 72.0 - modified_w), rect.center().y), align, words, theme::ui_font(12.0), color);
         }
-        let resp = resp.on_hover_text(&path);
-        if resp.clicked() {
+        pin_mark(p, pin_rect.center(), pinned, if pinned { t.accent } else { t.text_dim });
+        icons::paint(p, Rect::from_center_size(remove_rect.center(), vec2(12.0, 12.0)), Icon::Close, t.text_dim);
+        if pin.clicked() {
+            if pinned {
+                app.ui.pinned.retain(|q| q != &path);
+            } else {
+                app.ui.pinned.insert(0, path.clone());
+            }
+        } else if remove.clicked() {
+            app.ui.pinned.retain(|q| q != &path);
+            if !bs.pinned_tab {
+                app.ui.recent.retain(|q| q != &path);
+            }
+        } else if resp.on_hover_text(&path).clicked() && !missing {
             app.open_path(&path);
             if app.session.active().and_then(|d| d.path.as_deref()) == Some(path.as_str()) {
                 out.close = true;
@@ -581,11 +725,15 @@ fn square_button(ui: &mut Ui, icon: Icon, label: &str) -> egui::Response {
 fn home(app: &mut SheetApp, ui: &mut Ui, bs: &mut Backstage, out: &mut Outcome) {
     let lang = app.ui.language;
     section(ui, lang, "New");
-    new_tiles(app, ui, out);
+    new_tiles(app, ui, out, 3);
+    ui.add_space(6.0);
+    if ui.link(lang.tr("More templates")).clicked() {
+        out.page = Some(Page::New);
+    }
     ui.add_space(22.0);
-    section(ui, lang, "Recent");
+    let count = app.ui.recent.len();
     recent_list(app, ui, bs, out, 8);
-    if app.ui.recent.len() > 8 {
+    if count > 8 {
         ui.add_space(6.0);
         if ui.link(lang.tr("More workbooks")).clicked() {
             out.page = Some(Page::Open);
@@ -594,7 +742,7 @@ fn home(app: &mut SheetApp, ui: &mut Ui, bs: &mut Backstage, out: &mut Outcome) 
 }
 
 fn new_page(app: &mut SheetApp, ui: &mut Ui, out: &mut Outcome) {
-    new_tiles(app, ui, out);
+    new_tiles(app, ui, out, usize::MAX);
 }
 
 fn open_page(app: &mut SheetApp, ui: &mut Ui, bs: &mut Backstage, out: &mut Outcome) {
@@ -608,7 +756,6 @@ fn open_page(app: &mut SheetApp, ui: &mut Ui, bs: &mut Backstage, out: &mut Outc
         }
     }
     ui.add_space(22.0);
-    section(ui, lang, "Recent");
     recent_list(app, ui, bs, out, usize::MAX);
 }
 
@@ -825,18 +972,39 @@ pub fn export_as(app: &mut SheetApp, fmt: &str) -> bool {
 fn account(app: &mut SheetApp, ui: &mut Ui) {
     let t = Tokens::get(ui.ctx());
     let lang = app.ui.language;
+    if let Some(l) = app.licence.clone() {
+        section(ui, lang, "Account");
+            let unknown = lang.tr("Not signed in").to_string();
+            let days = if l.owner {
+                lang.tr("Unlimited").to_string()
+            } else {
+                match (l.days_left, &l.end) {
+                    (Some(n), Some(end)) => format!("{n}  ({end})"),
+                    (Some(n), None) => n.to_string(),
+                    (None, _) if l.signed_in => lang.tr("Unlimited").to_string(),
+                    _ => "—".to_string(),
+                }
+            };
+            for (label, value) in [
+                ("Name", if l.signed_in { l.name.clone() } else { unknown.clone() }),
+                ("E-mail", if l.signed_in { l.email.clone() } else { unknown.clone() }),
+                ("Days left", days),
+            ] {
+                field(ui, lang.tr(label), &value);
+            }
+        ui.add_space(10.0);
+        if ui.button(lang.tr(if l.signed_in { "Sign out" } else { "Sign in" })).clicked() {
+            // The licence window signs in, and asks before signing out.
+            app.licence_requested = true;
+        }
+        ui.add_space(18.0);
+    }
     section(ui, lang, "Product Information");
     ui.label(RichText::new(lang.tr(crate::channel::name())).font(theme::ui_bold(16.0)).color(t.text));
     ui.add_space(8.0);
-    egui::Grid::new("backstage_account").num_columns(2).spacing(vec2(18.0, 8.0)).show(ui, |ui| {
-        for (label, value) in
-            [("Version", crate::channel::version().to_string()), ("Platform", platform()), ("Licence", env!("CARGO_PKG_LICENSE").to_string())]
-        {
-            ui.label(RichText::new(lang.tr(label)).color(t.text_dim));
-            ui.label(value);
-            ui.end_row();
-        }
-    });
+    for (label, value) in [("Version", crate::channel::version().to_string()), ("Platform", platform()), ("Licence", env!("CARGO_PKG_LICENSE").to_string())] {
+        field(ui, lang.tr(label), &value);
+    }
     ui.add_space(18.0);
     ui.horizontal(|ui| {
         if square_button(ui, Icon::Info, lang.tr("About SheetsWaraq")).clicked() {

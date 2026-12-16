@@ -17,6 +17,10 @@ impl SheetApp {
             && self.grid.renaming_tab.is_none()
             && (before.is_some() || !egui::Popup::is_any_open(ctx));
         let actions = self.keytips.process(ctx, enabled);
+        // «المستشار». After the key tips, which give up on an Alt chord they don't know and leave it.
+        if ctx.input_mut(|i| i.consume_key(egui::Modifiers::ALT, egui::Key::Q)) {
+            self.toggle_advisor();
+        }
         // Backing out of F to the tab letters, or finishing an F sequence, closes the File view
         // that Alt, F opened: the command runs on the sheet, as it did without the view.
         if self.backstage.is_some() && before.is_some() && (self.keytips.prefix() == Some("") || !actions.is_empty()) {

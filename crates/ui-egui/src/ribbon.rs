@@ -163,6 +163,10 @@ pub fn show(app: &mut SheetApp, ui: &mut Ui) {
                 let scroll = area.show(ui, |ui| {
                     let groups = |ui: &mut Ui| {
                         ui.spacing_mut().item_spacing = vec2(2.0, 2.0);
+                        // Editing is greyed while the licence has ended; View only looks.
+                        if app.locked && app.ui.ribbon_tab != "View" {
+                            ui.disable();
+                        }
                         match app.ui.ribbon_tab.as_str() {
                             "Home" => home(app, ui),
                             "Insert" => insert(app, ui),

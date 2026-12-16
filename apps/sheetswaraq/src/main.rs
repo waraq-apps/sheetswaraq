@@ -53,8 +53,8 @@ struct App {
     nightly: nightly_session::Shared,
     /// Whether this window already told the user the previous session did not finish.
     nightly_notice_shown: bool,
-    /// The licence lock: the screens for signing in and an ended plan, and read-only mode.
-    gate: waraq_licence::ui::Gate,
+    /// «يتوفر إصدار جديد»: a newer version on waraqapps.com, checked once a day in the background; the Hub installs it.
+    update_bar: waraq_update_notice::ui::UpdateBar,
 }
 
 impl eframe::App for App {
@@ -92,13 +92,26 @@ impl eframe::App for App {
         sheetswaraq_ui_egui::framework::before_ui(ui.ctx(), &*frame);
         ARABIC.store(self.app.ui.language == sheetswaraq_ui_egui::i18n::Language::Ar, std::sync::atomic::Ordering::Relaxed);
         let lang = if self.app.ui.language == sheetswaraq_ui_egui::i18n::Language::Ar { waraq_licence::ui::Lang::Ar } else { waraq_licence::ui::Lang::En };
-        if self.app.take_licence_request() {
-            self.gate.open_account();
+        let open_account = self.app.take_licence_request();
+        if let Some(gate) = &mut self.app.gate {
+            if open_account {
+                gate.open_account();
+            }
+            if gate.show(ui, lang) == waraq_licence::ui::Access::Blocked {
+                return; // the gate drew its own screen
+            }
+            self.app.locked = gate.is_read_only();
+            let status = gate.status();
+            self.app.licence = Some(sheetswaraq_ui_egui::LicenceSummary {
+                name: status.name.clone(),
+                email: status.email.clone(),
+                signed_in: status.signed_in(),
+                owner: status.owner,
+                days_left: status.days_left,
+                end: status.end.clone(),
+            });
         }
-        if self.gate.show(ui, lang) == waraq_licence::ui::Access::Blocked {
-            return; // the gate drew its own screen
-        }
-        self.app.locked = !self.gate.can_edit();
+        let _ = self.update_bar.show(ui, lang);
         let windows = &mut self.windows;
         self.app.with_agent_input(|app| windows.show(app, ui));
     }
@@ -712,6 +725,14 @@ fn main() -> eframe::Result<()> {
                 } else if !nightly && prefs_enabled() && config_dir().is_some() {
                     app.agents = Some(agents_for(&cc.egui_ctx, true));
                 }
+                let mut name = waraq_licence::ui::AppName::new("SheetsWaraq", "جداول ورق");
+                if let Some(i) = icon() {
+                    name = name.with_icon(i.rgba, i.width, i.height);
+                }
+                let mut gate = waraq_licence::ui::Gate::start(waraq_licence::Config::new("sheets", env!("CARGO_PKG_VERSION")), name);
+                // An ended licence opens on its card.
+                gate.show_expired_card();
+                app.gate = Some(gate);
                 let windows = DocWindows::new(&mut app, window_builder.clone(), DocWindows::platform_quits_with_last_window());
                 Ok(Box::new(App {
                     app,
@@ -722,10 +743,7 @@ fn main() -> eframe::Result<()> {
                     apple_events: apple_events.connect(&cc.egui_ctx),
                     nightly: session_watch.clone(),
                     nightly_notice_shown,
-                    gate: waraq_licence::ui::Gate::start(
-                        waraq_licence::Config::new("sheets", env!("CARGO_PKG_VERSION")),
-                        waraq_licence::ui::AppName::new("SheetsWaraq", "جداول ورق"),
-                    ),
+                    update_bar: waraq_update_notice::ui::UpdateBar::for_program("sheets", env!("CARGO_PKG_VERSION"), &cc.egui_ctx),
                 }))
             }),
         )

@@ -40,11 +40,30 @@ def known_commands():
     return set(re.findall(r'"((?:analysis|cell|chart|data|edit|file|formulas|home|insert|pageLayout|pivot|range|review|sheet|table|view|slicer|ui)\.[A-Za-z0-9]+)"', text))
 
 
+# Rules of law written from memory and not yet checked against the current regulations: explained,
+# never calculated, until someone has verified them.
+UNVERIFIED = ("gratuity", "gosi_employee", "leave_balance_value", "hr_leave_balance", "sh_invoice_vat", "ac_gosi_payroll",
+              "ac_withholding_tax", "ac_zakat_base", "ac_zakat_nisab_personal")
+NOTE = {"ar": "ما أحسبها لك: قواعدها نظامية ولم نتحقق منها على الأنظمة الحالية بعد. خذ النسب والشروط من الجهة الرسمية، ثم اكتبها في خلايا وابن المعادلة عليها.",
+        "en": "I don't calculate this yet: its rules are set by regulation and have not been checked against the current ones. Take the rates and conditions from the official source, put them in cells and build the formula on them."}
+
+
+def hold_back(actions):
+    missing = set(UNVERIFIED) - {a["id"] for a in actions}
+    if missing:
+        sys.exit("unknown unverified ids: %s" % missing)
+    for a in actions:
+        if a["id"] in UNVERIFIED:
+            a["planned"] = True
+            a["run"] = {"guide": {"ar": [NOTE["ar"]], "en": [NOTE["en"]]}}
+
+
 def main():
     for a in base.ACTIONS:
         a["core"] = True
     add_personas(sys.argv[1])
     add_concepts(base.ACTIONS)
+    hold_back(base.ACTIONS)
     commands, problems, seen = known_commands(), [], set()
     for a in base.ACTIONS:
         if a["id"] in seen:

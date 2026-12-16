@@ -49,17 +49,15 @@ fn existing_external_and_internal_links_prefill_their_fields() {
     }
 }
 
-/// Ctrl+K is the advisor's in SheetsWaraq; links are edited from the Insert tab and cell menu.
+/// The keyboard entry point shares the prefilled form rather than resetting the address.
 #[test]
-fn ctrl_k_opens_and_closes_the_advisor() {
+fn ctrl_k_opens_the_existing_link_for_editing() {
     let mut h = linked_harness("Original label", "https://example.org/original");
     h.key_press_modifiers(egui::Modifiers::COMMAND, egui::Key::K);
     h.run_steps(3);
-    assert!(h.state().dialog.is_none());
-    assert!(h.state().advisor_open());
-    h.key_press_modifiers(egui::Modifiers::COMMAND, egui::Key::K);
-    h.run_steps(3);
-    assert!(!h.state().advisor_open());
+    let dialog = h.state().dialog.as_ref().unwrap();
+    assert_eq!(dialog.name, "insertLink");
+    assert_eq!(dialog.values["target"], "https://example.org/original");
 }
 
 /// Both the OK button and automation confirmation update one link and undo in one step.

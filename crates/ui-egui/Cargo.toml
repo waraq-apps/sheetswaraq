@@ -48,6 +48,10 @@ sheetswaraq-xlsx = { workspace = true, features = ["test-support"] }
 
 [target.'cfg(not(target_arch = "wasm32"))'.dependencies]
 waraq-update = { workspace = true }
+# The licence lock: its notice bar, one last save and the licence-ended state live inside the app.
+waraq-licence = { git = "https://github.com/waraq-apps/waraq-licence", tag = "v1.1.0", features = ["ui"] }
+# Help ▸ Check for Updates asks waraqapps.com through it (waraq-libs crates/update-notice), with the Hub's identity.
+waraq-update-notice = { git = "https://github.com/waraq-apps/waraq-libs", tag = "v1.0.3-update-notice", default-features = false }
 # Agents in the open window (`agents`): the Waraq Hub's switch, the link host with its
 # control server, and the Agents page of File › Options.
 waraq-automation = { workspace = true, features = ["agents", "ui"] }

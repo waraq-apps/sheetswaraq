@@ -36,7 +36,7 @@ struct Mark {
 }
 
 impl SheetApp {
-    /// Opens or closes the advisor (the «المستشار» button and Ctrl+K).
+    /// Opens or closes the advisor (the «المستشار» button and Alt+Q).
     pub fn toggle_advisor(&mut self) {
         self.advisor.open = !self.advisor.open;
         self.advisor.focus = self.advisor.open;
@@ -144,6 +144,11 @@ fn run(app: &mut SheetApp, steps: &[Json]) -> Result<(), L> {
     Ok(())
 }
 
+/// As Office's own «tell me» box; Ctrl+K stays Insert Link.
+fn shortcut_name(ctx: &egui::Context) -> &'static str {
+    if ctx.os() == egui::os::OperatingSystem::Mac { "⌥Q" } else { "Alt+Q" }
+}
+
 /// The «المستشار» button at the end of the ribbon's tab row.
 pub(crate) fn tab_button(app: &mut SheetApp, ui: &mut egui::Ui) {
     let t = Tokens::get(ui.ctx());
@@ -151,7 +156,7 @@ pub(crate) fn tab_button(app: &mut SheetApp, ui: &mut egui::Ui) {
     let open = app.advisor.open;
     let text = egui::RichText::new(label).font(if open { theme::ui_bold(13.5) } else { theme::ui_font(13.5) }).color(t.accent);
     ui.add_space(10.0);
-    let tip = if ui.ctx().os() == egui::os::OperatingSystem::Mac { "⌘K" } else { "Ctrl+K" };
+    let tip = shortcut_name(ui.ctx());
     if ui.add(egui::Button::new(text).stroke(egui::Stroke::new(1.0, t.accent)).corner_radius(6.0).selected(open)).on_hover_text(tip).clicked() {
         app.toggle_advisor();
     }
@@ -159,12 +164,6 @@ pub(crate) fn tab_button(app: &mut SheetApp, ui: &mut egui::Ui) {
 
 pub(crate) fn show(app: &mut SheetApp, ui: &mut egui::Ui) {
     if !app.advisor.open {
-        return;
-    }
-    // Ctrl+K also closes it while its own text box has the keyboard. Taken here so that neither
-    // the box nor the grid sees the key.
-    if ui.input_mut(|i| i.consume_key(egui::Modifiers::COMMAND, egui::Key::K)) {
-        app.advisor.open = false;
         return;
     }
     let lang = if crate::rtl::on(ui.ctx()) { Lang::Ar } else { Lang::En };
@@ -175,7 +174,7 @@ pub(crate) fn show(app: &mut SheetApp, ui: &mut egui::Ui) {
     let mut state = std::mem::take(&mut app.advisor);
     let focus = std::mem::take(&mut state.focus);
     let frame = egui::Frame::NONE.fill(style.panel).inner_margin(12);
-    let shortcut = if ui.ctx().os() == egui::os::OperatingSystem::Mac { "⌘K" } else { "Ctrl+K" };
+    let shortcut = shortcut_name(ui.ctx());
     let events = panel
         .default_size(320.0)
         .max_size(max)

@@ -87,6 +87,23 @@ fn waraq_arabic_interface_screens() {
     h.state_mut().session.execute("view.freezePanes", json!({"cell": null})).ok();
     h.state_mut().session.execute("view.unfreezePanes", json!({})).ok();
     h.run_steps(4);
+    // Something to show on the Home page: two recent workbooks (one gone) and a pinned one, and
+    // the account of a signed-in subscriber.
+    let dir = std::env::temp_dir().join("waraq-home-shots");
+    std::fs::create_dir_all(&dir).unwrap();
+    let there = dir.join("تقرير المبيعات.xlsx").to_string_lossy().into_owned();
+    std::fs::write(&there, b"not a workbook").unwrap();
+    let gone = dir.join("خطة قديمة.xlsx").to_string_lossy().into_owned();
+    h.state_mut().ui.recent = vec![there.clone(), gone];
+    h.state_mut().ui.pinned = vec![there];
+    h.state_mut().licence = Some(sheetswaraq_ui_egui::LicenceSummary {
+        name: "مستخدم تجريبي".into(),
+        email: "user@example.com".into(),
+        signed_in: true,
+        owner: false,
+        days_left: Some(23),
+        end: Some("2027-01-08".into()),
+    });
     for (name, id, params) in [
         ("ui-insert", "ui.ribbonTab", json!({"tab": "Insert"})),
         ("ui-page-layout", "ui.ribbonTab", json!({"tab": "Page Layout"})),
@@ -98,10 +115,15 @@ fn waraq_arabic_interface_screens() {
         ("ui-about", "ui.dialog", json!({"name": "about"})),
         ("ui-file-home", "ui.backstage", json!({"page": "home"})),
         ("ui-file-options", "ui.backstage", json!({"page": "options"})),
+        ("ui-file-new", "ui.backstage", json!({"page": "new"})),
+        ("ui-file-account", "ui.backstage", json!({"page": "account"})),
     ] {
         match h.state_mut().run(id, params) {
             Ok(_) => {
                 h.run_steps(8);
+                // The recent list hears from the file system on a thread of its own.
+                std::thread::sleep(std::time::Duration::from_millis(300));
+                h.run_steps(4);
                 shot(&mut h, name);
             }
             Err(e) => println!("SCREEN SKIPPED {name}: {e}"),
