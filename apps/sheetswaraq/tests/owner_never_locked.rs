@@ -137,18 +137,28 @@ fn the_owner_is_never_read_only() {
 fn licence_ended_screens() {
     static CLOCK: AtomicU64 = AtomicU64::new(NOW as u64);
     let out = std::path::PathBuf::from(std::env::var("WARAQ_OUT").expect("WARAQ_OUT"));
+    // The app installs its Arabic fonts in the first pass; the gate draws once they are in.
+    let mut passes = 0;
     let mut h = egui_kittest::Harness::builder()
         .with_context_setup(sheetswaraq_ui_egui::framework::install_headless)
         .with_size(egui::vec2(1400.0, 820.0))
         .wgpu()
         .build_ui_state(
-            |ui, app: &mut SheetApp| {
-                if let Some(gate) = &mut app.gate {
-                    gate.show(ui, waraq_licence::ui::Lang::Ar);
-                    app.locked = gate.is_read_only();
-                }
+            move |ui, app: &mut SheetApp| {
                 let ctx = ui.ctx().clone();
                 app.logic(&ctx);
+                passes += 1;
+                if passes < 4 {
+                    ctx.request_repaint();
+                    return;
+                }
+                if let Some(gate) = &mut app.gate {
+                    let access = gate.show(ui, waraq_licence::ui::Lang::Ar);
+                    app.locked = gate.is_read_only();
+                    if access == waraq_licence::ui::Access::Blocked {
+                        return;
+                    }
+                }
                 app.ui(ui);
             },
             app_with(ended_trial(&CLOCK)),
