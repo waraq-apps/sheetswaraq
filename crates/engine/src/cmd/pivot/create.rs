@@ -100,6 +100,7 @@ pub(super) fn insert_pivot(s: &mut Session, p: &Json) -> Result<Json> {
         return Err(other("The workbook is protected and cannot be changed."));
     }
     let replace = bool_param(p, "replace").unwrap_or(false);
+    let arabic = s.prefs.new_sheets_rtl;
     let rows = field_list(p.get("rows"));
     let columns = field_list(p.get("columns"));
     let values = field_list(p.get("values"));
@@ -116,6 +117,9 @@ pub(super) fn insert_pivot(s: &mut Session, p: &Json) -> Result<Json> {
             }
         };
         let mut pt = PivotTable { id, name: name.clone(), source: source.clone(), anchor, ..Default::default() };
+        if arabic {
+            super::fields::arabic_captions(&mut pt);
+        }
         let add = |pt: &mut PivotTable, list: &[Json], area: &str| -> Result<()> {
             for f in list {
                 match f {
