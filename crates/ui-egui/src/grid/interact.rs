@@ -834,9 +834,13 @@ fn handle_release(app: &mut SheetApp, input: &InteractionInput<'_>) {
                     select_to_pointer(app, geo, sh, wb, p);
                 }
                 format_painter_apply(app);
+                border_tool_apply(app);
             }
             // Whole rows or columns clicked or dragged over by their headers.
-            Drag::Rows(_) | Drag::Cols(_) => format_painter_apply(app),
+            Drag::Rows(_) | Drag::Cols(_) => {
+                format_painter_apply(app);
+                border_tool_apply(app);
+            }
             // The release may be the first frame to report the pointer's last position.
             drag @ (Drag::PointRows(_) | Drag::PointCols(_)) => {
                 if resp.drag_stopped()
@@ -937,6 +941,21 @@ fn format_painter_apply(app: &mut SheetApp) {
         {
             app.message = Some(("SheetsWaraq".into(), crate::clean_error(&e)));
         }
+    }
+}
+
+/// An armed border tool draws on the cells just clicked or dragged over.
+fn border_tool_apply(app: &mut SheetApp) {
+    if let Some(tool) = app.grid.border_tool
+        && app.editor.is_none()
+    {
+        let preset = match tool {
+            "grid" => "all",
+            "erase" => "none",
+            _ => "outside",
+        };
+        let params = app.border_params(preset);
+        app.run_or_alert("home.borders", params);
     }
 }
 

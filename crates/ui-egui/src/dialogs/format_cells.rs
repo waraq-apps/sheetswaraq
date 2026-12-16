@@ -155,7 +155,34 @@ pub(super) fn format_cells(app: &mut SheetApp, ui: &mut egui::Ui, d: &mut Dialog
         }
         "Border" => {
             use sheetswaraq_engine::model::{BorderLine, BorderStyle};
-            let line = BorderLine { style: BorderStyle::Thin, color: sheetswaraq_engine::model::Color::Auto };
+            // Line Color: the edges already chosen take it, and so do the ones chosen next.
+            let chosen = [st.borders.top, st.borders.bottom, st.borders.left, st.borders.right, st.borders.diag_down, st.borders.diag_up]
+                .into_iter()
+                .find(|l| !l.is_none())
+                .map(|l| l.color);
+            let mut color = d.values.get("lineColor").and_then(|v| v.as_str()).and_then(sheetswaraq_engine::model::Color::from_hex).or(chosen).unwrap_or(sheetswaraq_engine::model::Color::Auto);
+            let colors = app.session.active().map(|doc| doc.wb.theme.colors).unwrap_or_default();
+            let mut picked = None;
+            ui.menu_button(lang.tr("Line Color"), |ui| {
+                if let Some(c) = crate::widgets::color_palette_fixed(ui, &colors, lang.tr("Automatic")) {
+                    picked = Some(c);
+                    ui.close();
+                }
+            });
+            if let Some(c) = picked {
+                color = sheetswaraq_engine::model::Color::from_hex(&c).unwrap_or(sheetswaraq_engine::model::Color::Auto);
+                if c == "none" {
+                    d.values.remove("lineColor");
+                } else {
+                    d.values.insert("lineColor".into(), serde_json::Value::String(c));
+                }
+                for l in [&mut st.borders.top, &mut st.borders.bottom, &mut st.borders.left, &mut st.borders.right, &mut st.borders.diag_down, &mut st.borders.diag_up] {
+                    if !l.is_none() {
+                        l.color = color;
+                    }
+                }
+            }
+            let line = BorderLine { style: BorderStyle::Thin, color };
             ui.horizontal(|ui| {
                 if ui.button(lang.tr("None")).clicked() {
                     st.borders = Default::default();
@@ -193,6 +220,7 @@ pub(super) fn format_cells(app: &mut SheetApp, ui: &mut egui::Ui, d: &mut Dialog
                         response.widget_info(|| egui::WidgetInfo::selected(egui::Role::Button, ui.is_enabled(), selected, format!("{n} {label}")));
                         if response.clicked() {
                             slot.style = s;
+                            slot.color = color;
                         }
                     }
                 });

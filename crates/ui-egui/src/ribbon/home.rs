@@ -7,6 +7,8 @@ use super::{
     HAlign, Icon, Key, Modifiers, Rect, SheetApp, Style, Tokens, Ui, VAlign, big_button, color_palette, icon_button, json, keytip_table,
     small_button, small_split_button, split_button, theme, toggle_button, vec2,
 };
+use crate::icons;
+use crate::widgets::{color_palette_fixed, split_button_painted};
 
 /// The Accounting Number Format dropdown: label and the code Excel applies for that symbol.
 const ACCOUNTING_SYMBOLS: &[(&str, &str)] = &[
@@ -132,71 +134,36 @@ pub(super) fn home(app: &mut SheetApp, ui: &mut Ui) {
             if __k.clicked() {
                 act(app, "home.italic", json!({}));
             }
-            let (u, ua) = split_button(ui, Icon::Underline, None, "Underline");
+            // The face shows the underline chosen last, and clicking it applies that one.
+            let last_u = app.grid.last_underline;
+            let ink = theme::Tokens::get(ui.ctx()).text;
+            let (u, ua) = split_button_painted(ui, "Underline", |p, main| {
+                let r = egui::Rect::from_center_size(main.center() - egui::vec2(0.0, 2.0), egui::vec2(16.0, 16.0));
+                icons::paint(p, r, Icon::Underline, ink);
+                if last_u == "double" {
+                    p.line_segment([r.left_bottom() + egui::vec2(4.0, 1.0), r.right_bottom() + egui::vec2(-4.0, 1.0)], egui::Stroke::new(1.0, ink));
+                }
+            });
             control_keytip(app, ui, &ua, "home.underline");
             if u {
-                act(app, "home.underline", json!({}));
+                act(app, "home.underline", json!({"style": last_u}));
             }
             egui::Popup::menu(&ua).show(|ui| {
-                menu_items(
-                    app,
-                    ui,
-                    &[
-                        ("Underline", "home.underline", json!({"style": "single"})),
-                        ("Double Underline", "home.underline", json!({"style": "double"})),
-                    ],
-                );
+                for (label, style) in [("Underline", "single"), ("Double Underline", "double")] {
+                    let item = ui.button(crate::i18n::current(ui.ctx()).tr(label));
+                    if item.clicked() {
+                        item.surrender_focus();
+                        app.grid.last_underline = style;
+                        act(app, "home.underline", json!({"style": style}));
+                    }
+                }
             });
             let __k = toggle_button(ui, Icon::Strike, st.font.strike, "Strikethrough");
             control_keytip(app, ui, &__k, "home.strikethrough");
             if __k.clicked() {
                 act(app, "home.strikethrough", json!({}));
             }
-            let (b, ba) = split_button(ui, Icon::Borders, None, "Borders");
-            control_keytip(app, ui, &ba, "home.borders");
-            if b {
-                act(app, "home.borders", json!({"preset": app.grid.last_border.clone()}));
-            }
-            ba.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, ui.is_enabled(), "Border presets"));
-            // Alt, H, B opens the menu with each item's letter, as Excel's does (#2964); a letter
-            // or Esc changes the prefix, which closes it again (`ribbon_keys`).
-            let prefix = app.keytips.prefix().unwrap_or_default().to_owned();
-            let keyed = keytip_table::opens_menu(&prefix, "home.borders");
-            egui::Popup::menu(&ba).open_memory(popup_command(keyed, ba.clicked())).show(|ui| {
-                for (label, preset) in [
-                    ("Bottom Border", "bottom"),
-                    ("Top Border", "top"),
-                    ("Left Border", "left"),
-                    ("Right Border", "right"),
-                    ("No Border", "none"),
-                    ("All Borders", "all"),
-                    ("Outside Borders", "outside"),
-                    ("Thick Outside Borders", "thickOutside"),
-                    ("Bottom Double Border", "doubleBottom"),
-                    ("Thick Bottom Border", "thickBottom"),
-                    ("Top and Bottom Border", "topBottom"),
-                    ("Top and Thick Bottom Border", "topThickBottom"),
-                    ("Top and Double Bottom Border", "topDoubleBottom"),
-                    ("Inside Borders", "inside"),
-                ] {
-                    let item = crate::border_preview::preset_button(ui, label, preset);
-                    if let Some(sequence) = keytip_table::item_letter_with(&prefix, "home.borders", &json!({"preset": preset})) {
-                        keytip(app, ui, sequence, egui::pos2(item.rect.right() - 10.0, item.rect.center().y));
-                    }
-                    if item.clicked() {
-                        app.grid.last_border = preset.to_string();
-                        act(app, "home.borders", json!({"preset": preset}));
-                    }
-                }
-                ui.separator();
-                let more = ui.button(crate::i18n::current(ui.ctx()).tr("More Borders…"));
-                if let Some(sequence) = keytip_table::item_letter(&prefix, "dialog:formatCells") {
-                    keytip(app, ui, sequence, egui::pos2(more.rect.right() - 10.0, more.rect.center().y));
-                }
-                if more.clicked() {
-                    app.open_dialog("formatCells", json!({"tab": "Border"}));
-                }
-            });
+            borders_button(app, ui);
             let fill = app.grid.last_fill.clone();
             let fill_c = sheetswaraq_engine::model::Color::from_hex(&fill).and_then(|c| c.resolve(&Default::default())).map(theme::color32);
             let (f, fa) = split_button(ui, Icon::Fill, fill_c, "Fill Color");
@@ -861,5 +828,161 @@ mod cf_menu_tests {
         let more = crate::i18n::Language::Es.tr("More Rules…");
         assert_ne!(more, "More Rules…");
         assert!(h.query_all_by_label(more).next().is_some(), "More Rules… stays English");
+    }
+}
+
+/// Home › Borders, as Excel has it: the face shows the last choice and repeats it, the arrow opens
+/// the presets, the Draw Borders tools and More Borders….
+fn borders_button(app: &mut SheetApp, ui: &mut Ui) {
+    let t = theme::Tokens::get(ui.ctx());
+    let last = app.grid.last_border.clone();
+    let tool = app.grid.border_tool;
+    let (main, arrow) = split_button_painted(ui, "Borders", |p, main| {
+        let r = egui::Rect::from_center_size(main.center(), egui::vec2(14.0, 14.0));
+        match tool {
+            Some(tool) => tool_icon(p, r, tool, t.text, t.text_dim),
+            None => crate::border_preview::preset_icon(p, r, &last, t.text, t.text_disabled),
+        }
+    });
+    control_keytip(app, ui, &arrow, "home.borders");
+    if main {
+        if app.grid.border_tool.take().is_none() {
+            let params = app.border_params(&last);
+            act(app, "home.borders", params);
+        }
+    }
+    arrow.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, ui.is_enabled(), "Border presets"));
+    // Alt, H, B opens the menu with each item's letter, as Excel's does (#2964); a letter
+    // or Esc changes the prefix, which closes it again (`ribbon_keys`).
+    let prefix = app.keytips.prefix().unwrap_or_default().to_owned();
+    let keyed = keytip_table::opens_menu(&prefix, "home.borders");
+    let colors = theme_colors(app);
+    egui::Popup::menu(&arrow)
+        .close_behavior(egui::PopupCloseBehavior::CloseOnClickOutside)
+        .open_memory(popup_command(keyed, arrow.clicked()))
+        .show(|ui| {
+            let t = theme::Tokens::get(ui.ctx());
+            let rtl = crate::rtl::on(ui.ctx());
+            let badge = |r: egui::Rect| egui::pos2(if rtl { r.left() + 10.0 } else { r.right() - 10.0 }, r.center().y);
+            for (label, preset) in [
+                ("Bottom Border", "bottom"),
+                ("Top Border", "top"),
+                ("Left Border", "left"),
+                ("Right Border", "right"),
+                ("No Border", "none"),
+                ("All Borders", "all"),
+                ("Outside Borders", "outside"),
+                ("Thick Outside Borders", "thickOutside"),
+                ("Bottom Double Border", "doubleBottom"),
+                ("Thick Bottom Border", "thickBottom"),
+                ("Top and Bottom Border", "topBottom"),
+                ("Top and Thick Bottom Border", "topThickBottom"),
+                ("Top and Double Bottom Border", "topDoubleBottom"),
+                ("Inside Borders", "inside"),
+            ] {
+                let item = crate::border_preview::menu_row(ui, label, |p, r| crate::border_preview::preset_icon(p, r, preset, t.text, t.text_disabled));
+                if let Some(sequence) = keytip_table::item_letter_with(&prefix, "home.borders", &json!({"preset": preset})) {
+                    keytip(app, ui, sequence, badge(item.rect));
+                }
+                if item.clicked() {
+                    item.surrender_focus();
+                    app.grid.last_border = preset.to_string();
+                    app.grid.border_tool = None;
+                    let params = app.border_params(preset);
+                    act(app, "home.borders", params);
+                    ui.close();
+                }
+            }
+            ui.separator();
+            ui.label(egui::RichText::new(crate::i18n::current(ui.ctx()).tr("Draw Borders")).font(theme::ui_bold(12.0)).color(t.text_dim));
+            for (label, tool) in [("Draw Border", "draw"), ("Draw Border Grid", "grid"), ("Erase Border", "erase")] {
+                let item = crate::border_preview::menu_row(ui, label, |p, r| tool_icon(p, r, tool, t.text, t.text_dim));
+                if item.clicked() {
+                    item.surrender_focus();
+                    app.grid.border_tool = Some(tool);
+                    ui.close();
+                }
+            }
+            let line_color = app.grid.border_line_color.clone();
+            let swatch = line_color
+                .as_deref()
+                .and_then(sheetswaraq_engine::model::Color::from_hex)
+                .and_then(|c| c.resolve(&Default::default()))
+                .map(theme::color32)
+                .unwrap_or(t.text);
+            let row = crate::border_preview::menu_row(ui, "Line Color", |p, r| {
+                p.line_segment([r.left_bottom() + egui::vec2(3.0, -5.0), r.right_top() + egui::vec2(-3.0, 1.0)], egui::Stroke::new(2.0, t.text));
+                p.rect_filled(egui::Rect::from_min_max(egui::pos2(r.left(), r.bottom() - 3.0), r.right_bottom()), 0.0, swatch);
+            });
+            submenu_arrow(ui, &row);
+            egui::containers::menu::SubMenu::new().show(ui, &row, |ui| {
+                if let Some(c) = color_palette_fixed(ui, &colors, "Automatic") {
+                    app.grid.border_line_color = (c != "none").then_some(c);
+                    ui.close();
+                }
+            });
+            let chosen = app.grid.border_line_style;
+            let row = crate::border_preview::menu_row(ui, "Line Style", |p, r| {
+                use sheetswaraq_engine::model::BorderStyle::{Dashed, Thick, Thin};
+                for (dy, style) in [(3.0, Thin), (8.0, Dashed), (13.0, Thick)] {
+                    crate::grid::paint_border(p, [r.left_top() + egui::vec2(0.0, dy), r.right_top() + egui::vec2(0.0, dy)], style, t.text);
+                }
+            });
+            submenu_arrow(ui, &row);
+            egui::containers::menu::SubMenu::new().show(ui, &row, |ui| {
+                use sheetswaraq_engine::model::BorderStyle as S;
+                for (name, style) in [
+                    ("thin", S::Thin),
+                    ("hair", S::Hair),
+                    ("dotted", S::Dotted),
+                    ("dashed", S::Dashed),
+                    ("dashDot", S::DashDot),
+                    ("dashDotDot", S::DashDotDot),
+                    ("double", S::Double),
+                    ("medium", S::Medium),
+                    ("mediumDashed", S::MediumDashed),
+                    ("mediumDashDot", S::MediumDashDot),
+                    ("slantDashDot", S::SlantDashDot),
+                    ("thick", S::Thick),
+                ] {
+                    let item = ui.add(egui::Button::new("").selected(chosen == name).min_size(egui::vec2(120.0, 20.0)));
+                    item.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, ui.is_enabled(), format!("Line style {name}")));
+                    let y = item.rect.center().y;
+                    crate::grid::paint_border(ui.painter(), [egui::pos2(item.rect.left() + 10.0, y), egui::pos2(item.rect.right() - 10.0, y)], style, t.text);
+                    if item.clicked() {
+                        app.grid.border_line_style = name;
+                        ui.close();
+                    }
+                }
+            });
+            ui.separator();
+            let more = crate::border_preview::menu_row(ui, "More Borders…", |p, r| {
+                crate::border_preview::preset_icon(p, r.shrink(1.0), "all", t.text_dim, t.text_disabled)
+            });
+            if let Some(sequence) = keytip_table::item_letter(&prefix, "dialog:formatCells") {
+                keytip(app, ui, sequence, badge(more.rect));
+            }
+            if more.clicked() {
+                app.open_dialog("formatCells", json!({"tab": "Border"}));
+                ui.close();
+            }
+        });
+}
+
+/// The mark at a menu row's far edge that says it opens a further menu.
+fn submenu_arrow(ui: &Ui, row: &egui::Response) {
+    let (x, icon) = if crate::rtl::on(ui.ctx()) { (row.rect.left() + 10.0, Icon::Left) } else { (row.rect.right() - 10.0, Icon::Right) };
+    icons::paint(ui.painter(), egui::Rect::from_center_size(egui::pos2(x, row.rect.center().y), egui::vec2(10.0, 10.0)), icon, theme::Tokens::get(ui.ctx()).text_dim);
+}
+
+/// The face and menu drawing of a Draw Borders tool.
+fn tool_icon(p: &egui::Painter, r: egui::Rect, tool: &str, ink: egui::Color32, faint: egui::Color32) {
+    match tool {
+        "erase" => icons::paint(p, r, Icon::Eraser, ink),
+        _ => {
+            let preset = if tool == "grid" { "all" } else { "outside" };
+            crate::border_preview::preset_icon(p, r.shrink(2.0), preset, faint, faint);
+            p.line_segment([r.left_bottom() + egui::vec2(4.0, -4.0), r.right_top() + egui::vec2(1.0, -1.0)], egui::Stroke::new(2.0, ink));
+        }
     }
 }
