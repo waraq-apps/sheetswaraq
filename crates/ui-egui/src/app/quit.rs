@@ -66,7 +66,7 @@ impl SheetApp {
     /// can't be entered.
     pub fn answer_save_changes(&mut self, answer: SaveAnswer, quitting: bool, ctx: &egui::Context) -> bool {
         match answer {
-            SaveAnswer::Cancel => {}
+            SaveAnswer::Cancel => self.restart_for_update = false,
             SaveAnswer::DontSave => {
                 self.run_or_alert("file.close", json!({"force": true, "document": true}));
                 if quitting {
@@ -86,7 +86,10 @@ impl SheetApp {
     }
 
     fn close_if_saved(&mut self, quitting: bool, ctx: &egui::Context) {
-        if self.session.active().is_some_and(|x| !x.is_dirty()) {
+        if self.session.active().is_some_and(|x| x.is_dirty()) {
+            // The save did not happen (its file picker was cancelled, or it failed): the quit stops here.
+            self.restart_for_update &= !quitting;
+        } else if self.session.active().is_some() {
             self.run_or_alert("file.close", json!({"force": true, "document": true}));
             if quitting {
                 self.continue_quit(ctx);

@@ -418,6 +418,10 @@ pub struct SheetApp {
     /// Every unsaved workbook has been answered for quitting (or `app.quit` asked): the next
     /// window close goes through.
     pub allow_close: bool,
+    /// «أعد التشغيل الآن» on the update notice: once the app has quit (the unsaved workbooks answered
+    /// for), it hands the update to the Waraq Hub, which installs it and opens SheetsWaraq again.
+    /// Cancelling the quit clears it.
+    pub restart_for_update: bool,
     /// Linux/BSD: the window has no system frame; the title bar draws minimize, maximize and
     /// close, and the window resizes from its edges (`ribbon::window_frame`).
     pub window_controls: bool,
