@@ -283,6 +283,10 @@ pub struct SheetApp {
     pub session: Session,
     /// The licence lock is in read-only mode: no editing, saving or exporting until it opens.
     pub locked: bool,
+    /// The licence gate, when the host runs one (the desktop app). It keeps the licence-ended
+    /// state: the notice bar under the ribbon, the title suffix and the one last save.
+    #[cfg(not(target_arch = "wasm32"))]
+    pub gate: Option<waraq_licence::ui::Gate>,
     /// The licence's account, plan end and days left, when the host knows them.
     pub licence: Option<LicenceSummary>,
     /// The framework host was built with the Arabic app name.

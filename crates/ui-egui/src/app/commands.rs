@@ -6,7 +6,12 @@ use super::{
 impl SheetApp {
     /// Runs an engine command (or a UI command) and handles UI requests it makes.
     pub fn run(&mut self, id: &str, params: Json) -> Result<Json, String> {
+        // A save while the licence has ended is this workbook's one last save.
+        let last_save = if self.locked && matches!(id, "file.save" | "file.saveAs") { self.session.active().map(|d| d.uid) } else { None };
         let r = self.run_command(id, params);
+        if r.is_ok() {
+            self.note_last_save(last_save);
+        }
         // This copy leaves the system clipboard alone: note what it holds, so Paste can tell
         // that SheetsWaraq's copy is newer while that text is still there.
         if matches!(id, "edit.copy" | "edit.cut") && r.is_ok() {
@@ -19,8 +24,10 @@ impl SheetApp {
     /// The licence lock's read-only mode: whether command `id` would change or save the workbook.
     fn lock_refuses(&self, id: &str) -> bool {
         self.locked
+            && !(matches!(id, "file.save" | "file.saveAs") && self.last_save_available())
             && (id.starts_with("file.save")
-                || id.starts_with("file.export")
+                // Exporting a PDF stays, like opening and printing.
+                || (id.starts_with("file.export") && id != "file.exportPdf")
                 || !(id.starts_with("file.")
                     || id.starts_with("view.")
                     || id.starts_with("ui.")
@@ -30,8 +37,38 @@ impl SheetApp {
                     || matches!(id, "edit.copy" | "edit.goTo" | "edit.find")))
     }
 
+    /// The licence has ended, but this workbook has not had its one last save yet.
+    fn last_save_available(&self) -> bool {
+        #[cfg(not(target_arch = "wasm32"))]
+        if let (Some(gate), Some(d)) = (&self.gate, self.session.active()) {
+            return !gate.last_save_used(&d.uid.to_string());
+        }
+        false
+    }
+
+    /// Records the one last save of workbook `uid` once it has been written.
+    fn note_last_save(&mut self, uid: Option<u64>) {
+        #[cfg(not(target_arch = "wasm32"))]
+        if let (Some(gate), Some(uid)) = (&mut self.gate, uid) {
+            gate.may_save(&uid.to_string());
+        }
+        let _ = uid;
+    }
+
+    /// The last save was already used: the licence card says what to do.
+    fn explain_refusal(&mut self, id: &str) {
+        #[cfg(not(target_arch = "wasm32"))]
+        if id.starts_with("file.save")
+            && let Some(gate) = &mut self.gate
+        {
+            gate.show_expired_card();
+        }
+        let _ = id;
+    }
+
     pub(super) fn run_command(&mut self, id: &str, params: Json) -> Result<Json, String> {
         if self.lock_refuses(id) {
+            self.explain_refusal(id);
             return Err("The plan has ended: sign in or renew to edit and save.".into());
         }
         let switches_window = id.starts_with("window.")
@@ -147,8 +184,9 @@ impl SheetApp {
     }
 
     pub fn run_or_alert(&mut self, id: &str, params: Json) {
-        // The licence lock's read-only mode: nothing is saved, exported or changed.
-        if self.locked && (id.starts_with("file.save") || id.starts_with("file.export") || !(id.starts_with("file.") || id.starts_with("view.") || id.starts_with("ui.") || id.starts_with("app."))) {
+        // The licence lock's read-only mode: nothing is changed, and each workbook is saved once.
+        if self.lock_refuses(id) {
+            self.explain_refusal(id);
             return;
         }
         // A menu/shortcut opens the settings first; the Print page's button submits explicitly.

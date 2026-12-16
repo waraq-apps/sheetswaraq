@@ -257,7 +257,7 @@ fn window_title(app: &SheetApp, window: u64) -> String {
     let dirty = app.session.window(window).and_then(|w| app.session.documents().iter().find(|d| d.uid == w.doc_uid)).is_some_and(|d| d.is_dirty());
     let title = if dirty { format!("{title} — {}", app.ui.language.tr("Edited")) } else { title };
     // Nightly says which channel the window belongs to; stable titles are unchanged.
-    crate::channel::window_title(&title)
+    format!("{}{}", crate::channel::window_title(&title), app.licence_suffix())
 }
 
 /// Outer rectangles for `n` windows arranged within `bounds` as View › Arrange All's `arrange`

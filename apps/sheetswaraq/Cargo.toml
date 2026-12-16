@@ -11,7 +11,7 @@ description = "SheetsWaraq desktop app"
 workspace = true
 
 [dependencies]
-waraq-licence = { git = "https://github.com/waraq-apps/waraq-licence", tag = "v1.0.1", features = ["ui"] }
+waraq-licence = { git = "https://github.com/waraq-apps/waraq-licence", tag = "v1.1.0", features = ["ui"] }
 sheetswaraq-engine = { workspace = true }
 sheetswaraq-ui-egui = { workspace = true }
 sheetswaraq-sandbox = { workspace = true }

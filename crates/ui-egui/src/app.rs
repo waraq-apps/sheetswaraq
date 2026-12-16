@@ -45,6 +45,31 @@ impl SheetApp {
         if self.ui.language == i18n::Language::Ar { "جداول ورق" } else { "SheetsWaraq" }
     }
 
+    /// " (غير مرخّص)" after the window title while the licence has ended, else empty.
+    pub(crate) fn licence_suffix(&self) -> String {
+        #[cfg(not(target_arch = "wasm32"))]
+        if let Some(gate) = &self.gate {
+            let lang = if self.ui.language == i18n::Language::Ar { waraq_licence::ui::Lang::Ar } else { waraq_licence::ui::Lang::En };
+            return gate.title_suffix(lang);
+        }
+        String::new()
+    }
+
+    /// The red "licence ended" bar and the footer line, drawn when a gate is running.
+    fn licence_bars(&mut self, ui: &mut egui::Ui) {
+        #[cfg(not(target_arch = "wasm32"))]
+        {
+            let lang = if self.ui.language == i18n::Language::Ar { waraq_licence::ui::Lang::Ar } else { waraq_licence::ui::Lang::En };
+            if let Some(gate) = &mut self.gate {
+                gate.notice_bar(ui, lang);
+                egui::Panel::bottom("waraq_footer").frame(egui::Frame::NONE.inner_margin(egui::Margin::symmetric(12, 0))).show(ui, |ui| {
+                    waraq_licence::ui::footer(ui, lang, crate::channel::version());
+                });
+            }
+        }
+        let _ = ui;
+    }
+
     /// Whether the user asked for the licence account window since the last call.
     pub fn take_licence_request(&mut self) -> bool {
         std::mem::take(&mut self.licence_requested)
@@ -57,6 +82,8 @@ impl SheetApp {
             locked: false,
             host_arabic: false,
             licence_requested: false,
+            #[cfg(not(target_arch = "wasm32"))]
+            gate: None,
             licence: None,
             ui: UiState::default(),
             chrome: Chrome::default(),
@@ -210,7 +237,7 @@ impl SheetApp {
         }
         let Some(d) = self.session.active() else { return };
         let title = format!("{}{}", d.display_title(), if d.is_dirty() { format!(" — {}", self.ui.language.tr("Edited")) } else { String::new() });
-        let title = crate::channel::window_title(&title);
+        let title = format!("{}{}", crate::channel::window_title(&title), self.licence_suffix());
         if self.grid.last_title.as_deref() != Some(title.as_str()) {
             ctx.send_viewport_cmd(egui::ViewportCommand::Title(title.clone()));
             self.grid.last_title = Some(title);
@@ -275,9 +302,11 @@ impl SheetApp {
         }
         if self.backstage.is_some() {
             // File tab: the Backstage view replaces everything below the title bar.
+            self.licence_bars(ui);
             backstage::show(self, ui);
         } else {
             ribbon::show(self, ui);
+            self.licence_bars(ui);
             widgets::notice_bar(self, ui);
             // Python mode edits only in the formula bar: it shows while a Python edit is open,
             // also when the preference hides it.
