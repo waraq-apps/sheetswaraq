@@ -48,7 +48,17 @@ fn builtin(action: &ActionDef) -> Option<&str> {
 /// What the sentence already said, in this action's terms.
 pub(super) fn prefill(s: &Session, action: &ActionDef, slots: &Slots) -> Answers {
     match builtin(action) {
-        Some(name) => prefill_builtin(s, name, slots),
+        Some(name) => {
+            let mut a = prefill_builtin(s, name, slots);
+            // «ترتيب حسب التاريخ» has already said which column.
+            if action.id == "sort_by_date"
+                && !a.contains_key("column")
+                && let Some(col) = data::read(s).ok().and_then(|d| d.cols.iter().find(|c| c.kind == Kind::Date).map(|c| c.key.clone()))
+            {
+                a.insert("column".to_string(), json!(col));
+            }
+            a
+        }
         None => generic::prefill(s, action, slots),
     }
 }

@@ -67,22 +67,20 @@ fn nothing_is_pushed_off_the_panel() {
         let screen = egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(320.0, 600.0));
         let mut advisor = Advisor::new();
         advisor.ask("sort", &mut Fake);
-        let mut lowest = 0.0f32;
-        // Panels take their size from the frame before.
-        for _ in 0..3 {
+        let mut texts: Vec<egui::Rect> = Vec::new();
+        // Panels take their size from the frame before, so only the settled frame counts.
+        for _ in 0..4 {
             let input = egui::RawInput { screen_rect: Some(screen), ..Default::default() };
             let mut output = ctx.run_ui(input, |ui| {
                 panel(ui, &mut advisor, &mut Fake, lang, &Style::light(), "Alt+Q", false);
             });
-            lowest = output
-                .shapes
-                .iter()
-                .filter(|s| matches!(s.shape, egui::Shape::Text(_)))
-                .map(|s| s.shape.visual_bounding_rect())
-                .inspect(|r| assert!(r.bottom() <= screen.bottom(), "{lang:?}: text below the panel at {r:?}"))
-                .fold(0.0, |low, r| low.max(r.bottom()));
+            texts = output.shapes.iter().filter(|s| matches!(s.shape, egui::Shape::Text(_))).map(|s| s.shape.visual_bounding_rect()).collect();
             output.textures_delta.clear();
         }
+        for r in &texts {
+            assert!(r.bottom() <= screen.bottom(), "{lang:?}: text below the panel at {r:?}");
+        }
+        let lowest = texts.iter().fold(0.0f32, |low, r| low.max(r.bottom()));
         // The badge under the sentence box sits at the foot, not in the middle.
         assert!(lowest > screen.bottom() - 40.0, "{lang:?}: the foot ends at {lowest}");
     }

@@ -174,9 +174,7 @@ fn waraq_advisor_screens() {
         h.run_steps(8);
         shot(&mut h, name);
     }
-    if let Some(apply) = h.query_all_by_label("نفّذ").next() {
-        apply.click();
-    }
+    h.query_all_by_label("نفّذ").next().expect("the apply button is on screen").click();
     h.run_steps(10);
     shot(&mut h, "advisor-table-done");
     h.state_mut().run("app.language.set", json!({"language": "en"})).unwrap();

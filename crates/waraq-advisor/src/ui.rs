@@ -204,6 +204,9 @@ fn header(ui: &mut Ui, look: &Look<'_>, shortcut: &str, events: &mut Events) {
 fn foot(ui: &mut Ui, look: &Look<'_>, advisor: &mut Advisor, host: &mut dyn Host, focus: bool, act: &mut Option<Act>) {
     let catalogue = host.catalogue();
     ui.add_space(6.0);
+    if let Stage::Options { proposals, selected, .. } = &advisor.stage {
+        run_buttons(ui, look, proposals.get(*selected).is_some_and(|p| p.preview.is_some()), act);
+    }
     one_line(ui, look.row().with_main_wrap(true), |ui| {
         for id in ["chart_create", "remove_duplicates", "sort_by_date", "summary_by_group"] {
             if let Some(action) = catalogue.get(id) {
@@ -249,6 +252,21 @@ fn foot(ui: &mut Ui, look: &Look<'_>, advisor: &mut Advisor, host: &mut dyn Host
 fn one_line(ui: &mut Ui, layout: Layout, add: impl FnOnce(&mut Ui)) {
     let size = vec2(ui.available_width(), ui.spacing().interact_size.y);
     ui.allocate_ui_with_layout(size, layout, add);
+}
+
+/// «نفّذ» and «معاينة» for the chosen card.
+fn run_buttons(ui: &mut Ui, look: &Look<'_>, can_preview: bool, act: &mut Option<Act>) {
+    let run = Button::new(RichText::new(look.t("نفّذ", "Apply")).size(15.0).color(look.style.blue_ink)).fill(look.style.blue).corner_radius(8);
+    if ui.add_sized([ui.available_width(), 34.0], run).clicked() {
+        *act = Some(Act::Apply);
+    }
+    if can_preview {
+        let link = Button::new(RichText::new(look.t("معاينة", "Preview")).color(look.style.blue)).frame(false);
+        if ui.add_sized([ui.available_width(), 24.0], link).clicked() {
+            *act = Some(Act::Preview);
+        }
+    }
+    ui.add_space(4.0);
 }
 
 /// What the advisor says.
@@ -316,16 +334,6 @@ fn conversation(ui: &mut Ui, look: &Look<'_>, advisor: &mut Advisor, act: &mut O
             }
             if *preview && let Some(table) = proposals.get(*selected).and_then(|p| p.preview.as_ref()) {
                 preview_table(ui, look, table);
-            }
-            let run = Button::new(RichText::new(look.t("نفّذ", "Apply")).size(15.0).color(look.style.blue_ink)).fill(look.style.blue).corner_radius(8);
-            if ui.add_sized([ui.available_width(), 34.0], run).clicked() {
-                *act = Some(Act::Apply);
-            }
-            if proposals.get(*selected).is_some_and(|p| p.preview.is_some()) {
-                let link = Button::new(RichText::new(look.t("معاينة", "Preview")).color(look.style.blue)).frame(false);
-                if ui.add_sized([ui.available_width(), 24.0], link).clicked() {
-                    *act = Some(Act::Preview);
-                }
             }
         }
         Stage::Guide { action, lines, near } => {
