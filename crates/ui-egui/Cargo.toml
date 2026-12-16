@@ -46,6 +46,8 @@ sheetswaraq-xlsx = { workspace = true, features = ["test-support"] }
 
 [target.'cfg(not(target_arch = "wasm32"))'.dependencies]
 waraq-update = { workspace = true }
+# Help ▸ Check for Updates asks waraqapps.com through it (waraq-libs crates/update-notice), with the Hub's identity.
+waraq-update-notice = { git = "https://github.com/waraq-apps/waraq-libs", tag = "v1.0.2-update-notice", default-features = false }
 # Agents in the open window (`agents`): the Waraq Hub's switch, the link host with its
 # control server, and the Agents page of File › Options.
 waraq-automation = { workspace = true, features = ["agents", "ui"] }

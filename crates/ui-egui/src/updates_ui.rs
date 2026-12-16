@@ -1,7 +1,8 @@
-//! One background check at startup (and on Help ▸ Check for Updates…) and the modal prompt that
-//! offers the new release: Update and Restart (direct self-update), Download or Later. The flow
-//! itself is `waraq_update::updater::Updater`; its dialogs run on the app's
-//! [`DialogHost`](waraq_ui::dialog::DialogHost).
+//! Help ▸ Check for Updates… and its dialog. The flow is `waraq_update::updater::Updater`, which asks
+//! waraqapps.com (with the Hub's identity, through `waraq-update-notice`) instead of GitHub; its
+//! dialogs run on the app's [`DialogHost`](waraq_ui::dialog::DialogHost). The check at start-up is the
+//! in-app update bar's (`waraq_update_notice::ui::UpdateBar`, drawn by the app): the updater runs no check
+//! of its own at start. Updates are installed by Waraq Hub.
 
 use waraq_ui::dialog::DialogResult;
 use waraq_update::stack_dialogs::{CheckChoice, UpdateCheckDialog};
@@ -13,8 +14,6 @@ const VERSION: &str = env!("CARGO_PKG_VERSION");
 
 pub(crate) struct Runtime {
     updater: Updater,
-    /// The check at start was asked for; `tick` starts it with the context.
-    startup: bool,
     /// Help ▸ Check for Updates… was chosen; the next `tick` starts it.
     manual: bool,
     /// Whether the updater was built with the Arabic app name.
@@ -23,8 +22,31 @@ pub(crate) struct Runtime {
 
 impl Default for Runtime {
     fn default() -> Self {
-        Self { updater: Updater::new(&crate::UPDATE_APP, VERSION), startup: false, manual: false, arabic: false }
+        Self { updater: Updater::new(&crate::UPDATE_APP, VERSION).with_source(site_check()), manual: false, arabic: false }
     }
+}
+
+/// The settings the site check and the Hub link use (the same ones as the update bar's).
+fn site_config() -> waraq_update_notice::Config {
+    waraq_update_notice::Config::new("sheets", VERSION)
+}
+
+/// Help ▸ Check for Updates… asks waraqapps.com now (the bar's daily rule does not hold it back) and gets
+/// what the Hub would install. The release has no files: the program never downloads the site's files
+/// itself; its page is the site's, which [`open_url`] opens through the Hub.
+fn site_check() -> waraq_update::updater::CheckSource {
+    let cfg = site_config();
+    std::sync::Arc::new(move || {
+        let found = waraq_update_notice::ask_now(&cfg).map_err(waraq_update::CheckError::Failed)?;
+        Ok(found.map(|u| waraq_update::Release {
+            tag: format!("v{}", u.version),
+            version: waraq_update::parse_version(&u.version),
+            name: format!("SheetsWaraq {}", u.version),
+            html_url: waraq_update_notice::update_page(&cfg),
+            notes: u.notes,
+            ..Default::default()
+        }))
+    })
 }
 
 /// Ask for a check; the next frame's `tick` starts it. A manual one reports every outcome.
@@ -33,12 +55,11 @@ pub(crate) fn start(app: &mut SheetApp, manual: bool) {
     let arabic = app.ui.language == crate::i18n::Language::Ar;
     if app.updates_rt.arabic != arabic && matches!(app.updates_rt.updater.status(), Status::Idle) {
         app.updates_rt.arabic = arabic;
-        app.updates_rt.updater = Updater::new(if arabic { &crate::UPDATE_APP_AR } else { &crate::UPDATE_APP }, VERSION);
+        app.updates_rt.updater = Updater::new(if arabic { &crate::UPDATE_APP_AR } else { &crate::UPDATE_APP }, VERSION).with_source(site_check());
     }
+    // The check at start is the update bar's: only Help ▸ Check for Updates… runs the updater.
     if manual {
         app.updates_rt.manual = true;
-    } else {
-        app.updates_rt.startup = true;
     }
 }
 
@@ -46,8 +67,6 @@ pub(crate) fn tick(app: &mut SheetApp, ctx: &egui::Context) {
     let rt = &mut app.updates_rt;
     if std::mem::take(&mut rt.manual) {
         rt.updater.check_now();
-    } else if rt.startup {
-        rt.updater.check_at_start();
     }
     rt.updater.tick(ctx);
 }
@@ -78,7 +97,7 @@ pub(crate) fn show(app: &mut SheetApp, ctx: &egui::Context) {
         Some(DialogResult::Ok(CheckChoice::Update)) => {
             app.updates_rt.updater.request_install(clean);
         }
-        Some(DialogResult::Ok(CheckChoice::Download)) => open_url(app, &crate::UPDATE_APP.releases_url()),
+        Some(DialogResult::Ok(CheckChoice::Download)) => open_url(app, &waraq_update_notice::update_page(&site_config())),
         // Closing the dialog dismisses the outcome it showed.
         Some(_) => app.updates_rt.updater.dismiss_status(),
         None => {}
@@ -105,7 +124,11 @@ pub(crate) fn show(app: &mut SheetApp, ctx: &egui::Context) {
     }
 }
 
+/// Opens `url`; the site's update page opens the Hub instead, which installs the update.
 fn open_url(app: &SheetApp, url: &str) {
+    if waraq_update_notice::open_update(&site_config(), url) {
+        return;
+    }
     if let Some(open) = &app.services.open_url {
         open(url);
     }
