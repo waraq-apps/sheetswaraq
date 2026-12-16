@@ -128,7 +128,8 @@ fn prefill_builtin(s: &Session, action: &str, slots: &Slots) -> Answers {
 pub(super) fn question(s: &mut Session, action: &ActionDef, a: &Answers) -> Result<Option<Question>, L> {
     let Some(name) = builtin(action) else { return generic::question(s, action, a) };
     match name {
-        "pdf" | "freeze" | "lookup" => return Ok(None),
+        "pdf" | "freeze" | "lookup" | "chartsheet" => return Ok(None),
+        "pivotfield" => return object::field_question(s, a),
         "shrink" => return file::shrink_question(s, a),
         _ => {}
     }
@@ -136,7 +137,6 @@ pub(super) fn question(s: &mut Session, action: &ActionDef, a: &Answers) -> Resu
     match name {
         "sort" => Ok(arrange::sort_question(&d, a)),
         "find" => Ok(find::question(&d, a)),
-        "pivotfield" => object::field_question(s, a),
         "filter" => arrange::filter_question(s, &d, a),
         "pivot" | "summary" | "subtotals" => present::pivot_question(&d, a),
         "colors" => Ok(present::colors_question(&d, a)),
@@ -154,6 +154,8 @@ fn built(s: &mut Session, name: &str, a: &Answers) -> Result<Vec<Proposal>, L> {
         "pdf" => return file::pdf(s),
         "freeze" => return arrange::freeze(s),
         "shrink" => return file::shrink(s, a),
+        "chartsheet" => return object::chart_to_new_sheet(s),
+        "pivotfield" => return object::add_field(s, a),
         "lookup" => {
             let payload = json!({"dialog": "insertFunction", "params": {}, "done_ar": "فتحت لك نافذة الدوال.", "done_en": "Opened the function window.", "undoable": false});
             let how = L::new("اختر XLOOKUP: القيمة، ثم عمود البحث، ثم عمود النتيجة", "Pick XLOOKUP: the value, the lookup column, then the result column");
@@ -165,8 +167,6 @@ fn built(s: &mut Session, name: &str, a: &Answers) -> Result<Vec<Proposal>, L> {
     match name {
         "sort" => arrange::sort(s, &d, a),
         "find" => find::proposals(s, &d, a),
-        "chartsheet" => object::chart_to_new_sheet(s),
-        "pivotfield" => object::add_field(s, a),
         "filter" => arrange::filter(s, &d, a),
         "dedupe" => arrange::dedupe(s, &d, a),
         "table" => present::table(s, &d),

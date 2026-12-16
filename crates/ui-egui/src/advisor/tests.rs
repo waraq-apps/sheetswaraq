@@ -260,11 +260,6 @@ impl Host for DryHost<'_> {
 fn only_losing_data_is_asked() {
     for (action, asks) in [("remove_duplicates", true), ("freeze_header", false), ("sum_column", false), ("sort_by_date", false), ("format_as_table", false)] {
         let mut app = app();
-        app.session.execute("range.setValues", json!({"range": "A7", "values": [["x"]]})).expect("row");
-        app.session.execute("edit.clearContents", json!({"range": "A7"})).expect("row");
-        // A repeated row, for the duplicates to be there.
-        app.session.execute("edit.copy", json!({"range": "A2:C2"})).expect("copy");
-        app.session.execute("edit.paste", json!({"range": "A7"})).expect("paste");
         let mut mark = None;
         let mut advisor = Advisor::new();
         let mut host = SheetsHost { app: &mut app, mark: &mut mark };

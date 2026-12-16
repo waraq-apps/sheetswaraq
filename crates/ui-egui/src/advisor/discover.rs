@@ -61,7 +61,8 @@ pub(super) fn context_slots(session: &Session) -> Slots {
 
 /// What usually follows an action, seen from where it left the user.
 pub(super) fn next_steps(session: &Session, action: &str) -> Vec<&'static ActionDef> {
-    if in_pivot(session) {
+    let pivoted = session.active().and_then(|d| d.wb.active()).is_some_and(|s| !s.pivots.is_empty());
+    if in_pivot(session) || pivoted && (action.starts_with("pivot_") || action == "summary_by_group") {
         return actions(PIVOT_NEXT);
     }
     let charted = session.active().and_then(|d| d.wb.active()).is_some_and(|s| !s.charts.is_empty());
@@ -72,7 +73,7 @@ pub(super) fn next_steps(session: &Session, action: &str) -> Vec<&'static Action
         "sum_column" | "average_column" | "max_column" | "min_column" => &["number_format", "chart_create"],
         "sort_data" | "sort_by_date" => &["filter_data", "remove_duplicates", "totals_row"],
         "filter_data" => &["sum_column", "sort_data", "chart_create"],
-        "remove_duplicates" => &["format_as_table", "sort_data", "pivot_table"],
+        "remove_duplicates" => &["totals_row", "format_as_table", "pivot_table"],
         "summary_by_group" | "subtotals" => &["chart_create", "number_format"],
         "format_as_table" => &["totals_row", "filter_data"],
         "totals_row" => &["number_format", "chart_create", "print_ready"],
