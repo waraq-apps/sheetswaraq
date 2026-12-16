@@ -402,7 +402,8 @@ fn file_account_shows_the_version_and_opens_about() {
     assert!(h.state().dialog.is_none());
     // The About dialog also shows the version; it must not be open yet.
     h.get_by_label(env!("CARGO_PKG_VERSION"));
-    h.get_by_label(env!("CARGO_PKG_LICENSE"));
+    // Licence names live on the Licences and Notices page, not in Product Information.
+    assert!(h.query_by_label(env!("CARGO_PKG_LICENSE")).is_none());
     click(&mut h, "About SheetsWaraq");
     assert_eq!(h.state().dialog.as_ref().map(|d| d.name()), Some("about"));
     assert_eq!(page(&h), Some("account"), "About opens over the File view, like Protect Workbook on Info");
