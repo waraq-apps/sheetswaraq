@@ -10,6 +10,7 @@
 mod flow;
 mod matcher;
 pub mod normalize;
+pub mod suggest;
 mod slots;
 mod text;
 #[cfg(feature = "ui")]
@@ -18,4 +19,5 @@ pub mod ui;
 pub use flow::{Advisor, Answers, Applied, Choice, Follow, Found, Free, Host, Tool, Proposal, Question, Stage, Table, INTRO_SEEN};
 pub use matcher::{ActionDef, Catalogue, Match, contenders, said_key};
 pub use slots::{COLORS, Column, Slots};
+pub use suggest::{Hint, Index, Item, Kind, LIMIT, Section, Typing};
 pub use text::{L, Lang};

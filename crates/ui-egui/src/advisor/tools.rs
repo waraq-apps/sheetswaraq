@@ -6,8 +6,8 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::sync::LazyLock;
 
 use serde_json::json;
-use waraq_advisor::normalize::{distance, fold, stem};
-use waraq_advisor::{Found, L, Tool, said_key};
+use waraq_advisor::normalize::{distance, fold, skeleton, stem};
+use waraq_advisor::{Found, Item, Kind, L, LIMIT, Tool, said_key};
 
 use crate::SheetApp;
 use crate::i18n::Language;
@@ -24,6 +24,7 @@ pub(super) struct Entry {
     name_ar: &'static str,
     pub name_en: &'static str,
     phrases: Vec<Vec<String>>,
+    said: Vec<&'static str>,
 }
 
 pub(super) static TOOLS: LazyLock<Vec<Entry>> = LazyLock::new(|| include_str!("tools.tsv").lines().filter_map(parse).collect());
@@ -32,8 +33,9 @@ fn parse(line: &'static str) -> Option<Entry> {
     let mut f = line.split('\t');
     let (tab, group_ar, group_en, anchor) = (f.next()?, f.next()?, f.next()?, f.next()?);
     let (open, name_ar, name_en, synonyms) = (f.next()?, f.next()?, f.next()?, f.next()?);
-    let phrases = [name_ar, name_en].into_iter().chain(synonyms.split(',')).map(words).collect();
-    Some(Entry { tab, group_ar, group_en, anchor, open, name_ar, name_en, phrases })
+    let said: Vec<&str> = [name_ar, name_en].into_iter().chain(synonyms.split(',')).collect();
+    let phrases = said.iter().map(|p| words(p)).collect();
+    Some(Entry { tab, group_ar, group_en, anchor, open, name_ar, name_en, phrases, said })
 }
 
 /// The article and endings off, until nothing changes: «الالتفاف» and «التفاف» come out the same.
@@ -88,59 +90,6 @@ static HOW_VERBS: LazyLock<BTreeSet<String>> = LazyLock::new(|| set("اسوي س
 
 /// Words that order something done: such a sentence is for the advisor's actions first.
 static ORDERS: LazyLock<BTreeSet<String>> = LazyLock::new(|| set("احذف امسح شيل وسع غير رتب اعمل سو سوي ضيف أضف اضف حط خل اجمع احسب اخف أظهر اظهر make add delete"));
-
-/// Latin letters for the Arabic consonants, to read «tajmeed» as «تجميد».
-fn skeleton(word: &str) -> String {
-    let mut out = String::new();
-    if is_latin(word) {
-        let mut latin = String::new();
-        for c in word.chars() {
-            match c {
-                '2' | '3' => {}
-                '5' => latin.push_str("kh"),
-                '6' => latin.push('t'),
-                '7' => latin.push('h'),
-                '8' => latin.push_str("gh"),
-                '9' => latin.push('s'),
-                _ => latin.push(c),
-            }
-        }
-        let latin = latin.replace("ch", "sh");
-        let mut last = None;
-        for c in latin.chars() {
-            let vowel = "aeiouwy".contains(c);
-            if !vowel && last != Some(c) {
-                out.push(c);
-            }
-            last = Some(c);
-        }
-    } else {
-        for c in word.chars() {
-            out.push_str(match c {
-                'ب' => "b",
-                'ت' | 'ط' => "t",
-                'ث' => "th",
-                'ج' => "j",
-                'ح' | 'ه' => "h",
-                'خ' => "kh",
-                'د' | 'ذ' | 'ض' => "d",
-                'ر' => "r",
-                'ز' | 'ظ' => "z",
-                'س' | 'ص' => "s",
-                'ش' => "sh",
-                'غ' => "gh",
-                'ف' => "f",
-                'ق' => "q",
-                'ك' => "k",
-                'ل' => "l",
-                'م' => "m",
-                'ن' => "n",
-                _ => "",
-            });
-        }
-    }
-    out
-}
 
 /// How alike a said word and a word of a tool's name are, 0 to 1.
 fn similar(said: &str, name: &str) -> f64 {
@@ -265,6 +214,38 @@ fn described(tool: &Entry) -> Tool {
     }
 }
 
+/// Tools that go with a tool, beyond its own ribbon group.
+const RELATED: [(&str, &[&str]); 8] = [
+    ("Borders", &["Line Style", "Line Color", "Cell Styles"]),
+    ("Fill Color", &["Font Color", "Cell Styles"]),
+    ("Format as Table", &["Table Styles", "Cell Styles", "Filter"]),
+    ("Filter", &["Sort & Filter", "Advanced Filter", "Clear Filter"]),
+    ("Charts", &["Change Chart Type", "Add Chart Element", "Sparklines"]),
+    ("PivotTable", &["Slicer", "Subtotal"]),
+    ("Freeze Panes", &["Zoom", "Arrange All"]),
+    ("Data Validation", &["Protect Sheet", "Lock Cells"]),
+];
+
+/// Every tool as something to suggest.
+pub(super) fn items() -> Vec<Item> {
+    TOOLS
+        .iter()
+        .map(|tool| {
+            let described = described(tool);
+            let related = RELATED.iter().find(|(name, _)| *name == tool.name_en).map_or(&[][..], |(_, list)| list);
+            Item {
+                id: described.id,
+                name: described.name,
+                place: described.path,
+                kind: Kind::Tool,
+                phrases: tool.said.iter().map(|p| (*p).to_string()).collect(),
+                related: related.iter().filter_map(|name| TOOLS.iter().find(|t| t.name_en == *name)).map(id).collect(),
+                family: format!("{}/{}", tool.tab, tool.group_en),
+            }
+        })
+        .collect()
+}
+
 /// Offered when nothing in the sentence is like any tool.
 const COMMON: [&str; 3] = ["Filter", "Format as Table", "Borders"];
 
@@ -281,7 +262,7 @@ pub(super) fn find(sentence: &str, strict: bool, memory: &BTreeMap<String, u32>)
     }
     let opened = best.filter(|_| sure).map(|h| described(h.tool));
     let floor = if opened.is_some() { 0.5 } else { 0.35 };
-    let mut others: Vec<Tool> = hits.iter().skip(usize::from(opened.is_some())).filter(|h| h.score >= floor).take(3).map(|h| described(h.tool)).collect();
+    let mut others: Vec<Tool> = hits.iter().skip(usize::from(opened.is_some())).filter(|h| h.score >= floor).take(LIMIT).map(|h| described(h.tool)).collect();
     if opened.is_none() {
         for name in COMMON {
             if others.len() < 3

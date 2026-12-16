@@ -15,6 +15,8 @@ Home	الخط	Font	Strikethrough	H	يتوسطه خط	Strikethrough	يتوسطه 
 Home	الخط	Font	Borders	P	الحدود	Borders	حدود,بوردر,البوردر,بوردرات,اطار,اطارات,برواز,خطوط الجدول,border,borders
 Home	الخط	Font	Borders	P	بدون حدود	No Border	شيل الحدود,بدون حدود,no border
 Home	الخط	Font	Borders	P	رسم الحدود	Draw Border	رسم الحدود,ارسم حدود,draw border
+Home	الخط	Font	Borders	P	نمط خط الحدود	Line Style	نمط الخط للحدود,شكل الحدود,سمك الحدود,خط متقطع,حدود متقطعة,line style,border style
+Home	الخط	Font	Borders	P	لون خط الحدود	Line Color	لون الحدود,لون البوردر,لون خط الحدود,line color,border color
 Home	الخط	Font	Fill Color	P	لون التعبئة	Fill Color	لون التعبئه,لون الخليه,لون الخلفيه,تظليل,تعبئه,فل كلر,fill color,fill,highlight cell,فل قلر
 Home	الخط	Font	Font Color	P	لون الخط	Font Color	لون الخط,لون الكتابه,فونت كلر,font color,text color,فونت قلر
 Home	المحاذاة	Alignment	Orientation	P	اتجاه النص	Orientation	اتجاه النص,ميلان النص,تدوير النص,نص عمودي,orientation,rotate text

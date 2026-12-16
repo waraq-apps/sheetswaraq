@@ -2,13 +2,17 @@
 //! the advisor's question, option cards, «نفّذ» and «معاينة», suggestion chips, the sentence box
 //! and the offline badge. The host puts it in a side panel at the start of the reading direction.
 
+use std::time::Duration;
+
+use egui::text::{CCursor, CCursorRange};
 use egui::{
-    Align, Align2, Button, Color32, Context, CornerRadius, Frame, Id, Key, Layout, Margin, Order, Rect, RichText, ScrollArea, Sense, Stroke,
+    Align, Align2, Button, Color32, Context, CornerRadius, Frame, Id, Key, Label, Layout, Margin, Modifiers, Order, Rect, RichText, ScrollArea, Sense, Stroke,
     TextEdit, Ui, pos2, vec2,
 };
 
 use crate::flow::{Advisor, Host, INTRO_SEEN, Proposal, Stage};
 use crate::matcher::{ActionDef, Match};
+use crate::suggest::Section;
 use crate::text::{L, Lang};
 
 /// The Waraq tokens the panel uses (`tokens.json`, `color.light` and `color.dark`).
@@ -91,6 +95,7 @@ enum Act {
     Tool(String),
     Example(String),
     Intro,
+    Hint(usize),
 }
 
 struct Look<'a> {
@@ -203,6 +208,7 @@ pub fn panel(ui: &mut Ui, advisor: &mut Advisor, host: &mut dyn Host, lang: Lang
         Some(Act::Tool(id)) => advisor.open_tool(&id, host),
         Some(Act::Example(sentence)) => advisor.ask(&sentence, host),
         Some(Act::Intro) => host.remember(INTRO_SEEN),
+        Some(Act::Hint(at)) => advisor.take_hint(at, host),
         None => {}
     }
     events
@@ -230,9 +236,40 @@ fn foot(ui: &mut Ui, look: &Look<'_>, advisor: &mut Advisor, host: &mut dyn Host
         Stage::Done { undone: false, next, context, .. } if !next.is_empty() && *context == host.context() => (true, next.clone()),
         _ => (false, host.suggestions()),
     };
+    let id = Id::new("waraq_advisor_input");
+    let now = ui.input(|i| i.time);
+    let index = host.index();
+    if let Some(wait) = advisor.typing.follow(&advisor.input, now, index) {
+        ui.ctx().request_repaint_after(Duration::from_secs_f64(wait));
+    }
+    // Keys for the list are taken before the box sees them.
+    let listing = !advisor.typing.hints.is_empty();
+    if listing && ui.memory(|m| m.has_focus(id)) {
+        let pressed = |ui: &mut Ui, key| ui.input_mut(|i| i.consume_key(Modifiers::NONE, key));
+        if pressed(ui, Key::ArrowDown) {
+            advisor.typing.step(true);
+        }
+        if pressed(ui, Key::ArrowUp) {
+            advisor.typing.step(false);
+        }
+        if pressed(ui, Key::Tab)
+            && let Some(hint) = advisor.typing.hints.get(advisor.typing.picked.unwrap_or(0))
+        {
+            advisor.input = hint.name.get(look.lang).to_string();
+            if let Some(mut state) = TextEdit::load_state(ui.ctx(), id) {
+                let end = CCursor::new(advisor.input.chars().count());
+                state.cursor.set_char_range(Some(CCursorRange::one(end)));
+                state.store(ui.ctx(), id);
+            }
+            ui.ctx().request_repaint();
+        }
+    }
+    if listing && ui.input(|i| i.key_pressed(Key::Escape)) {
+        advisor.typing.close();
+    }
     ui.add_space(6.0);
-    // While a question is open its answers are the only choices.
-    if !matches!(advisor.stage, Stage::Ask { .. }) {
+    // While a question is open its answers are the only choices, and while a list is shown it is.
+    if !matches!(advisor.stage, Stage::Ask { .. }) && advisor.typing.hints.is_empty() {
         if followed {
             ui.label(RichText::new(look.t("وبعدها؟", "What next?")).size(12.0).color(look.style.mute));
         }
@@ -251,7 +288,8 @@ fn foot(ui: &mut Ui, look: &Look<'_>, advisor: &mut Advisor, host: &mut dyn Host
         ui.allocate_ui_with_layout(vec2(ui.available_width(), 28.0), look.end(), |ui| {
             let send = ui.add(Button::new(RichText::new(look.t("إرسال", "Send")).color(look.style.blue)).frame(false));
             let box_ = TextEdit::singleline(&mut advisor.input)
-                .id_salt("waraq_advisor_input")
+                .id(id)
+                .lock_focus(!advisor.typing.hints.is_empty())
                 .hint_text(look.t("اكتب ما تريد…", "Type what you want…"))
                 .frame(Frame::NONE)
                 .align(look.text_align())
@@ -260,17 +298,57 @@ fn foot(ui: &mut Ui, look: &Look<'_>, advisor: &mut Advisor, host: &mut dyn Host
             if focus {
                 typed.request_focus();
             }
-            if send.clicked() || (typed.lost_focus() && ui.input(|i| i.key_pressed(Key::Enter))) {
+            if typed.changed() {
+                ui.ctx().request_repaint();
+            }
+            let entered = typed.lost_focus() && ui.input(|i| i.key_pressed(Key::Enter));
+            if let Some(at) = advisor.typing.picked.filter(|_| entered) {
+                *act = Some(Act::Hint(at));
+            } else if send.clicked() || entered {
                 *act = Some(Act::Submit);
             }
         });
     });
+    hints(ui, look, advisor, act);
     ui.add_space(4.0);
     one_line(ui, look.row(), |ui| {
         let (dot, _) = ui.allocate_exact_size(vec2(8.0, 8.0), Sense::hover());
         ui.painter().circle_filled(dot.center(), 4.0, look.style.success);
         ui.label(RichText::new(look.t("يعمل بدون إنترنت", "Works offline")).size(11.0).color(look.style.mute));
     });
+}
+
+/// The list under the box: tools, actions and what goes with them.
+fn hints(ui: &mut Ui, look: &Look<'_>, advisor: &Advisor, act: &mut Option<Act>) {
+    let mut section = None;
+    for (at, hint) in advisor.typing.hints.iter().enumerate() {
+        if section != Some(hint.section) {
+            section = Some(hint.section);
+            let title = match hint.section {
+                Section::Tools => look.t("أدوات", "Tools"),
+                Section::Actions => look.t("إجراءات", "Actions"),
+                Section::Related => look.t("مرتبط", "Related"),
+            };
+            ui.add_space(4.0);
+            ui.label(RichText::new(title).size(11.0).strong().color(look.style.mute));
+        }
+        let picked = advisor.typing.picked == Some(at);
+        let fill = if picked { look.style.blue_soft } else { look.style.panel };
+        let row = Frame::NONE.fill(fill).corner_radius(6).inner_margin(Margin::symmetric(8, 2)).show(ui, |ui| {
+            ui.set_width(ui.available_width());
+            ui.spacing_mut().item_spacing.y = 0.0;
+            ui.with_layout(look.column(), |ui| {
+                let name = RichText::new(hint.name.get(look.lang)).size(12.5).color(look.style.ink);
+                ui.add(Label::new(name).truncate().selectable(false));
+                let place = RichText::new(hint.place.get(look.lang)).size(10.0).color(look.style.mute);
+                ui.add(Label::new(place).truncate().selectable(false));
+            });
+        });
+        if row.response.interact(Sense::click()).clicked() {
+            *act = Some(Act::Hint(at));
+        }
+        ui.add_space(2.0);
+    }
 }
 
 /// One line of widgets. A sideways layout given the whole height would centre itself in it, so the

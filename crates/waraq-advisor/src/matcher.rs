@@ -64,13 +64,13 @@ pub struct Match {
     pub score: f32,
 }
 
-/// The matches to ask about: the best one when it is clearly ahead, otherwise the best three.
+/// The matches to ask about: the best one when it is clearly ahead, otherwise the best few.
 pub fn contenders(ranked: &[Match]) -> Vec<Match> {
     let Some(best) = ranked.first() else { return Vec::new() };
     if best.score >= SURE && ranked.get(1).is_none_or(|second| best.score - second.score >= LEAD) {
         return vec![*best];
     }
-    ranked.iter().copied().take(3).collect()
+    ranked.iter().copied().take(crate::suggest::LIMIT).collect()
 }
 
 /// The key under which the memory keeps a pick made for one sentence.

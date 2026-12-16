@@ -219,6 +219,18 @@ fn waraq_advisor_screens() {
         ask(&mut h, sentence);
         shot(&mut h, name);
     }
+    // The list under the box, while typing.
+    for (name, typed) in [("advisor-hints-borders", "حدود"), ("advisor-hints-typing", "شارت"), ("advisor-hints-slip", "تجمبد")] {
+        h.key_press(Key::Escape);
+        h.run_steps(4);
+        h.state_mut().advisor_type(typed);
+        h.run_steps(12);
+        h.key_press(Key::ArrowDown);
+        h.run_steps(3);
+        shot(&mut h, name);
+    }
+    h.state_mut().advisor_type("");
+    h.run_steps(4);
     // «it»: the chart made above, changed without saying what.
     h.key_press(Key::Escape);
     h.run_steps(4);

@@ -6,6 +6,7 @@ mod catalogue;
 mod data;
 mod discover;
 mod follow;
+mod hints;
 mod history;
 mod generic;
 mod plan;
@@ -20,7 +21,7 @@ use std::sync::Arc;
 
 use serde_json::{Value as Json, json};
 use sheetswaraq_engine::model::Workbook;
-use waraq_advisor::{ActionDef, Advisor, Answers, Applied, Catalogue, Column, Follow, Found, Host, L, Lang, Proposal, Question, Slots, ui::Style};
+use waraq_advisor::{ActionDef, Advisor, Answers, Applied, Catalogue, Column, Follow, Found, Host, Index, L, Lang, Proposal, Question, Slots, ui::Style};
 
 use crate::SheetApp;
 use crate::theme::{self, Tokens};
@@ -43,6 +44,13 @@ impl SheetApp {
 
     pub fn advisor_open(&self) -> bool {
         self.advisor.open
+    }
+
+    /// Opens the advisor with `text` in its box, not yet sent.
+    pub fn advisor_type(&mut self, text: &str) {
+        self.advisor.open = true;
+        self.advisor.focus = true;
+        self.advisor.advisor.input = text.to_string();
     }
 
     /// Opens the advisor and reads `sentence`, as typing it and pressing Enter would.
@@ -172,6 +180,10 @@ impl Host for SheetsHost<'_> {
 
     fn open_tool(&mut self, id: &str) -> Option<L> {
         tools::open(self.app, id)
+    }
+
+    fn index(&mut self) -> Option<&'static Index> {
+        Some(&hints::INDEX)
     }
 
     fn explain(&mut self, action: &ActionDef) -> Option<Result<Vec<L>, L>> {

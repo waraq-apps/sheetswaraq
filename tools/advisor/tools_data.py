@@ -26,6 +26,8 @@ Strikethrough|H|يتوسطه خط|Strikethrough|يتوسطه خط,شطب,مشط�
 Borders|P|الحدود|Borders|حدود,بوردر,البوردر,بوردرات,اطار,اطارات,برواز,خطوط الجدول,border,borders
 Borders|P|بدون حدود|No Border|شيل الحدود,بدون حدود,no border
 Borders|P|رسم الحدود|Draw Border|رسم الحدود,ارسم حدود,draw border
+Borders|P|نمط خط الحدود|Line Style|نمط الخط للحدود,شكل الحدود,سمك الحدود,خط متقطع,حدود متقطعة,line style,border style
+Borders|P|لون خط الحدود|Line Color|لون الحدود,لون البوردر,لون خط الحدود,line color,border color
 Fill Color|P|لون التعبئة|Fill Color|لون التعبئه,لون الخليه,لون الخلفيه,تظليل,تعبئه,فل كلر,fill color,fill,highlight cell
 Font Color|P|لون الخط|Font Color|لون الخط,لون الكتابه,فونت كلر,font color,text color
 """),

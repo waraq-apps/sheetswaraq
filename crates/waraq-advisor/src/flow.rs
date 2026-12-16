@@ -6,6 +6,7 @@ use serde_json::Value;
 
 use crate::matcher::{ActionDef, Catalogue, Match, contenders, said_key};
 use crate::slots::{Column, Slots};
+use crate::suggest::{Index, LIMIT, Typing};
 use crate::text::L;
 
 /// What is known so far about the chosen action, by parameter name.
@@ -168,6 +169,10 @@ pub trait Host {
     fn open_tool(&mut self, _id: &str) -> Option<L> {
         None
     }
+    /// What is suggested while a sentence is typed (see [`crate::suggest`]).
+    fn index(&mut self) -> Option<&'static Index> {
+        None
+    }
     fn apply(&mut self, action: &ActionDef, proposal: &Proposal) -> Result<Applied, L>;
     fn undo(&mut self) -> Result<(), L>;
 }
@@ -242,6 +247,8 @@ pub struct Advisor {
     pub stage: Stage,
     /// The last thing that went wrong, or that was not understood.
     pub problem: Option<L>,
+    /// The suggestions under the box.
+    pub typing: Typing,
     answers: Answers,
     slots: Slots,
     matches: Vec<Match>,
@@ -268,6 +275,7 @@ impl Advisor {
 
     /// Reads the sentence in [`Advisor::input`].
     pub fn submit(&mut self, host: &mut dyn Host) {
+        self.typing = Typing::default();
         let sentence = self.input.trim().to_string();
         self.problem = None;
         self.answers.clear();
@@ -290,7 +298,7 @@ impl Advisor {
             match follow {
                 Follow::Run(action) => self.begin(action, host),
                 Follow::Open(found) => self.show_tool(found, host),
-                Follow::Unsure(actions) => self.stage = Stage::Choose(actions.into_iter().take(3).map(|action| Match { action, score: 0.0 }).collect()),
+                Follow::Unsure(actions) => self.stage = Stage::Choose(actions.into_iter().take(LIMIT).map(|action| Match { action, score: 0.0 }).collect()),
             }
             return;
         }
@@ -309,7 +317,7 @@ impl Advisor {
             // actions, else the closest tools. There is always an answer.
             [] => match host.find_tool(&self.asked.clone(), false) {
                 Some(found) if found.opened.is_some() => self.show_tool(found, host),
-                _ if !self.matches.is_empty() => self.stage = Stage::Choose(self.matches.iter().take(3).copied().collect()),
+                _ if !self.matches.is_empty() => self.stage = Stage::Choose(self.matches.iter().take(LIMIT).copied().collect()),
                 Some(found) => self.show_tool(found, host),
                 None => {
                     self.problem = Some(L::new(
@@ -370,6 +378,29 @@ impl Advisor {
         self.problem = None;
         self.answers.clear();
         self.begin(action, host);
+    }
+
+    /// Runs line `at` of the suggestions.
+    pub fn take_hint(&mut self, at: usize, host: &mut dyn Host) {
+        let Some(hint) = self.typing.hints.get(at).cloned() else { return };
+        let typed = self.input.trim().to_string();
+        self.input.clear();
+        self.typing = Typing::default();
+        self.problem = None;
+        self.answers.clear();
+        self.stage = Stage::Idle;
+        host.remember(INTRO_SEEN);
+        // The same words sent whole go straight to what was picked for them.
+        host.remember(&said_key(&typed, &hint.id));
+        if hint.id.starts_with("tool:") {
+            self.asked = typed;
+            self.matches.clear();
+            let tool = Tool { id: hint.id, name: hint.name, path: hint.place };
+            self.show_tool(Found { opened: Some(tool), others: Vec::new(), note: None }, host);
+        } else if let Some(action) = host.catalogue().get(&hint.id) {
+            host.remember(&action.id);
+            self.suggest(action, host);
+        }
     }
 
     /// Opens the gallery of examples.

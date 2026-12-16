@@ -665,3 +665,52 @@ fn another_style_keeps_cycling_and_undoes() {
     advisor.undo(&mut host);
     assert_eq!(style(&host), second);
 }
+
+/// Suggestions come quickly, and what was asked for is among them.
+#[test]
+fn suggestions_are_quick_and_on_the_mark() {
+    let index: &waraq_advisor::Index = &super::hints::INDEX;
+    let requests: Vec<(&str, &str)> = include_str!("tools_requests.tsv").lines().filter_map(|l| l.split_once('\t')).collect();
+    let mut slowest = std::time::Duration::ZERO;
+    let mut missed = Vec::new();
+    for (request, tool) in &requests {
+        let began = std::time::Instant::now();
+        let hints = index.suggest(request, waraq_advisor::LIMIT);
+        slowest = slowest.max(began.elapsed());
+        assert!(hints.len() <= waraq_advisor::LIMIT);
+        if !hints.iter().any(|h| h.name.en == *tool) {
+            missed.push(format!("{request} -> {tool}"));
+        }
+    }
+    let found = requests.len() - missed.len();
+    println!("HINTS| {found} of {} requests list the tool; slowest {slowest:?}", requests.len());
+    println!("HINTS missed| {}", missed.join(" ; "));
+    assert!(slowest < std::time::Duration::from_millis(50), "{slowest:?}");
+    assert!(found * 10 >= requests.len() * 8, "{found}: {}", missed.join("\n"));
+}
+
+#[test]
+fn borders_bring_their_relatives() {
+    let hints = super::hints::INDEX.suggest("حدود", waraq_advisor::LIMIT);
+    let names: Vec<&str> = hints.iter().map(|h| h.name.en.as_str()).collect();
+    for wanted in ["Borders", "Line Style", "Line Color", "Cell Styles"] {
+        assert!(names.contains(&wanted), "{wanted}: {names:?}");
+    }
+}
+
+/// Down and Enter run the line, Tab writes it in the box.
+#[test]
+fn the_list_is_driven_from_the_keyboard() {
+    let mut app = app();
+    let mut done = Default::default();
+    let mut advisor = Advisor::new();
+    let mut host = SheetsHost { app: &mut app, done: &mut done };
+    advisor.input = "حدود".to_string();
+    assert!(advisor.typing.follow(&advisor.input, 0.0, host.index()).is_some(), "it waits for a pause");
+    assert!(advisor.typing.follow(&advisor.input, 0.2, host.index()).is_none());
+    assert!(!advisor.typing.hints.is_empty());
+    advisor.typing.step(true);
+    advisor.take_hint(0, &mut host);
+    assert!(matches!(&advisor.stage, Stage::Tool(found) if found.opened.is_some()), "{:?}", advisor.stage);
+    assert!(advisor.input.is_empty() && advisor.typing.hints.is_empty());
+}
