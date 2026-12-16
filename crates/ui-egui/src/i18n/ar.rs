@@ -288,6 +288,7 @@ pub(super) fn translate(text: &str) -> Option<&'static str> {
         "Platform" => "النظام الأساسي",
         "Licence" => "الترخيص",
         "Blank workbook" => "مصنف فارغ",
+        "The Waraq Hub is downloading the update. A restart button appears here when it is ready." => "مركز ورق ينزّل التحديث الآن، وسيظهر زر إعادة التشغيل حين يجهز.",
         "New\nWindow" => "نافذة\nجديدة",
         "New Window" => "نافذة جديدة",
         "Arrange\nAll" => "ترتيب\nالكل",
