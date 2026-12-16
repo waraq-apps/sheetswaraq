@@ -17,10 +17,8 @@ pub(crate) use tools::hand_over;
 mod tests;
 
 use std::collections::BTreeMap;
-use std::sync::Arc;
 
 use serde_json::{Value as Json, json};
-use sheetswaraq_engine::model::Workbook;
 use waraq_advisor::{ActionDef, Advisor, Answers, Applied, Catalogue, Column, Follow, Found, Host, Index, L, Lang, Proposal, Question, Slots, ui::Style};
 
 use crate::SheetApp;

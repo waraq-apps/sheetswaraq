@@ -70,7 +70,7 @@ pub fn actions(catalogue: &Catalogue, by_advisor: &L) -> Vec<Item> {
 }
 
 /// Words that say "I want", "where is" and the like.
-const FILLERS: &str = "ابي ابغي ابغا اريد عايز عاوز بغيت ودي ممكن لو سمحت لي ليي هو هي في من على عن حق حقه حقت مال مالت مالته ماله تبع شنو ايش وش اللي هذا هذي وين فين اين وينه سو سوي اسوي كيف شلون please pls plz the a an is me to of for my where want need how";
+const FILLERS: &str = "ابي ابغي ابغا اريد عايز عاوز بغيت ودي ممكن لو سمحت لي ليي هو هي في من على عن حق حقه حقت مال مالت مالته ماله تبع شنو ايش وش اللي هذا هذي وين فين اين وينه سو سوي اسوي كيف شلون please pls plz the a an is me to of for my where want need how do i add tool button";
 
 fn bare(word: &str) -> String {
     let mut w = word.to_string();

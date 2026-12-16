@@ -93,7 +93,7 @@ fn sort_by_date() {
 #[test]
 fn sort_in_english_takes_the_direction_from_the_sentence() {
     let mut app = app();
-    let mut advisor = ask(&mut app, &mut Default::default(), "sort by المبلغ descending");
+    ask(&mut app, &mut Default::default(), "sort by المبلغ descending");
     let sh = app.session.active().and_then(|d| d.wb.active()).expect("sheet");
     assert_eq!(sh.value(CellRef::new(1, 2)).as_f64(), Some(3100.0));
 }

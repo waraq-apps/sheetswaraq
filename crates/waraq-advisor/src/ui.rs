@@ -309,7 +309,11 @@ fn foot(ui: &mut Ui, look: &Look<'_>, advisor: &mut Advisor, host: &mut dyn Host
             }
         });
     });
-    hints(ui, look, advisor, act);
+    if !advisor.typing.hints.is_empty() {
+        // On a small window the list scrolls; the arrows bring their line into view.
+        let most = (ui.ctx().content_rect().height() - 320.0).max(120.0);
+        ScrollArea::vertical().id_salt("waraq_advisor_hints").max_height(most).show(ui, |ui| hints(ui, look, advisor, act));
+    }
     ui.add_space(4.0);
     one_line(ui, look.row(), |ui| {
         let (dot, _) = ui.allocate_exact_size(vec2(8.0, 8.0), Sense::hover());
@@ -344,6 +348,9 @@ fn hints(ui: &mut Ui, look: &Look<'_>, advisor: &Advisor, act: &mut Option<Act>)
                 ui.add(Label::new(place).truncate().selectable(false));
             });
         });
+        if picked {
+            row.response.scroll_to_me(None);
+        }
         if row.response.interact(Sense::click()).clicked() {
             *act = Some(Act::Hint(at));
         }
