@@ -575,10 +575,17 @@ fn every_tool_is_found_on_its_tab() {
         crate::framework::install_headless(&ctx);
         let frame = |app: &mut SheetApp| {
             let input = egui::RawInput { screen_rect: Some(egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(1600.0, 900.0))), ..Default::default() };
-            let mut out = ctx.run_ui(input, |ui| app.ui(ui));
+            let mut out = ctx.run_ui(input, |ui| {
+                let ctx = ui.ctx().clone();
+                app.logic(&ctx);
+                app.ui(ui);
+            });
             out.textures_delta.clear();
         };
-        frame(&mut app);
+        // The first frames only set the fonts up.
+        for _ in 0..3 {
+            frame(&mut app);
+        }
         super::tools::open(&mut app, &format!("tool:{}", tool.name_en));
         for _ in 0..3 {
             frame(&mut app);
