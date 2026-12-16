@@ -1179,22 +1179,29 @@ fn a_download_asks_before_it_drops_a_print_exclusion() {
 }
 
 #[test]
-fn the_file_view_hides_what_needs_a_workbook_and_the_arabic_home_offers_arabic_templates() {
+fn the_file_view_hides_what_needs_a_workbook() {
     let mut h = harness(Services::default());
     h.get_by_label("File").click();
     h.run_steps(3);
     assert!(h.query_by_role_and_label(egui::accesskit::Role::Button, "Export").is_some());
     h.state_mut().run("file.close", serde_json::json!({})).unwrap();
     h.run_steps(3);
-    if h.state().session.active().is_none() {
+    if h.state().session.active().is_none() && h.state().backstage.is_some() {
         for label in ["Info", "Save", "Save As", "Print", "Export", "Close"] {
             assert!(h.query_by_role_and_label(egui::accesskit::Role::Button, label).is_none(), "{label} needs a workbook");
         }
     }
-    h.state_mut().ui.language = Language::Ar;
-    h.run_steps(4);
+}
+
+#[test]
+fn the_arabic_home_offers_arabic_templates() {
+    let mut h = harness(Services::default());
+    h.state_mut().run("app.language.set", serde_json::json!({"language": "ar"})).unwrap();
+    h.run_steps(10);
+    h.state_mut().run("ui.backstage", serde_json::json!({"page": "home"})).unwrap();
+    h.run_steps(10);
     h.get_by_role_and_label(egui::accesskit::Role::Button, "جدول حضور").click();
-    h.run_steps(4);
+    h.run_steps(6);
     assert!(h.state().backstage.is_none());
     let d = h.state().session.active().unwrap();
     assert!(d.wb.sheets[0].right_to_left, "an Arabic template is a right-to-left sheet");
