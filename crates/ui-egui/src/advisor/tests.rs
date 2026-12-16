@@ -643,9 +643,15 @@ fn another_style_keeps_cycling_and_undoes() {
     let mut host = SheetsHost { app: &mut app, done: &mut done };
     advisor.ask("ارسم مخطط", &mut host);
     let style = |host: &SheetsHost<'_>| host.app.session.active().and_then(|d| d.wb.active()).and_then(|s| s.charts.first()).map(|c| c.style).expect("a chart");
+    let look = |host: &SheetsHost<'_>| {
+        let chart = host.app.session.active().and_then(|d| d.wb.active()).and_then(|s| s.charts.first()).expect("a chart");
+        format!("{:?} {} {} {:?}", chart.legend, chart.data_labels, chart.gridlines, chart.series.iter().map(|s| &s.color).collect::<Vec<_>>())
+    };
+    let drawn = look(&host);
     let first = style(&host);
     advisor.ask("اختار نمط اخر", &mut host);
     let second = style(&host);
+    assert_ne!(look(&host), drawn, "another style has to be seen");
     advisor.ask("غيره", &mut host);
     let third = style(&host);
     assert!(first != second && second != third, "{first} {second} {third}");

@@ -2,6 +2,7 @@
 
 use serde_json::{Value as Json, json};
 use sheetswaraq_engine::Session;
+use sheetswaraq_engine::model::ChartKind;
 use waraq_advisor::{Answers, Choice, L, Proposal, Question};
 
 use super::super::data;
@@ -76,17 +77,33 @@ fn chart_of<'a>(s: &'a Session, a: &Answers) -> Result<&'a sheetswaraq_engine::m
         .ok_or_else(|| L::new("ما فيه مخطط في هذي الورقة.", "There is no chart on this sheet."))
 }
 
-/// «نمط آخر»: the next chart style, and the two after it to swap to.
+/// The looks «نمط آخر» goes through: style number (which remembers the look showing), legend,
+/// data labels, gridlines, colours. Most style numbers draw alike, so the rest is what shows.
+const LOOKS: [(u32, &str, bool, bool, &str); 6] = [
+    (2, "right", false, true, "colorful"),
+    (3, "top", true, false, "colorful"),
+    (4, "bottom", false, true, "monochrome"),
+    (5, "right", true, false, "accent2"),
+    (6, "bottom", true, false, "accent6"),
+    (9, "top", false, true, "colorful"),
+];
+
+/// «نمط آخر»: the next look, and the two after it to swap to.
 pub(super) fn next_style(s: &Session, a: &Answers) -> Result<Vec<Proposal>, L> {
     let chart = chart_of(s, a)?;
-    Ok((0..3)
-        .map(|step_on| {
-            let style = (chart.style.max(1) + step_on) % 16 + 1;
-            let title = L::new(format!("النمط {style}"), format!("Style {style}"));
+    let showing = LOOKS.iter().position(|look| look.0 == chart.style).unwrap_or(0);
+    Ok((1..=3)
+        .map(|n| {
+            let k = (showing + n) % LOOKS.len();
+            let (style, legend, labels, grid, palette) = LOOKS[k];
+            let title = L::new(format!("النمط {}", k + 1), format!("Style {}", k + 1));
             let payload = json!({
-                "steps": [step("chart.set", json!({"chart": chart.id, "style": style}))],
-                "done_ar": format!("غيّرت نمط المخطط إلى {style}."),
-                "done_en": format!("Changed the chart to style {style}."),
+                "steps": [
+                    step("chart.set", json!({"chart": chart.id, "style": style, "legend": legend, "dataLabels": labels, "gridlines": grid})),
+                    step("chart.changeColors", json!({"chart": chart.id, "palette": palette})),
+                ],
+                "done_ar": format!("غيّرت نمط المخطط إلى النمط {}.", k + 1),
+                "done_en": format!("Changed the chart to style {}.", k + 1),
                 "undoable": true,
             });
             Proposal { title: title.clone(), estimate: title, preview: None, payload }
@@ -105,6 +122,17 @@ const PALETTES: [(&str, &str, &str); 5] = [
 /// «غير اللون»: the palette after the one the chart shows now, and the others to swap to.
 pub(super) fn next_colors(s: &Session, a: &Answers) -> Result<Vec<Proposal>, L> {
     let chart = chart_of(s, a)?;
+    // Slices and tiles take their colours from the style alone: coloured or grey.
+    if matches!(chart.kind, ChartKind::Pie | ChartKind::Doughnut | ChartKind::Funnel | ChartKind::Treemap | ChartKind::Sunburst) {
+        let (style, ar, en) = if chart.style == 9 { (2, "ملوّنة", "Colourful") } else { (9, "رمادية", "Grey") };
+        let payload = json!({
+            "steps": [step("chart.set", json!({"chart": chart.id, "style": style}))],
+            "done_ar": "غيّرت ألوان المخطط.",
+            "done_en": "Changed the chart's colours.",
+            "undoable": true,
+        });
+        return Ok(vec![Proposal { title: L::new(ar, en), estimate: L::new(ar, en), preview: None, payload }]);
+    }
     let change = |palette: &str| step("chart.changeColors", json!({"chart": chart.id, "palette": palette}));
     // The palette that changes nothing is the one showing.
     let showing = PALETTES.iter().position(|(palette, ..)| {
