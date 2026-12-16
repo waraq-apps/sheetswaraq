@@ -914,6 +914,7 @@ fn borders_button(app: &mut SheetApp, ui: &mut Ui) {
                 p.line_segment([r.left_bottom() + egui::vec2(3.0, -5.0), r.right_top() + egui::vec2(-3.0, 1.0)], egui::Stroke::new(2.0, t.text));
                 p.rect_filled(egui::Rect::from_min_max(egui::pos2(r.left(), r.bottom() - 3.0), r.right_bottom()), 0.0, swatch);
             });
+            submenu_arrow(ui, &row);
             egui::containers::menu::SubMenu::new().show(ui, &row, |ui| {
                 if let Some(c) = color_palette_fixed(ui, &colors, "Automatic") {
                     app.grid.border_line_color = (c != "none").then_some(c);
@@ -927,6 +928,7 @@ fn borders_button(app: &mut SheetApp, ui: &mut Ui) {
                     crate::grid::paint_border(p, [r.left_top() + egui::vec2(0.0, dy), r.right_top() + egui::vec2(0.0, dy)], style, t.text);
                 }
             });
+            submenu_arrow(ui, &row);
             egui::containers::menu::SubMenu::new().show(ui, &row, |ui| {
                 use sheetswaraq_engine::model::BorderStyle as S;
                 for (name, style) in [
@@ -965,6 +967,12 @@ fn borders_button(app: &mut SheetApp, ui: &mut Ui) {
                 ui.close();
             }
         });
+}
+
+/// The mark at a menu row's far edge that says it opens a further menu.
+fn submenu_arrow(ui: &Ui, row: &egui::Response) {
+    let (x, icon) = if crate::rtl::on(ui.ctx()) { (row.rect.left() + 10.0, Icon::Left) } else { (row.rect.right() - 10.0, Icon::Right) };
+    icons::paint(ui.painter(), egui::Rect::from_center_size(egui::pos2(x, row.rect.center().y), egui::vec2(10.0, 10.0)), icon, theme::Tokens::get(ui.ctx()).text_dim);
 }
 
 /// The face and menu drawing of a Draw Borders tool.
