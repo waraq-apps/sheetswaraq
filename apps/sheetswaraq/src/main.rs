@@ -523,6 +523,14 @@ fn main() -> eframe::Result<()> {
     }
     // Then the Launcher protocol and the version query (see `prepare_launch`).
     let Some(arguments) = prepare_launch() else { return Ok(()) };
+    // An update the Waraq Hub has already downloaded: hand over before any window, and the Hub installs
+    // it and opens SheetsWaraq again. Only a plain start: a start that names a file must open it.
+    if raw.is_empty()
+        && launch_profile::current().root().is_none()
+        && waraq_update_notice::restart_into_staged_update(&waraq_update_notice::Config::new("sheets", env!("CARGO_PKG_VERSION")))
+    {
+        return Ok(());
+    }
     // A nightly profile owns its control tokens as well, so even a nightly build that is asked
     // for a control server can never write the stable app's token file.
     if let Some(root) = launch_profile::current().root() {

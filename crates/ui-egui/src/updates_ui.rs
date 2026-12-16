@@ -104,7 +104,7 @@ pub(crate) fn show(app: &mut SheetApp, ctx: &egui::Context) {
         Some(DialogResult::Ok(CheckChoice::Update)) => {
             app.updates_rt.updater.request_install(clean);
         }
-        Some(DialogResult::Ok(CheckChoice::Download)) => open_url(app, &waraq_update_notice::update_page(&site_config())),
+        Some(DialogResult::Ok(CheckChoice::Download)) => download(app, ctx),
         // Closing the dialog dismisses the outcome it showed.
         Some(_) => app.updates_rt.updater.dismiss_status(),
         None => {}
@@ -128,6 +128,23 @@ pub(crate) fn show(app: &mut SheetApp, ctx: &egui::Context) {
         dialog.set_status(status);
         dialog.set_installing(installing);
         dialog.set_message(message);
+    }
+}
+
+/// The result window's Download. With the Waraq Hub installed nothing is opened: a downloaded update is
+/// installed by restarting, and one still on its way is announced. Without it, the Hub's download page.
+fn download(app: &mut SheetApp, ctx: &egui::Context) {
+    let cfg = site_config();
+    if !cfg.hub_installed() {
+        open_url(app, &waraq_update_notice::download_page(&cfg));
+    } else if waraq_update_notice::staged_update(&cfg).is_some() {
+        app.restart_for_update = true;
+        app.request_quit(ctx);
+    } else {
+        app.message = Some((
+            "SheetsWaraq".into(),
+            "The Waraq Hub is downloading the update. A restart button appears here when it is ready.".into(),
+        ));
     }
 }
 
