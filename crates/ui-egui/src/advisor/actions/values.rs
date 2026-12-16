@@ -169,7 +169,7 @@ fn delete_blank_rows(s: &Session, d: &Data) -> Result<Vec<Proposal>, L> {
         return Err(L::new("ما فيه صفوف فاضية.", "There are no empty rows."));
     }
     // From the bottom up, so the numbers of the rows above stay right.
-    let steps = rows.iter().rev().map(|r| step("home.deleteRows", json!({"rows": format!("{}:{}", r + 1, r + 1)}))).collect();
+    let steps: Vec<Json> = rows.iter().rev().map(|r| step("home.deleteRows", json!({"rows": format!("{}:{}", r + 1, r + 1)}))).collect();
     let (after, _) = trial(s, &steps)?;
     let n = rows.len();
     Ok(vec![
