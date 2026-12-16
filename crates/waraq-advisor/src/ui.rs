@@ -204,7 +204,7 @@ fn header(ui: &mut Ui, look: &Look<'_>, shortcut: &str, events: &mut Events) {
 fn foot(ui: &mut Ui, look: &Look<'_>, advisor: &mut Advisor, host: &mut dyn Host, focus: bool, act: &mut Option<Act>) {
     let catalogue = host.catalogue();
     ui.add_space(6.0);
-    line(ui, look.row().with_main_wrap(true), |ui| {
+    one_line(ui, look.row().with_main_wrap(true), |ui| {
         for id in ["chart_create", "remove_duplicates", "sort_by_date", "summary_by_group"] {
             if let Some(action) = catalogue.get(id) {
                 let chip = Button::new(RichText::new(action.name(look.lang)).size(12.0).color(look.style.ink))
@@ -237,7 +237,7 @@ fn foot(ui: &mut Ui, look: &Look<'_>, advisor: &mut Advisor, host: &mut dyn Host
         });
     });
     ui.add_space(4.0);
-    line(ui, look.row(), |ui| {
+    one_line(ui, look.row(), |ui| {
         let (dot, _) = ui.allocate_exact_size(vec2(8.0, 8.0), Sense::hover());
         ui.painter().circle_filled(dot.center(), 4.0, look.style.success);
         ui.label(RichText::new(look.t("يعمل بدون إنترنت", "Works offline")).size(11.0).color(look.style.mute));
@@ -246,14 +246,14 @@ fn foot(ui: &mut Ui, look: &Look<'_>, advisor: &mut Advisor, host: &mut dyn Host
 
 /// One line of widgets. A sideways layout given the whole height would centre itself in it, so the
 /// line starts one widget high and grows only if it wraps.
-fn line(ui: &mut Ui, layout: Layout, add: impl FnOnce(&mut Ui)) {
+fn one_line(ui: &mut Ui, layout: Layout, add: impl FnOnce(&mut Ui)) {
     let size = vec2(ui.available_width(), ui.spacing().interact_size.y);
     ui.allocate_ui_with_layout(size, layout, add);
 }
 
 /// What the advisor says.
 fn says(ui: &mut Ui, look: &Look<'_>, text: &str) {
-    line(ui, look.row().with_main_wrap(true), |ui| {
+    one_line(ui, look.row().with_main_wrap(true), |ui| {
         sparkle(ui, 13.0, look.style.blue);
         ui.label(RichText::new(text).color(look.style.ink));
     });
@@ -337,7 +337,7 @@ fn conversation(ui: &mut Ui, look: &Look<'_>, advisor: &mut Advisor, act: &mut O
             says(ui, look, how);
             ui.label(RichText::new(action.name(look.lang)).strong().color(look.style.ink));
             for (i, line) in lines.iter().enumerate() {
-                line(ui, look.row().with_main_wrap(true), |ui| {
+                one_line(ui, look.row().with_main_wrap(true), |ui| {
                     ui.label(RichText::new(format!("{}.", i + 1)).color(look.style.mute));
                     ui.label(RichText::new(line.get(look.lang)).color(look.style.ink));
                 });
@@ -383,7 +383,7 @@ fn card(ui: &mut Ui, look: &Look<'_>, index: usize, p: &Proposal, selected: bool
     let shown = frame.show(ui, |ui| {
         ui.set_min_width(ui.available_width());
         ui.with_layout(look.column(), |ui| {
-            line(ui, look.row(), |ui| {
+            one_line(ui, look.row(), |ui| {
                 let (dot, _) = ui.allocate_exact_size(vec2(14.0, 14.0), Sense::hover());
                 ui.painter().circle_stroke(dot.center(), 6.0, Stroke::new(1.5, if selected { style.blue } else { style.mute }));
                 if selected {
