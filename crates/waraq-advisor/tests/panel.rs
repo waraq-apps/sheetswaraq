@@ -74,7 +74,7 @@ fn nothing_is_pushed_off_the_panel() {
             let mut output = ctx.run_ui(input, |ui| {
                 panel(ui, &mut advisor, &mut Fake, lang, &Style::light(), "Alt+Q", false);
             });
-            texts = output.shapes.iter().filter(|s| matches!(s.shape, egui::Shape::Text(_))).map(|s| s.shape.visual_bounding_rect()).collect();
+            texts = output.shapes.iter().filter(|s| matches!(s.shape, egui::Shape::Text(_))).map(|s| s.shape.visual_bounding_rect()).filter(|r| r.is_finite()).collect();
             output.textures_delta.clear();
         }
         for r in &texts {

@@ -189,7 +189,7 @@ fn what_cannot_be_run_is_explained() {
 fn a_close_call_is_asked_and_remembered() {
     let catalogue: &'static Catalogue = Box::leak(Box::new(
         Catalogue::parse(
-            r#"{"actions": [
+            r#"{"schema": 1, "actions": [
                 {"id": "a", "title": {"ar": "لون الخلايا", "en": "colour cells"}, "phrases": {"ar": ["لون"], "en": ["colour"]}, "run": {}},
                 {"id": "b", "title": {"ar": "لون الخط", "en": "colour text"}, "phrases": {"ar": ["لون"], "en": ["colour"]}, "run": {}}
             ]}"#,
