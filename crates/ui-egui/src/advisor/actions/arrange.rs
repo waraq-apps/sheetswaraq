@@ -57,10 +57,12 @@ fn common_values(s: &Session, d: &Data, col: &Col) -> Vec<String> {
         if shown.trim().is_empty() {
             continue;
         }
-        match seen.iter_mut().find(|(v, _)| *v == shown) {
-            Some((_, n)) => *n += 1,
-            None if seen.len() < 200 => seen.push((shown, 1)),
-            None => {}
+        if let Some(at) = seen.iter().position(|(v, _)| *v == shown) {
+            if let Some((_, n)) = seen.get_mut(at) {
+                *n += 1;
+            }
+        } else if seen.len() < 200 {
+            seen.push((shown, 1));
         }
     }
     seen.sort_by(|a, b| b.1.cmp(&a.1));
@@ -85,7 +87,7 @@ pub(super) fn filter_question(s: &Session, d: &Data, a: &Answers) -> Result<Opti
     }
     choices.push(Choice::new(json!({"filled": true}), L::new("غير الفاضي", "Not blank")));
     let text = L::new("وش تبغى تشوف؟ (أو اكتب قيمة، أو >500)", "What do you want to see? (or type a value, or >500)");
-    Ok(Some(Question { param: "condition", text, choices, free: Some(Free::Text) }))
+    Ok(Some(Question { param: "condition".into(), text, choices, free: Some(Free::Text) }))
 }
 
 /// `data.filterBy` parameters for a chosen or typed condition, with a label.

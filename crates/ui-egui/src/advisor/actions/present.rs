@@ -100,30 +100,6 @@ pub(super) fn pivot_question(d: &Data, a: &Answers) -> Result<Option<Question>, 
         .or_else(|| ask_column(d, a, "value", L::new("وأجمع أي رقم؟", "Of which number?"), |c| c.kind == Kind::Number)))
 }
 
-pub(super) fn pivot(s: &Session, d: &Data, a: &Answers) -> Result<Vec<Proposal>, L> {
-    let group = super::chosen(d, a, "group", |c| c.kind != Kind::Number)?;
-    let value = super::chosen(d, a, "value", |c| c.kind == Kind::Number)?;
-    let (g, v) = (column_label(group), column_label(value));
-    let ways = [("sum", "المجموع", "Sum"), ("average", "المتوسط", "Average"), ("count", "العدد", "Count")];
-    ways.into_iter()
-        .map(|(func, ar, en)| {
-            let params = json!({"source": d.range.a1(), "rows": [group.name], "values": [{"field": value.name, "func": func}]});
-            let steps = vec![step("insert.pivotTable", params)];
-            let (after, _) = trial(s, &steps)?;
-            // The report goes on a new sheet, which becomes the active one.
-            let report = after.active().and_then(|x| x.wb.active()).and_then(|sh| sh.used_range());
-            Ok(Plan {
-                title: L::new(format!("{ar} «{}» لكل «{}»", v.ar, g.ar), format!("{en} of “{}” per “{}”", v.en, g.en)),
-                estimate: L::new("في ورقة جديدة، وبياناتك كما هي", "On a new sheet; your data stays as it is"),
-                preview: report.and_then(|r| sample(&after, r)),
-                steps,
-                done: L::new("أُنشئ الملخص في ورقة جديدة.", "Summary created on a new sheet."),
-            }
-            .proposal())
-        })
-        .collect()
-}
-
 pub(super) fn colors_question(d: &Data, a: &Answers) -> Option<Question> {
     let mut q = ask_column(d, a, "column", L::new("ألوّن أي عمود؟", "Colour which column?"), |c| c.kind == Kind::Number)?;
     // Without a number column every column can still have its repeats marked.

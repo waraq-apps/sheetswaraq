@@ -1,0 +1,51 @@
+# A second set of sentences. It was later used for tuning too: it is not held out (sheets_blind.tsv is).
+ابغا اعرف مجموع مبيعات كل مندوب	summary_by_group
+وش اجمالي المصروفات حسب النوع	summary_by_group
+سو لي رسمة للارقام هذي	chart_create
+can I see this as a graph	chart_create
+فيه اسماء مكررة امسحها	remove_duplicates
+get rid of repeated rows	remove_duplicates
+ابي مجموع الرواتب	sum_column
+رتب الفواتير من الاحدث للاقدم	sort_by_date|sort_data
+رتب القائمة حسب الاسم	sort_alpha|sort_data
+ابغى الاسم الاول لحاله والعائلة لحالها	split_names
+التاريخ مخربط عدله	fix_dates
+ابي الارقام السالبة تطلع حمراء	color_negative|negative_red
+ابغى العناوين تظل ظاهرة وانا انزل	freeze_header
+خل الجدول شكله احسن	format_as_table
+وريني الطلبات المتأخرة بس	filter_data|color_overdue
+لون لي الأكبر من ١٠٠٠	color_greater_than
+فيه صفوف فاضية كثير شيلها	delete_blank_rows
+المسافات خربت البحث	trim_spaces
+اكتب الأسماء بحروف صغيرة	lower_case
+غير كل الرياض إلى Riyadh	find_replace
+وين كلمة مرتجع	find_text
+ادمج الاسم الأول مع العائلة	merge_columns
+رقم لي الصفوف من 1	serial_numbers
+كم متوسط الدرجات	average_column
+أكبر مبلغ عندي كم	max_column
+كم واحد دفع	countif|count_filled
+مجموع المبالغ اللي حالتها مدفوع	sumif
+زيد الأسعار خمسة بالمية	increase_percent
+الأسعار شاملة الضريبة كم قبلها	vat_remove
+اكتب لي المبلغ كتابة للشيك	amount_in_words
+حط المبالغ بالدينار	currency_kwd|number_format
+التاريخ أبيه هجري	hijri_date
+كم عمر كل موظف	age_from_date
+كم يوم باقي للتسليم	days_until
+كبر عرض العمود	column_width|autofit_columns
+الخلايا المدمجة فكها	unmerge_cells
+سو مربعات حول الخلايا	borders_all
+حط لي قائمة اختيار بالخلية	dropdown_list
+ابغى الورقة تنقفل برقم سري	protect_password|protect_sheet
+اطبع على ورقة وحدة	print_fit_page
+ابعثه pdf	export_pdf
+ابغى دائرة نسب للمبيعات	chart_pie
+خط بياني للأرباح	chart_line
+make the header bold	bold|color_header
+count blank cells in column	count_blank
+show me unique cities	unique_list|sorted_unique_list
+calculate overtime pay	overtime
+convert text numbers to real numbers	text_to_number
+add page numbers to the printout	page_numbers
+highlight expired contracts	color_overdue|expiry_status|color_expiring

@@ -1,0 +1,56 @@
+# A second set, written before the dialect and concept rules were added. Its misses are never printed
+# while tuning; only its hit rate is read.
+ابي اعرف كل عميل كم اشترى	summary_by_group
+اعطني خلاصة المبيعات حسب الشهر	summary_by_group|chart_line|pivot_group_month
+ابغى رسم اعمدة	chart_column
+ممكن ترسم لي منحنى للمبيعات	chart_line|chart_create
+الجدول فيه تكرار نظفه	remove_duplicates
+ما ابي الأسماء تتكرر	remove_duplicates|validate_no_duplicates|highlight_duplicates
+احسب لي اجمالي العمود	sum_column
+رتبهم من الأكثر للأقل	sort_largest|sort_data
+فرز أبجدي للمنتجات	sort_alpha|sort_data
+افصل رقم الجوال عن مفتاح الدولة	split_column|extract_first_word|check_phone
+عدل صيغة التاريخ	date_format
+خل الناقص باللون الأحمر	color_negative|color_blanks|negative_red
+ثبت لي أول سطرين	freeze_here|freeze_header
+حوله جدول فيه فلاتر	format_as_table|filter_data
+ابغى أشوف اللي مبلغهم فوق ٥٠٠ بس	filter_data|color_greater_than
+امسح السطور اللي ما فيها شي	delete_blank_rows
+نظف الأسماء من الفراغات	trim_spaces
+بدل كلمة ريال بـ SAR	find_replace
+ابحث لي عن رقم الفاتورة ١٠٢٣	find_text
+اجمع الاسمين في خانة وحدة	merge_columns
+سو ترقيم للقائمة	serial_numbers
+وش معدل الرواتب	average_column
+كم أصغر قيمة	min_column
+عد لي كم طالب	count_filled|countif
+نزل الأسعار عشرة بالمية	discount_percent
+ضيف عمود للضريبة ١٥٪	vat_add|vat_amount
+ابي الاجمالي مكتوب عربي كلام	amount_in_words
+خل العملة ريال سعودي	currency_sar
+كم باقي على نهاية العقد	days_until|expiry_status
+احسب مدة الخدمة	service_years
+كبر الأعمدة عشان يبان الكلام	autofit_columns|column_width
+ادمج الخانات اللي فوق للعنوان	title_across|merge_cells
+حط خطوط بين الخلايا	borders_all
+لون العناوين بالأزرق	color_header|fill_color
+الخط ابيه أكبر	bigger_font
+وسط العنوان	title_across|align_center
+اقفل الخلايا عشان محد يغيرها	lock_cells|protect_sheet
+انسخ النتايج بدون المعادلات	paste_values|formulas_to_values
+ابغى الطباعة بالعرض	print_landscape
+حوله ملف بي دي اف	export_pdf
+ضيف ورقة ثانية	sheet_new
+اعمل نسخة من الشيت	sheet_duplicate
+رجع اللي سويته	undo_last
+sum up this column for me	sum_column
+which rows are duplicated, mark them	highlight_duplicates
+make a chart of sales per month	chart_create|chart_column|chart_line
+keep the headings visible when scrolling	freeze_header
+only show rows from Dammam	filter_data
+put borders around everything	borders_all
+change the dates to hijri	hijri_date
+work out the age of each person	age_from_date
+put 15% tax on top	vat_add
+highlight anything below zero	color_negative
+split the address by comma	split_column

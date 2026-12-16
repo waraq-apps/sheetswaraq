@@ -18,6 +18,17 @@ pub(super) enum Kind {
     Text,
 }
 
+impl Kind {
+    /// The name the catalogue uses.
+    pub fn name(self) -> &'static str {
+        match self {
+            Kind::Number => "number",
+            Kind::Date => "date",
+            Kind::Text => "text",
+        }
+    }
+}
+
 #[derive(Clone, Debug)]
 pub(super) struct Col {
     pub index: u32,

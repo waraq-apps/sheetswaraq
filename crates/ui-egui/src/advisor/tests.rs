@@ -3,7 +3,7 @@
 use serde_json::{Value as Json, json};
 use sheetswaraq_engine::Session;
 use sheetswaraq_engine::core::CellRef;
-use waraq_advisor::{Advisor, Stage};
+use waraq_advisor::{Advisor, Host, Stage};
 
 use super::{SheetsHost, catalogue};
 use crate::SheetApp;
@@ -55,9 +55,8 @@ fn snapshot(app: &SheetApp) -> String {
 fn ask(app: &mut SheetApp, mark: &mut Option<super::Mark>, sentence: &str) -> Advisor {
     let mut advisor = Advisor::new();
     let mut host = SheetsHost { app, mark };
-    advisor.input = sentence.to_string();
-    advisor.submit(&mut host);
-    for _ in 0..4 {
+    advisor.ask(sentence, &mut host);
+    for _ in 0..5 {
         let value = match &advisor.stage {
             Stage::Ask { question, .. } => question.choices.first().map(|c| c.value.clone()),
             Stage::Choose(matches) => {
@@ -80,14 +79,14 @@ fn round_trip(sentence: &str, action: &str) {
     let before = snapshot(&app);
     let mut advisor = ask(&mut app, &mut mark, sentence);
     match &advisor.stage {
-        Stage::Options { action: found, proposals } => {
+        Stage::Options { action: found, proposals, .. } => {
             assert_eq!(found.id, action, "{sentence}");
             assert!(!proposals.is_empty(), "{sentence}: no options");
         }
         other => panic!("{sentence}: expected options, got {other:?} ({:?})", advisor.problem),
     }
     assert_eq!(snapshot(&app), before, "{sentence}: previewing must not change the workbook");
-    advisor.apply(0, &mut SheetsHost { app: &mut app, mark: &mut mark });
+    advisor.apply(&mut SheetsHost { app: &mut app, mark: &mut mark });
     assert_eq!(advisor.problem, None, "{sentence}: apply");
     assert_ne!(snapshot(&app), before, "{sentence}: apply changed nothing");
     advisor.undo(&mut SheetsHost { app: &mut app, mark: &mut mark });
@@ -97,86 +96,87 @@ fn round_trip(sentence: &str, action: &str) {
 
 #[test]
 fn sort_by_date() {
-    round_trip("رتّب حسب التاريخ", "sort");
+    round_trip("رتّب حسب التاريخ", "sort_by_date");
 }
 
 #[test]
 fn sort_in_english_takes_the_direction_from_the_sentence() {
     let mut app = app();
     let mut advisor = ask(&mut app, &mut None, "sort by المبلغ descending");
-    advisor.apply(0, &mut SheetsHost { app: &mut app, mark: &mut None });
+    advisor.apply(&mut SheetsHost { app: &mut app, mark: &mut None });
     let sh = app.session.active().and_then(|d| d.wb.active()).expect("sheet");
     assert_eq!(sh.value(CellRef::new(1, 2)).as_f64(), Some(3100.0));
 }
 
 #[test]
 fn filter_above_a_number() {
-    round_trip("صفي المبلغ أكبر من 1000", "filter");
+    round_trip("صفي المبلغ أكبر من 1000", "filter_data");
 }
 
 #[test]
 fn remove_duplicates() {
-    round_trip("احذف المكرر", "dedupe");
+    round_trip("احذف المكرر", "remove_duplicates");
 }
 
 #[test]
 fn format_as_table() {
-    round_trip("سوّ جدول من هذي الأرقام", "table");
+    round_trip("سوّ جدول من هذي الأرقام", "format_as_table");
 }
 
 #[test]
 fn insert_chart() {
-    round_trip("ارسم مخطط", "chart");
+    round_trip("ارسم مخطط", "chart_create");
 }
 
 #[test]
 fn pivot_summary() {
-    round_trip("أبغى جدول ملخص", "pivot");
+    round_trip("لخّص المبلغ حسب العميل", "summary_by_group");
 }
 
 #[test]
 fn conditional_colours() {
-    round_trip("لون المبلغ", "colors");
+    round_trip("لون المبلغ", "conditional_colors");
 }
 
 #[test]
 fn freeze_header() {
-    round_trip("ثبت العنوان", "freeze");
+    round_trip("ثبت العنوان", "freeze_header");
 }
 
 #[test]
 fn split_column() {
-    round_trip("قسم العمود", "split");
+    round_trip("قسم العمود", "split_column");
 }
 
 #[test]
 fn merge_columns() {
-    round_trip("ادمج العمودين", "merge");
+    round_trip("ادمج العمودين", "merge_columns");
 }
 
 #[test]
 fn number_format() {
-    round_trip("نسق الأرقام", "numfmt");
+    round_trip("نسق الأرقام", "number_format");
 }
 
 #[test]
 fn date_format() {
-    round_trip("تنسيق التاريخ", "datefmt");
+    round_trip("تنسيق التاريخ", "date_format");
 }
 
 #[test]
 fn totals_row() {
-    round_trip("اجمع المبلغ", "totals");
+    round_trip("صف المجموع", "totals_row");
+    round_trip("اجمع المبلغ", "sum_column");
 }
 
 #[test]
 fn fit_columns() {
-    round_trip("وسع الأعمدة", "autofit");
+    round_trip("وسع الأعمدة", "autofit_columns");
 }
 
 #[test]
 fn clear_formatting() {
-    round_trip("امسح التنسيق", "clear");
+    round_trip("امسح التنسيق", "clear_formats");
 }
 
 #[test]
@@ -194,23 +194,55 @@ fn shrink_asks_the_size_and_measures() {
     let before = snapshot(&app);
     let mut advisor = ask(&mut app, &mut None, "أبغى أصغّر الملف");
     match &advisor.stage {
-        Stage::Options { action, .. } => assert_eq!(action.id, "shrink"),
+        Stage::Options { action, .. } => assert_eq!(action.id, "shrink_file"),
         other => panic!("expected options, got {other:?} ({:?})", advisor.problem),
     }
     let mut mark = None;
-    advisor.apply(0, &mut SheetsHost { app: &mut app, mark: &mut mark });
+    advisor.apply(&mut SheetsHost { app: &mut app, mark: &mut mark });
     assert_ne!(snapshot(&app), before);
 }
 
 #[test]
-fn every_action_has_a_phrase_that_finds_it_first() {
-    for action in &catalogue::CATALOGUE {
-        for phrase in action.phrases {
-            let found = waraq_advisor::rank(&catalogue::CATALOGUE, phrase);
-            let top = found.first().map_or(0.0, |m| m.score);
-            assert!(found.iter().any(|m| m.action.id == action.id && m.score >= top * 0.85), "{}: “{phrase}” finds {:?}", action.id, found.iter().map(|m| m.action.id).collect::<Vec<_>>());
+fn the_catalogue_loads() {
+    assert!(catalogue::CATALOGUE.actions.len() > 500);
+}
+
+/// Every action the app claims to run either asks a question or offers something on ordinary data,
+/// and says why when it can't; none of them changes the workbook before Apply.
+#[test]
+fn every_runnable_action_answers_on_sample_data() {
+    let mut app = app();
+    let before = snapshot(&app);
+    let mut broken = Vec::new();
+    for action in catalogue::CATALOGUE.actions.iter().filter(|a| a.guide().is_none()) {
+        let mut mark = None;
+        let mut advisor = Advisor::new();
+        let mut host = SheetsHost { app: &mut app, mark: &mut mark };
+        advisor.pick(action, &mut host);
+        for _ in 0..5 {
+            let Stage::Ask { question, .. } = &advisor.stage else { break };
+            let value = question.choices.first().map_or_else(|| if question.free == Some(waraq_advisor::Free::Text) { json!("x") } else { json!(2) }, |c| c.value.clone());
+            advisor.answer(value, &mut host);
         }
+        let internal = advisor.problem.as_ref().is_some_and(|p| p.en.contains("unknown command") || p.en.contains("missing"));
+        if internal || matches!(advisor.stage, Stage::Ask { .. }) {
+            broken.push(format!("{}: {:?}", action.id, advisor.problem));
+        }
+        assert!(host.columns().len() == 3, "{}: the data changed", action.id);
     }
+    assert_eq!(snapshot(&app), before);
+    assert!(broken.is_empty(), "{}", broken.join("\n"));
+}
+
+/// The demo: a summary by client, computed from the data, on the cards before anything changes.
+#[test]
+fn a_summary_shows_each_total() {
+    let mut app = app();
+    let advisor = ask(&mut app, &mut None, "لخّص المبلغ حسب العميل");
+    let Stage::Options { proposals, lead, .. } = &advisor.stage else { panic!("{:?} {:?}", advisor.stage, advisor.problem) };
+    assert_eq!(proposals.len(), 3);
+    assert!(proposals[0].estimate.ar.contains("7,400"), "{}", proposals[0].estimate.ar);
+    assert!(lead.as_ref().is_some_and(|l| l.ar.contains('3')));
 }
 
 #[test]
@@ -218,7 +250,7 @@ fn an_edit_after_applying_stops_one_click_undo() {
     let mut app = app();
     let mut mark = None;
     let mut advisor = ask(&mut app, &mut mark, "ثبت العنوان");
-    advisor.apply(0, &mut SheetsHost { app: &mut app, mark: &mut mark });
+    advisor.apply(&mut SheetsHost { app: &mut app, mark: &mut mark });
     app.run("cell.set", json!({"cell": "E1", "input": "x"})).expect("edit");
     advisor.undo(&mut SheetsHost { app: &mut app, mark: &mut mark });
     assert!(advisor.problem.is_some());

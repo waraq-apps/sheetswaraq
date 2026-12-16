@@ -5,6 +5,8 @@
 /// taa marbuta, ASCII digits, punctuation as spaces, and a space between digits and letters
 /// ("2MB" reads as "2 mb").
 pub fn fold(text: &str) -> String {
+    // «####» is what a too narrow column shows; keep it as a word.
+    let text = if text.contains("###") { text.replace('#', " ").trim().to_string() + " hashes" } else { text.to_string() };
     let mut out = String::with_capacity(text.len());
     let chars: Vec<char> = text.chars().collect();
     let mut last_digit: Option<bool> = None;
@@ -42,7 +44,7 @@ pub fn fold(text: &str) -> String {
 
 /// Takes the Arabic article, joined particles and object pronouns off a folded word.
 pub fn stem(word: &str) -> String {
-    const PREFIXES: [&str; 9] = ["وبال", "وكال", "بال", "كال", "وال", "فال", "ولل", "لل", "ال"];
+    const PREFIXES: [&str; 11] = ["وهال", "وبال", "وكال", "هال", "بال", "كال", "وال", "فال", "ولل", "لل", "ال"];
     let len = |s: &str| s.chars().count();
     let mut w = word;
     if let Some(rest) = PREFIXES.iter().find_map(|p| w.strip_prefix(p).filter(|r| len(r) >= 2)) {
@@ -60,74 +62,39 @@ pub fn stem(word: &str) -> String {
     w.to_string()
 }
 
-/// Words that say "I want" and the like, in folded form.
-const FILLERS: [&str; 44] = [
-    "ابغي",
-    "ابغا",
-    "ابي",
-    "اريد",
-    "ودي",
-    "محتاج",
-    "احتاج",
-    "عايز",
-    "بدي",
-    "سو",
-    "سوي",
-    "اعمل",
-    "لي",
-    "لو",
-    "سمحت",
-    "من",
-    "في",
-    "علي",
-    "عن",
-    "هذي",
-    "هذا",
-    "هذه",
-    "ذي",
-    "الي",
-    "ممكن",
-    "اللي",
-    "كل",
-    "مع",
-    "يا",
-    "a",
-    "an",
-    "the",
-    "to",
-    "of",
-    "i",
-    "want",
-    "need",
-    "please",
-    "my",
-    "this",
-    "these",
-    "me",
-    "can",
-    "you",
-];
-
 /// The words of `text` that carry meaning, folded and stemmed.
 pub fn tokens(text: &str) -> Vec<String> {
     fold(text).split(' ').filter(|w| !w.is_empty() && !FILLERS.contains(w)).map(stem).collect()
 }
 
-/// Whether two stemmed words are one typo apart (one letter added, dropped, changed or swapped).
-/// Short words must match exactly: «صغر» and «صفر» are different words.
-pub fn close(a: &str, b: &str) -> bool {
+/// Words that say "I want" and the like, in folded form (only for reading details out of a
+/// sentence; matching takes its own list from the lexicon).
+const FILLERS: [&str; 12] = ["ابغي", "ابغا", "ابي", "اريد", "سو", "سوي", "لي", "a", "an", "the", "to", "please"];
+
+/// The edit distance between two words, swapped neighbours counting as one edit.
+/// Anything above `limit` is reported as `limit + 1`.
+pub fn distance(a: &str, b: &str, limit: usize) -> usize {
     let a: Vec<char> = a.chars().collect();
     let b: Vec<char> = b.chars().collect();
-    if a.len() < 4 || b.len() < 4 || a.len().abs_diff(b.len()) > 1 {
-        return false;
+    if a.len().abs_diff(b.len()) > limit {
+        return limit + 1;
     }
-    let first = a.iter().zip(&b).take_while(|(x, y)| x == y).count();
-    let rest = |s: &[char], from: usize| s.get(from..).unwrap_or(&[]).to_vec();
-    if a.len() == b.len() {
-        let swapped = a.get(first) == b.get(first + 1) && a.get(first + 1) == b.get(first) && rest(&a, first + 2) == rest(&b, first + 2);
-        rest(&a, first + 1) == rest(&b, first + 1) || swapped
-    } else {
-        let (long, short) = if a.len() > b.len() { (&a, &b) } else { (&b, &a) };
-        rest(long, first + 1) == rest(short, first)
+    let mut before: Vec<usize> = Vec::new();
+    let mut last: Vec<usize> = (0..=b.len()).collect();
+    for i in 1..=a.len() {
+        let mut row = vec![i; b.len() + 1];
+        for j in 1..=b.len() {
+            let cost = usize::from(a[i - 1] != b[j - 1]);
+            row[j] = (last[j] + 1).min(row[j - 1] + 1).min(last[j - 1] + cost);
+            if i > 1 && j > 1 && a[i - 1] == b[j - 2] && a[i - 2] == b[j - 1] {
+                row[j] = row[j].min(before[j - 2] + 1);
+            }
+        }
+        if row.iter().all(|d| *d > limit) {
+            return limit + 1;
+        }
+        before = last;
+        last = row;
     }
+    last[b.len()]
 }

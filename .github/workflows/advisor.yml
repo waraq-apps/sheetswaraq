@@ -71,7 +71,9 @@ jobs:
         env:
           WARAQ_FONTS_DIR: ${{ github.workspace }}/waraq-fonts
           WARAQ_FONTS_REQUIRED: "1"
-        run: cargo nextest run --no-fail-fast -p sheetswaraq-ui-egui advisor
+        run: |
+          cargo nextest run --no-fail-fast -p waraq-advisor --success-output immediate-final
+          cargo nextest run --no-fail-fast -p sheetswaraq-ui-egui advisor
       - name: Advisor screenshots
         if: ${{ !cancelled() }}
         env:

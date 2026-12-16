@@ -124,12 +124,12 @@ fn waraq_advisor_screens() {
     let mut s = Session::new();
     s.new_workbook();
     let rows = json!([
-        ["التاريخ", "الصنف", "المبلغ"],
-        ["2026-03-05", "قرطاسية", 1200],
-        ["2026-01-12", "ضيافة", 450],
-        ["2026-02-20", "صيانة", 3100],
-        ["2026-02-02", "قرطاسية", 800],
-        ["2026-01-02", "ضيافة", 90]
+        ["التاريخ", "المدينة", "المبلغ"],
+        ["2026-03-05", "الرياض", 1200],
+        ["2026-01-12", "جدة", 450],
+        ["2026-02-20", "الدمام", 3100],
+        ["2026-02-02", "الرياض", 800],
+        ["2026-01-02", "جدة", 90]
     ]);
     s.execute("range.setValues", json!({"range": "A1", "values": rows})).unwrap();
     s.execute("home.formatCells", json!({"range": "A2:A6", "style": {"num_fmt": "dd/mm/yyyy"}})).ok();
@@ -142,6 +142,7 @@ fn waraq_advisor_screens() {
     h.run_steps(6);
     shot(&mut h, "advisor-idle");
     for (name, sentence) in [
+        ("advisor-summary-options", "لخّص المبيعات حسب المدينة"),
         ("advisor-shrink-question", "أبغى أصغّر الملف"),
         ("advisor-sort-options", "رتّب حسب التاريخ"),
         ("advisor-chart-options", "ارسم مخطط"),
@@ -151,7 +152,7 @@ fn waraq_advisor_screens() {
         h.run_steps(8);
         shot(&mut h, name);
     }
-    if let Some(apply) = h.query_all_by_label("طبّق").next() {
+    if let Some(apply) = h.query_all_by_label("نفّذ").next() {
         apply.click();
     }
     h.run_steps(10);

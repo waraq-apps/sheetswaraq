@@ -53,7 +53,7 @@ pub(super) fn shrink_question(s: &mut Session, a: &Answers) -> Result<Option<Que
     let mut choices = vec![target(500, "500 KB"), target(1024, "1 MB"), target(2048, "2 MB"), target(5120, "5 MB")];
     choices.push(Choice::new(0, L::new("أصغر ما يمكن", "As small as possible")));
     let text = L::new(format!("حجمه الآن حوالي {now}. كم تبغى يصير؟"), format!("It is about {now} now. What size do you want?"));
-    Ok(Some(Question { param: "target", text, choices, free: Some(Free::Size) }))
+    Ok(Some(Question { param: "target".into(), text, choices, free: Some(Free::Size) }))
 }
 
 /// Formatting left on empty cells below and beside the data.

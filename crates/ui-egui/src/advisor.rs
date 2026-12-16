@@ -4,15 +4,18 @@
 mod actions;
 mod catalogue;
 mod data;
+mod generic;
 mod plan;
+mod tafqit;
 #[cfg(test)]
 mod tests;
 
+use std::collections::BTreeMap;
 use std::sync::Arc;
 
 use serde_json::{Value as Json, json};
 use sheetswaraq_engine::model::Workbook;
-use waraq_advisor::{ActionDef, Advisor, Answers, Applied, Column, Host, L, Lang, Proposal, Question, Slots, ui::Style};
+use waraq_advisor::{ActionDef, Advisor, Answers, Applied, Catalogue, Column, Host, L, Lang, Proposal, Question, Slots, ui::Style};
 
 use crate::SheetApp;
 use crate::theme::{self, Tokens};
@@ -47,8 +50,7 @@ impl SheetApp {
     pub fn ask_advisor(&mut self, sentence: &str) {
         let mut state = std::mem::take(&mut self.advisor);
         state.open = true;
-        state.advisor.input = sentence.to_string();
-        state.advisor.submit(&mut SheetsHost { app: self, mark: &mut state.mark });
+        state.advisor.ask(sentence, &mut SheetsHost { app: self, mark: &mut state.mark });
         self.advisor = state;
     }
 }
@@ -59,29 +61,52 @@ struct SheetsHost<'a> {
 }
 
 impl Host for SheetsHost<'_> {
-    fn actions(&self) -> &'static [ActionDef] {
+    fn catalogue(&self) -> &'static Catalogue {
         &catalogue::CATALOGUE
+    }
+
+    fn kinds(&mut self) -> Vec<&'static str> {
+        let Ok(d) = data::read(&self.app.session) else { return Vec::new() };
+        let at = self.app.session.active().map(|x| x.selection.active.col);
+        d.cols.iter().filter(|c| Some(c.index) == at).map(|c| c.kind.name()).collect()
+    }
+
+    fn memory(&self) -> BTreeMap<String, u32> {
+        self.app.ui.advisor_memory.clone()
+    }
+
+    fn remember(&mut self, action: &str) {
+        let n = self.app.ui.advisor_memory.entry(action.to_string()).or_insert(0);
+        *n = n.saturating_add(1);
     }
 
     fn columns(&mut self) -> Vec<Column> {
         data::read(&self.app.session).map(|d| d.columns()).unwrap_or_default()
     }
 
-    fn prefill(&mut self, action: &str, slots: &Slots) -> Answers {
+    fn prefill(&mut self, action: &ActionDef, slots: &Slots) -> Answers {
         actions::prefill(&self.app.session, action, slots)
     }
 
-    fn question(&mut self, action: &str, answers: &Answers) -> Result<Option<Question>, L> {
+    fn question(&mut self, action: &ActionDef, answers: &Answers) -> Result<Option<Question>, L> {
         actions::question(&mut self.app.session, action, answers)
     }
 
-    fn proposals(&mut self, action: &str, answers: &Answers) -> Result<Vec<Proposal>, L> {
+    fn proposals(&mut self, action: &ActionDef, answers: &Answers) -> Result<Vec<Proposal>, L> {
         actions::proposals(&mut self.app.session, action, answers)
     }
 
-    fn apply(&mut self, _action: &str, proposal: &Proposal) -> Result<Applied, L> {
+    fn lead(&mut self, action: &ActionDef, answers: &Answers) -> Option<L> {
+        actions::lead(&self.app.session, action, answers)
+    }
+
+    fn apply(&mut self, _action: &ActionDef, proposal: &Proposal) -> Result<Applied, L> {
         let text = |key: &str| proposal.payload[key].as_str().unwrap_or_default().to_string();
         let summary = L::new(text("done_ar"), text("done_en"));
+        if let Some(dialog) = proposal.payload["dialog"].as_str() {
+            self.app.open_dialog(dialog, proposal.payload["params"].clone());
+            return Ok(Applied { summary, undoable: false });
+        }
         let steps = proposal.payload["steps"].as_array().cloned().unwrap_or_default();
         if !proposal.payload["undoable"].as_bool().unwrap_or(false) {
             run(self.app, &steps)?;
@@ -144,19 +169,23 @@ pub(crate) fn show(app: &mut SheetApp, ui: &mut egui::Ui) {
     }
     let lang = if crate::rtl::on(ui.ctx()) { Lang::Ar } else { Lang::En };
     let style = if ui.visuals().dark_mode { Style::dark() } else { Style::light() };
-    // At the reading end, like the task panes.
-    let panel = if lang == Lang::Ar { egui::Panel::left("advisor_pane") } else { egui::Panel::right("advisor_pane") };
+    // At the start of the reading direction, as in the approved design: right in Arabic.
+    let panel = if lang == Lang::Ar { egui::Panel::right("advisor_pane") } else { egui::Panel::left("advisor_pane") };
     let max = (ui.available_width() / 2.0).max(320.0);
     let mut state = std::mem::take(&mut app.advisor);
     let focus = std::mem::take(&mut state.focus);
     let frame = egui::Frame::NONE.fill(style.panel).inner_margin(12);
+    let shortcut = if ui.ctx().os() == egui::os::OperatingSystem::Mac { "⌘K" } else { "Ctrl+K" };
     let events = panel
         .default_size(320.0)
         .max_size(max)
         .resizable(true)
         .frame(frame)
-        .show(ui, |ui| waraq_advisor::ui::panel(ui, &mut state.advisor, &mut SheetsHost { app, mark: &mut state.mark }, lang, &style, focus))
+        .show(ui, |ui| waraq_advisor::ui::panel(ui, &mut state.advisor, &mut SheetsHost { app, mark: &mut state.mark }, lang, &style, shortcut, focus))
         .inner;
+    // What is left is the sheet's area: the «done, undo» note goes over its foot.
+    let sheet = ui.available_rect_before_wrap();
+    waraq_advisor::ui::toast(ui.ctx(), sheet, &mut state.advisor, &mut SheetsHost { app, mark: &mut state.mark }, lang, &style);
     if events.close {
         state.open = false;
     }
