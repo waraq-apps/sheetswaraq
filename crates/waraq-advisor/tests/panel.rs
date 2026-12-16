@@ -58,3 +58,32 @@ fn every_stage_draws() {
         draw(&mut advisor, lang, &style);
     }
 }
+
+/// Every part of the panel is on screen: the cards, «نفّذ» and the sentence box under them.
+#[test]
+fn nothing_is_pushed_off_the_panel() {
+    for lang in [Lang::Ar, Lang::En] {
+        let ctx = egui::Context::default();
+        let screen = egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(320.0, 600.0));
+        let mut advisor = Advisor::new();
+        advisor.ask("sort", &mut Fake);
+        let mut lowest = 0.0f32;
+        // Panels take their size from the frame before.
+        for _ in 0..3 {
+            let input = egui::RawInput { screen_rect: Some(screen), ..Default::default() };
+            let mut output = ctx.run_ui(input, |ui| {
+                panel(ui, &mut advisor, &mut Fake, lang, &Style::light(), "Alt+Q", false);
+            });
+            lowest = output
+                .shapes
+                .iter()
+                .filter(|s| matches!(s.shape, egui::Shape::Text(_)))
+                .map(|s| s.shape.visual_bounding_rect())
+                .inspect(|r| assert!(r.bottom() <= screen.bottom(), "{lang:?}: text below the panel at {r:?}"))
+                .fold(0.0, |low, r| low.max(r.bottom()));
+            output.textures_delta.clear();
+        }
+        // The badge under the sentence box sits at the foot, not in the middle.
+        assert!(lowest > screen.bottom() - 40.0, "{lang:?}: the foot ends at {lowest}");
+    }
+}
