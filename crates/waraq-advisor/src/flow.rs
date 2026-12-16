@@ -94,6 +94,26 @@ pub trait Host {
     fn lead(&mut self, _action: &ActionDef, _answers: &Answers) -> Option<L> {
         None
     }
+    /// Things worth doing with what is selected, offered as chips.
+    fn suggestions(&mut self) -> Vec<&'static ActionDef> {
+        ["chart_create", "remove_duplicates", "sort_by_date", "summary_by_group"].iter().filter_map(|id| self.catalogue().get(id)).collect()
+    }
+    /// What a suggestion may take as said: the column the user is on.
+    fn context_slots(&mut self) -> Slots {
+        Slots::default()
+    }
+    /// Grouped example sentences for «ماذا أستطيع أن أفعل؟».
+    fn gallery(&mut self) -> Vec<(L, Vec<L>)> {
+        Vec::new()
+    }
+    /// What usually follows an action.
+    fn next_steps(&mut self, _action: &ActionDef) -> Vec<&'static ActionDef> {
+        Vec::new()
+    }
+    /// For an action that explains rather than changes: the lines to show.
+    fn explain(&mut self, _action: &ActionDef) -> Option<Result<Vec<L>, L>> {
+        None
+    }
     fn apply(&mut self, action: &ActionDef, proposal: &Proposal) -> Result<Applied, L>;
     fn undo(&mut self) -> Result<(), L>;
 }
@@ -128,7 +148,26 @@ pub enum Stage {
     Done {
         applied: Applied,
         undone: bool,
+        next: Vec<&'static ActionDef>,
     },
+    /// Something read out, such as a formula.
+    Explain {
+        action: &'static ActionDef,
+        lines: Vec<L>,
+    },
+    /// «ماذا أستطيع أن أفعل؟»
+    Gallery(Vec<(L, Vec<L>)>),
+}
+
+/// Memory key: the first-time introduction has been seen.
+pub const INTRO_SEEN: &str = "intro_seen";
+
+/// Sentences that ask what the advisor can do.
+const HELP: [&str; 9] = ["ماذا", "وش تقدر", "ايش تقدر", "ماذا تستطيع", "ساعدني", "مساعدة", "وش تسوي انت", "help", "what can you do"];
+
+fn asks_for_help(sentence: &str) -> bool {
+    let said = sentence.trim().trim_end_matches(['؟', '?']).to_lowercase();
+    HELP.iter().skip(1).any(|h| said == *h) || said.starts_with("ماذا أستطيع") || said.starts_with("ماذا تقدر")
 }
 
 /// The conversation so far.
@@ -177,6 +216,13 @@ impl Advisor {
             return;
         }
         self.input.clear();
+        host.remember(INTRO_SEEN);
+        if asks_for_help(&sentence) {
+            self.asked = sentence;
+            self.matches.clear();
+            self.show_gallery(host);
+            return;
+        }
         self.slots = Slots::read(&sentence, &host.columns());
         self.matches = host.catalogue().rank(&sentence, &host.kinds(), &host.memory());
         self.asked = sentence;
@@ -209,14 +255,34 @@ impl Advisor {
     /// A suggestion chip: the action by its own name, with nothing read from a sentence.
     pub fn suggest(&mut self, action: &'static ActionDef, host: &mut dyn Host) {
         self.asked = action.title.ar.clone();
-        self.slots = Slots::default();
+        host.remember(INTRO_SEEN);
+        self.slots = host.context_slots();
         self.matches.clear();
         self.problem = None;
         self.answers.clear();
         self.begin(action, host);
     }
 
+    /// Opens the gallery of examples.
+    pub fn show_gallery(&mut self, host: &mut dyn Host) {
+        host.remember(INTRO_SEEN);
+        self.problem = None;
+        self.stage = Stage::Gallery(host.gallery());
+    }
+
     fn begin(&mut self, action: &'static ActionDef, host: &mut dyn Host) {
+        match host.explain(action) {
+            Some(Ok(lines)) => {
+                self.stage = Stage::Explain { action, lines };
+                return;
+            }
+            Some(Err(why)) => {
+                self.stage = Stage::Idle;
+                self.problem = Some(why);
+                return;
+            }
+            None => {}
+        }
         if let Some(lines) = action.guide() {
             let near = self.matches.iter().filter(|m| m.action.id != action.id && m.action.guide().is_none()).take(3).copied().collect();
             self.stage = Stage::Guide { action, lines, near };
@@ -301,7 +367,8 @@ impl Advisor {
             Ok(applied) => {
                 host.remember(&action.id);
                 self.problem = None;
-                self.stage = Stage::Done { applied, undone: false };
+                let next = host.next_steps(action);
+                self.stage = Stage::Done { applied, undone: false, next };
             }
             Err(why) => self.problem = Some(why),
         }
@@ -309,7 +376,7 @@ impl Advisor {
 
     /// Takes the applied proposal back.
     pub fn undo(&mut self, host: &mut dyn Host) {
-        let Stage::Done { applied, undone } = &mut self.stage else { return };
+        let Stage::Done { applied, undone, .. } = &mut self.stage else { return };
         if !applied.undoable || *undone {
             return;
         }

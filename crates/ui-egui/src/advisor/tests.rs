@@ -351,3 +351,41 @@ fn walkthrough_of_common_tasks() {
         println!("WALK|{}|{sentence}|{first}|reached={reached}|right={}|applied={applied}|changed={changed}", n + 1, wanted.contains(&reached.as_str()));
     }
 }
+
+/// What the gallery offers must work: no «did you mean», no dead end.
+#[test]
+fn every_gallery_example_goes_straight_to_its_answer() {
+    for (_, sentences) in super::discover::gallery() {
+        for sentence in sentences {
+            let mut app = app();
+            app.session.execute("range.setValues", json!({"range": "D2", "values": [["=SUM(C2:C6)"]]})).ok();
+            if sentence.ar.starts_with("اشرح") {
+                app.session.execute("selection.set", json!({"cell": "D2"})).expect("select");
+            }
+            let mut mark = None;
+            let mut advisor = Advisor::new();
+            let mut host = SheetsHost { app: &mut app, mark: &mut mark };
+            advisor.ask(&sentence.ar, &mut host);
+            let straight = matches!(advisor.stage, Stage::Ask { .. } | Stage::Options { .. } | Stage::Guide { .. } | Stage::Explain { .. });
+            assert!(straight, "{}: {:?} {:?}", sentence.ar, advisor.stage, advisor.problem);
+        }
+    }
+}
+
+/// Chips follow the selection, and a chip asks nothing the cursor already says.
+#[test]
+fn suggestions_follow_the_selection() {
+    let mut app = app();
+    let mut mark = None;
+    app.session.execute("selection.set", json!({"cell": "C2"})).expect("select");
+    let mut host = SheetsHost { app: &mut app, mark: &mut mark };
+    let ids: Vec<&str> = host.suggestions().iter().map(|a| a.id.as_str()).collect();
+    assert!(ids.contains(&"sum_column") && ids.len() >= 3, "{ids:?}");
+    let mut advisor = Advisor::new();
+    advisor.suggest(catalogue::CATALOGUE.get("sum_column").expect("sum"), &mut host);
+    assert!(matches!(advisor.stage, Stage::Options { .. }), "{:?}", advisor.stage);
+    advisor.apply(&mut host);
+    assert!(matches!(&advisor.stage, Stage::Done { next, .. } if !next.is_empty()), "{:?}", advisor.stage);
+    advisor.ask("وش تقدر", &mut host);
+    assert!(matches!(&advisor.stage, Stage::Gallery(groups) if groups.len() > 3), "{:?}", advisor.stage);
+}

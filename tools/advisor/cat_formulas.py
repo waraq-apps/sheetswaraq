@@ -10,7 +10,7 @@ def total(ident, ar, en, say, say_en, fn, hdr_ar, hdr_en):
 
 
 # ---- totals and statistics ----
-A("totals_row", "صف المجاميع", "Totals row", "صف المجموع|مجموع كل الأعمدة|سطر إجمالي|اجمع الأعمدة", "totals row|sum all columns|add total line", builtin("totals"), ctx="number")
+A("totals_row", "صف المجاميع", "Totals row", "حط صف المجموع|أضف صف المجموع|صف المجموع|مجموع كل الأعمدة|سطر إجمالي|اجمع الأعمدة", "totals row|sum all columns|add total line", builtin("totals"), ctx="number")
 total("sum_column", "جمع عمود", "Sum a column", "اجمع العمود|كم المجموع|إجمالي المبالغ|حساب المجموع|جمع لي الأرقام", "sum this column|total these numbers|add up", "SUM", "المجموع", "Total")
 total("average_column", "متوسط عمود", "Average a column", "المتوسط|كم المعدل|متوسط العمود", "average|mean of the column", "AVERAGE", "المتوسط", "Average")
 total("max_column", "أكبر قيمة", "Largest value", "أكبر رقم|أعلى قيمة|كم الأعلى", "maximum|largest value|highest number", "MAX", "الأكبر", "Largest")
@@ -179,7 +179,7 @@ A("fill_down", "تعبئة لأسفل", "Fill down", "عبي لتحت|انسخ �
 A("fill_right", "تعبئة لليمين", "Fill right", "عبي بالعرض|انسخ للجنب", "fill right|copy across", cmd("edit.fillRight", {"range": "{sel}"}))
 
 # ---- lookups and conditions ----
-A("lookup_value", "جلب بيانات من جدول آخر", "Look up a value", "جيب السعر من الجدول الثاني|فلوكاب|بحث وجلب|طابق الأرقام مع الجدول الثاني|ربط جدولين", "vlookup|xlookup|look up from another table|match and pull", builtin("lookup"))
+A("lookup_value", "جلب بيانات من جدول آخر", "Look up a value", "دالة البحث|معادلة البحث|ابحث عن قيمة وهات اللي يقابلها|جيب السعر من الجدول الثاني|فلوكاب|بحث وجلب|طابق الأرقام مع الجدول الثاني|ربط جدولين", "vlookup|xlookup|look up from another table|match and pull|look up a value", builtin("find"))
 A("if_condition", "شرط إذا", "IF condition", "معادلة إذا|لو أكبر من اكتب|ناجح أو راسب", "if formula|if greater then|pass or fail",
   formula('=IF({a}{r}>={n},"{text}","{with}")', "النتيجة", "Result",
           params=[NUM(), number("n", "الحد؟", "Threshold?", (50, 60, 1000)), text("text", "لو تحقق أكتب؟", "If met, write?", ("ناجح", "نعم")), text("with", "ولو ما تحقق؟", "Otherwise?", ("راسب", "لا"))]), ctx="number")
@@ -193,7 +193,7 @@ A("blank_if_empty", "فاضي إذا المصدر فاضي", "Blank when the sou
 A("and_condition", "تحقق شرطين معًا", "Two conditions together", "شرطين مع بعض|لو أكبر من وأصغر من", "and condition|both conditions",
   formula('=IF(AND({a}{r}>={n},{a}{r}<={m}),"ضمن","خارج")', "ضمن المدى", "In range", params=[NUM(), number("n", "من؟", "From?"), number("m", "إلى؟", "To?")]), ctx="number")
 A("insert_function", "إدراج دالة", "Insert a function", "أدرج دالة|قائمة الدوال|وش اسم المعادلة", "insert function|function list|formula helper", dialog("insertFunction"))
-A("explain_formula_guide", "فهم صيغة", "Understand a formula", "وش تسوي هالمعادلة|اشرح الصيغة|تتبع الصيغة", "explain formula|what does this formula do",
+A("explain_formula_guide", "اشرح المعادلة", "Explain the formula", "اشرح المعادلة|اشرح لي هالمعادلة|وش تسوي هالمعادلة|اشرح الصيغة|تتبع الصيغة", "explain formula|what does this formula do",
   guide("حدد خلية الصيغة|من تبويب «صيغ» اضغط «إظهار الصيغ» لترى كل الصيغ|«تتبع السوابق» يرسم الخلايا الداخلة فيها|«تقييم الصيغة» يحسبها خطوة خطوة", "Select the formula cell|Formulas tab: Show Formulas displays them all|Trace Precedents draws the input cells|Evaluate Formula walks through it"), kw="صيغة|formula")
 A("lock_reference_guide", "تثبيت المرجع بعلامة $", "Lock a reference with $", "علامة الدولار|تثبيت الخلية في المعادلة|المرجع يتحرك", "dollar sign reference|absolute reference|f4",
   guide("أثناء كتابة الصيغة ضع المؤشر على المرجع|اضغط F4 ليصير $A$1|$A1 يثبت العمود فقط و A$1 يثبت الصف فقط", "While editing, put the cursor on the reference|Press F4 to make it $A$1|$A1 locks the column only, A$1 the row only"))

@@ -15,7 +15,7 @@ mod text;
 #[cfg(feature = "ui")]
 pub mod ui;
 
-pub use flow::{Advisor, Answers, Applied, Choice, Free, Host, Proposal, Question, Stage, Table};
+pub use flow::{Advisor, Answers, Applied, Choice, Free, Host, Proposal, Question, Stage, Table, INTRO_SEEN};
 pub use matcher::{ActionDef, Catalogue, Match, contenders, said_key};
 pub use slots::{COLORS, Column, Slots};
 pub use text::{L, Lang};

@@ -164,6 +164,16 @@ fn waraq_advisor_screens() {
     h.state_mut().toggle_advisor();
     h.run_steps(6);
     shot(&mut h, "advisor-idle");
+    h.state_mut().ask_advisor("ماذا أستطيع أن أفعل؟");
+    h.run_steps(8);
+    shot(&mut h, "advisor-gallery");
+    h.state_mut().session.execute("range.setValues", json!({"range": "E2", "values": [["=SUM(C2:C6)"]]})).unwrap();
+    h.state_mut().session.execute("selection.set", json!({"cell": "E2"})).unwrap();
+    h.state_mut().ask_advisor("اشرح المعادلة");
+    h.run_steps(8);
+    shot(&mut h, "advisor-explain");
+    h.state_mut().session.execute("range.setValues", json!({"range": "E2", "values": [[""]]})).unwrap();
+    h.state_mut().session.execute("selection.set", json!({"cell": "C2"})).unwrap();
     for (name, sentence) in [
         ("advisor-summary-options", "لخّص المبيعات حسب المدينة"),
         ("advisor-shrink-question", "أبغى أصغّر الملف"),

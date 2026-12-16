@@ -4,6 +4,7 @@
 mod actions;
 mod catalogue;
 mod data;
+mod discover;
 mod generic;
 mod plan;
 mod tafqit;
@@ -100,6 +101,26 @@ impl Host for SheetsHost<'_> {
         actions::lead(&self.app.session, action, answers)
     }
 
+    fn suggestions(&mut self) -> Vec<&'static ActionDef> {
+        discover::suggestions(&self.app.session)
+    }
+
+    fn context_slots(&mut self) -> Slots {
+        discover::context_slots(&self.app.session)
+    }
+
+    fn gallery(&mut self) -> Vec<(L, Vec<L>)> {
+        discover::gallery()
+    }
+
+    fn next_steps(&mut self, action: &ActionDef) -> Vec<&'static ActionDef> {
+        discover::next_steps(&action.id)
+    }
+
+    fn explain(&mut self, action: &ActionDef) -> Option<Result<Vec<L>, L>> {
+        (action.id == "explain_formula_guide").then(|| discover::explain(&self.app.session))
+    }
+
     fn apply(&mut self, _action: &ActionDef, proposal: &Proposal) -> Result<Applied, L> {
         let text = |key: &str| proposal.payload[key].as_str().unwrap_or_default().to_string();
         let summary = L::new(text("done_ar"), text("done_en"));
@@ -166,6 +187,16 @@ pub(crate) fn tab_button(app: &mut SheetApp, ui: &mut egui::Ui) {
         });
     };
     if ui.add(button).on_hover_ui(hint).clicked() {
+        app.toggle_advisor();
+    }
+}
+
+/// The same button, small, in the status bar.
+pub(crate) fn status_button(app: &mut SheetApp, ui: &mut egui::Ui) {
+    let t = Tokens::get(ui.ctx());
+    let label = egui::RichText::new(app.ui.language.tr("Advisor").to_string()).font(theme::ui_font(12.5)).color(t.text_dim);
+    let leaf = waraq_advisor::ui::mark(ui.ctx(), 14.0);
+    if ui.add(egui::Button::image_and_text(leaf, label).frame(false)).on_hover_text(shortcut_name(ui.ctx())).clicked() {
         app.toggle_advisor();
     }
 }

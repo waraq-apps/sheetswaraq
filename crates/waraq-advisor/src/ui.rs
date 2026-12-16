@@ -7,7 +7,7 @@ use egui::{
     TextEdit, Ui, pos2, vec2,
 };
 
-use crate::flow::{Advisor, Host, Proposal, Stage, Table};
+use crate::flow::{Advisor, Host, INTRO_SEEN, Proposal, Stage, Table};
 use crate::matcher::{ActionDef, Match};
 use crate::text::{L, Lang};
 
@@ -87,6 +87,9 @@ enum Act {
     Apply,
     Undo,
     Back,
+    Gallery,
+    Example(String),
+    Intro,
 }
 
 struct Look<'a> {
@@ -167,6 +170,7 @@ pub fn panel(ui: &mut Ui, advisor: &mut Advisor, host: &mut dyn Host, lang: Lang
     let look = Look { lang, style };
     let mut events = Events::default();
     let mut act = None;
+    let intro = !host.memory().contains_key(INTRO_SEEN);
     ui.with_layout(look.column(), |ui| {
         header(ui, &look, shortcut, &mut events);
         ui.separator();
@@ -175,7 +179,7 @@ pub fn panel(ui: &mut Ui, advisor: &mut Advisor, host: &mut dyn Host, lang: Lang
         });
         egui::CentralPanel::default().frame(Frame::NONE).show(ui, |ui| {
             ScrollArea::vertical().auto_shrink([false, false]).show(ui, |ui| {
-                ui.with_layout(look.column(), |ui| conversation(ui, &look, advisor, &mut act));
+                ui.with_layout(look.column(), |ui| conversation(ui, &look, advisor, intro, &mut act));
             });
         });
     });
@@ -190,6 +194,9 @@ pub fn panel(ui: &mut Ui, advisor: &mut Advisor, host: &mut dyn Host, lang: Lang
         Some(Act::Apply) => advisor.apply(host),
         Some(Act::Undo) => advisor.undo(host),
         Some(Act::Back) => advisor.back(),
+        Some(Act::Gallery) => advisor.show_gallery(host),
+        Some(Act::Example(sentence)) => advisor.ask(&sentence, host),
+        Some(Act::Intro) => host.remember(INTRO_SEEN),
         None => {}
     }
     events
@@ -212,7 +219,7 @@ fn header(ui: &mut Ui, look: &Look<'_>, shortcut: &str, events: &mut Events) {
 
 /// Suggestion chips, the sentence box and the offline badge.
 fn foot(ui: &mut Ui, look: &Look<'_>, advisor: &mut Advisor, host: &mut dyn Host, focus: bool, act: &mut Option<Act>) {
-    let catalogue = host.catalogue();
+    let suggested = host.suggestions();
     ui.add_space(6.0);
     if let Stage::Options { proposals, selected, .. } = &advisor.stage {
         run_buttons(ui, look, proposals.get(*selected).is_some_and(|p| p.preview.is_some()), act);
@@ -220,18 +227,14 @@ fn foot(ui: &mut Ui, look: &Look<'_>, advisor: &mut Advisor, host: &mut dyn Host
     // While cards are on offer the room is theirs: all three stay in sight.
     if !matches!(advisor.stage, Stage::Options { .. }) {
         one_line(ui, look.row().with_main_wrap(true), |ui| {
-            for id in ["chart_create", "remove_duplicates", "sort_by_date", "summary_by_group"] {
-                if let Some(action) = catalogue.get(id) {
-                    let chip = Button::new(RichText::new(action.name(look.lang)).size(12.0).color(look.style.ink))
-                        .fill(look.style.panel)
-                        .stroke(Stroke::new(1.0, look.style.line))
-                        .corner_radius(12);
-                    if ui.add(chip).clicked() {
-                        *act = Some(Act::Suggest(action));
-                    }
-                }
+            for action in suggested {
+                chip(ui, look, action, act);
             }
         });
+        let gallery = Button::new(RichText::new(look.t("ماذا أستطيع أن أفعل؟", "What can you do?")).color(look.style.blue)).frame(false);
+        if ui.add(gallery).clicked() {
+            *act = Some(Act::Gallery);
+        }
         ui.add_space(6.0);
     }
     Frame::NONE.stroke(Stroke::new(1.0, look.style.line)).corner_radius(8).inner_margin(Margin::symmetric(8, 4)).show(ui, |ui| {
@@ -267,6 +270,38 @@ fn one_line(ui: &mut Ui, layout: Layout, add: impl FnOnce(&mut Ui)) {
     ui.allocate_ui_with_layout(size, layout, add);
 }
 
+fn chip(ui: &mut Ui, look: &Look<'_>, action: &'static ActionDef, act: &mut Option<Act>) {
+    let button = Button::new(RichText::new(action.name(look.lang)).size(12.0).color(look.style.ink))
+        .fill(look.style.panel)
+        .stroke(Stroke::new(1.0, look.style.line))
+        .corner_radius(12);
+    if ui.add(button).clicked() {
+        *act = Some(Act::Suggest(action));
+    }
+}
+
+/// Shown until the user has done anything with the advisor once.
+fn introduction(ui: &mut Ui, look: &Look<'_>, act: &mut Option<Act>) {
+    Frame::NONE.fill(look.style.blue_soft).corner_radius(10).inner_margin(Margin::same(10)).show(ui, |ui| {
+        ui.with_layout(look.column(), |ui| {
+            let text = look.t(
+                "قل لي وش تبغى بكلامك، وأعطيك خيارات. ما يتغير شيء في ملفك إلا إذا ضغطت «نفّذ»، وتقدر تتراجع.",
+                "Say what you want in your own words and I offer choices. Nothing changes until you press Apply, and you can undo.",
+            );
+            ui.label(RichText::new(text).color(look.style.ink));
+            ui.add_space(6.0);
+            let show = Button::new(RichText::new(look.t("ورني أمثلة", "Show me examples")).color(look.style.blue_ink)).fill(look.style.blue).corner_radius(6);
+            if ui.add(show).clicked() {
+                *act = Some(Act::Gallery);
+            }
+            if ui.add(Button::new(RichText::new(look.t("فهمت", "Got it")).color(look.style.blue)).frame(false)).clicked() {
+                *act = Some(Act::Intro);
+            }
+        });
+    });
+    ui.add_space(10.0);
+}
+
 /// «نفّذ» and «معاينة» for the chosen card.
 fn run_buttons(ui: &mut Ui, look: &Look<'_>, can_preview: bool, act: &mut Option<Act>) {
     let run = Button::new(RichText::new(look.t("نفّذ", "Apply")).size(15.0).color(look.style.blue_ink)).fill(look.style.blue).corner_radius(8);
@@ -291,7 +326,11 @@ fn says(ui: &mut Ui, look: &Look<'_>, text: &str) {
     ui.add_space(6.0);
 }
 
-fn conversation(ui: &mut Ui, look: &Look<'_>, advisor: &mut Advisor, act: &mut Option<Act>) {
+fn conversation(ui: &mut Ui, look: &Look<'_>, advisor: &mut Advisor, intro: bool, act: &mut Option<Act>) {
+    if intro && matches!(advisor.stage, Stage::Idle) && advisor.asked.is_empty() {
+        ui.add_space(6.0);
+        introduction(ui, look, act);
+    }
     if !advisor.asked.is_empty() {
         ui.add_space(6.0);
         Frame::NONE.fill(look.style.blue_soft).corner_radius(10).inner_margin(Margin::symmetric(10, 6)).show(ui, |ui| {
@@ -369,7 +408,28 @@ fn conversation(ui: &mut Ui, look: &Look<'_>, advisor: &mut Advisor, act: &mut O
                 offers(ui, look, near, act);
             }
         }
-        Stage::Done { applied, undone } => {
+        Stage::Explain { action, lines } => {
+            says(ui, look, action.name(look.lang));
+            for line in lines {
+                one_line(ui, look.row().with_main_wrap(true), |ui| {
+                    ui.label(RichText::new(line.get(look.lang)).color(look.style.ink));
+                });
+                ui.add_space(4.0);
+            }
+        }
+        Stage::Gallery(groups) => {
+            says(ui, look, look.t("اضغط أي مثال لأجربه لك، أو اكتب بكلامك:", "Press any example, or type your own words:"));
+            for (group, sentences) in groups {
+                ui.add_space(6.0);
+                ui.label(RichText::new(group.get(look.lang)).strong().color(look.style.ink));
+                for sentence in sentences {
+                    if wide(ui, look.style, sentence.get(look.lang)).clicked() {
+                        *act = Some(Act::Example(sentence.get(look.lang).to_string()));
+                    }
+                }
+            }
+        }
+        Stage::Done { applied, undone, next } => {
             if *undone {
                 says(ui, look, look.t("رجّعت التغيير.", "The change was undone."));
             } else {
@@ -380,6 +440,15 @@ fn conversation(ui: &mut Ui, look: &Look<'_>, advisor: &mut Advisor, act: &mut O
             }
             if ui.button(look.t("طلب جديد", "New request")).clicked() {
                 *act = Some(Act::Back);
+            }
+            if !*undone && !next.is_empty() {
+                ui.add_space(10.0);
+                ui.label(RichText::new(look.t("وبعدها؟", "What next?")).size(12.0).color(look.style.mute));
+                one_line(ui, look.row().with_main_wrap(true), |ui| {
+                    for action in next {
+                        chip(ui, look, action, act);
+                    }
+                });
             }
         }
     }
@@ -449,7 +518,7 @@ fn wide(ui: &mut Ui, style: &Style, label: &str) -> egui::Response {
 
 /// «تم — تراجع» over the sheet after a change. `over` is the sheet's area.
 pub fn toast(ctx: &Context, over: Rect, advisor: &mut Advisor, host: &mut dyn Host, lang: Lang, style: &Style) {
-    if !matches!(&advisor.stage, Stage::Done { applied, undone: false } if applied.undoable) {
+    if !matches!(&advisor.stage, Stage::Done { applied, undone: false, .. } if applied.undoable) {
         return;
     }
     let look = Look { lang, style };

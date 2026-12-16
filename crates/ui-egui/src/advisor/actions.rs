@@ -4,6 +4,7 @@
 mod arrange;
 mod edit;
 mod file;
+mod find;
 mod present;
 mod summary;
 mod values;
@@ -133,6 +134,7 @@ pub(super) fn question(s: &mut Session, action: &ActionDef, a: &Answers) -> Resu
     let d = data::read(s)?;
     match name {
         "sort" => Ok(arrange::sort_question(&d, a)),
+        "find" => Ok(find::question(&d, a)),
         "filter" => arrange::filter_question(s, &d, a),
         "pivot" | "summary" | "subtotals" => present::pivot_question(&d, a),
         "colors" => Ok(present::colors_question(&d, a)),
@@ -160,6 +162,7 @@ fn built(s: &mut Session, name: &str, a: &Answers) -> Result<Vec<Proposal>, L> {
     let d = data::read(s)?;
     match name {
         "sort" => arrange::sort(s, &d, a),
+        "find" => find::proposals(s, &d, a),
         "filter" => arrange::filter(s, &d, a),
         "dedupe" => arrange::dedupe(s, &d, a),
         "table" => present::table(s, &d),
