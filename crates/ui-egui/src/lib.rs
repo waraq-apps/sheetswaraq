@@ -28,6 +28,7 @@ pub const UPDATE_APP_AR: waraq_update::app::App = waraq_update::app::App {
 };
 
 #[cfg(not(target_arch = "wasm32"))]
+mod advisor;
 pub mod agents;
 pub mod backstage;
 mod border_preview;
@@ -281,6 +282,8 @@ pub struct SheetApp {
     pub editor: Option<editor::EditState>,
     pub text_box_editor: Option<text_box::EditState>,
     pub dialog: Option<dialogs::Dialog>,
+    /// «المستشار», the panel that turns a sentence into the app's own commands.
+    advisor: advisor::State,
     /// The File tab's Backstage view, when open (UI-only; replaces the ribbon, grid and tabs).
     pub backstage: Option<backstage::Backstage>,
     pub message: Option<(String, String)>,

@@ -114,3 +114,50 @@ fn waraq_arabic_interface_screens() {
         h.run_steps(4);
     }
 }
+
+/// «المستشار»: the panel idle, asking, offering options with a preview, and after applying.
+#[test]
+#[ignore = "writes screenshots; run by the advisor workflow"]
+fn waraq_advisor_screens() {
+    use egui_kittest::kittest::Queryable;
+
+    let mut s = Session::new();
+    s.new_workbook();
+    let rows = json!([
+        ["التاريخ", "الصنف", "المبلغ"],
+        ["2026-03-05", "قرطاسية", 1200],
+        ["2026-01-12", "ضيافة", 450],
+        ["2026-02-20", "صيانة", 3100],
+        ["2026-02-02", "قرطاسية", 800],
+        ["2026-01-02", "ضيافة", 90]
+    ]);
+    s.execute("range.setValues", json!({"range": "A1", "values": rows})).unwrap();
+    s.execute("home.formatCells", json!({"range": "A2:A6", "style": {"num_fmt": "dd/mm/yyyy"}})).ok();
+    s.execute("selection.set", json!({"cell": "B2"})).unwrap();
+    let mut h = harness(s);
+    h.state_mut().run("app.language.set", json!({"language": "ar"})).unwrap();
+    h.state_mut().session.execute("view.rightToLeft", json!({"on": true})).unwrap();
+    h.run_steps(8);
+    h.state_mut().toggle_advisor();
+    h.run_steps(6);
+    shot(&mut h, "advisor-idle");
+    for (name, sentence) in [
+        ("advisor-shrink-question", "أبغى أصغّر الملف"),
+        ("advisor-sort-options", "رتّب حسب التاريخ"),
+        ("advisor-chart-options", "ارسم مخطط"),
+        ("advisor-table-options", "سوّ جدول من هذي الأرقام"),
+    ] {
+        h.state_mut().ask_advisor(sentence);
+        h.run_steps(8);
+        shot(&mut h, name);
+    }
+    if let Some(apply) = h.query_all_by_label("طبّق").next() {
+        apply.click();
+    }
+    h.run_steps(10);
+    shot(&mut h, "advisor-table-done");
+    h.state_mut().run("app.language.set", json!({"language": "en"})).unwrap();
+    h.state_mut().ask_advisor("filter المبلغ over 1000");
+    h.run_steps(8);
+    shot(&mut h, "advisor-en-filter");
+}

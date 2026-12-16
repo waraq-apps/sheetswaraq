@@ -28,7 +28,7 @@ const GROUPS: &[(&str, &[(&str, &str)])] = &[
             ("Ctrl+R", "Fill Right"),
             ("Ctrl+E", "Flash Fill"),
             ("Ctrl+;", "Insert today's date"),
-            ("Ctrl+K", "Insert Link"),
+            ("Ctrl+K", "Advisor"),
             ("Ctrl+1", "Format Cells"),
         ],
     ),

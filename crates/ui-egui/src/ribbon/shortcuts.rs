@@ -32,8 +32,9 @@ pub fn shortcut(app: &mut SheetApp, key: Key, m: Modifiers) {
             app.print_now(json!({}));
             None
         }
+        // «المستشار» (Insert Link stays on the Insert tab and the cell menu).
         Key::K => {
-            app.open_dialog("insertLink", json!({}));
+            app.toggle_advisor();
             None
         }
         Key::F if shift => Some(("data.filter", json!({}))),

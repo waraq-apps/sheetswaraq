@@ -29,7 +29,7 @@ const TOOLTIP_SHORTCUTS: &[(&str, &str, &str)] = &[
     ("Underline", "⌘U", "Ctrl+U"),
     ("AutoSum", "⌘⇧T", "Alt+="),
     ("Table", "⌘T", "Ctrl+T"),
-    ("Insert Link", "⌘K", "Ctrl+K"),
+    ("Advisor", "⌘K", "Ctrl+K"),
     ("Filter", "⌘⇧F", "Ctrl+Shift+L"),
     ("Flash Fill", "⌘E", "Ctrl+E"),
     // The Control key, written the way each platform names it. macOS's ⌃ is supplied by its
