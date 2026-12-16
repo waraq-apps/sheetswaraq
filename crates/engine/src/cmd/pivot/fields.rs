@@ -102,8 +102,35 @@ fn unique_value_name(pt: &PivotTable, base: &str, except: Option<usize>) -> Stri
     (2..10_000).map(|k| format!("{base}{k}")).find(|n| !taken(n)).unwrap_or_else(|| base.to_string())
 }
 
-fn auto_name(f: PivotFunc, field: &str) -> String {
-    format!("{} of {field}", pv::func_caption(f))
+/// The Grand Total caption of a PivotTable made while the interface is Arabic. It is saved with
+/// the file, and tells a later value field to be captioned in Arabic too.
+const AR_GRAND_TOTAL: &str = "الإجمالي الكلي";
+
+/// Arabic captions for a new PivotTable, as Excel writes them into an Arabic workbook.
+pub(super) fn arabic_captions(pt: &mut PivotTable) {
+    pt.grand_total_caption = Some(AR_GRAND_TOTAL.into());
+    pt.row_header_caption = Some("تسميات الصفوف".into());
+    pt.col_header_caption = Some("تسميات الأعمدة".into());
+    pt.data_caption = Some("القيم".into());
+}
+
+/// A value field's automatic caption: "Sum of Sales", or «مجموع Sales» in an Arabic PivotTable.
+fn auto_name(pt: &PivotTable, f: PivotFunc, field: &str) -> String {
+    if pt.grand_total_caption.as_deref() != Some(AR_GRAND_TOTAL) {
+        return format!("{} of {field}", pv::func_caption(f));
+    }
+    let verb = match f {
+        PivotFunc::Sum => "مجموع",
+        PivotFunc::Count | PivotFunc::CountNumbers => "عدد",
+        PivotFunc::DistinctCount => "عدد متميز",
+        PivotFunc::Average => "متوسط",
+        PivotFunc::Max => "الحد الأقصى",
+        PivotFunc::Min => "الحد الأدنى",
+        PivotFunc::Product => "ناتج ضرب",
+        PivotFunc::StdDev | PivotFunc::StdDevP => "الانحراف المعياري",
+        PivotFunc::Var | PivotFunc::VarP => "التباين",
+    };
+    format!("{verb} {field}")
 }
 
 /// A calculated field is evaluated on the report's totals, not per source record, so there is
@@ -154,7 +181,7 @@ pub(super) fn add_to_area(pt: &mut PivotTable, src: &pv::Source, placement: Area
                     }
                     n.to_string()
                 }
-                _ => auto_name(f, &field),
+                _ => auto_name(pt, f, &field),
             };
             let nm = unique_value_name(pt, &base, None);
             let v = PivotValue { source_col: field, func: f, name: nm, show_as: PivotShowAs::Normal, number_format: None };
@@ -523,8 +550,8 @@ pub(super) fn value_settings(s: &mut Session, p: &Json) -> Result<Json> {
                 cur.name.eq_ignore_ascii_case(base) || cur.name.strip_prefix(base).is_some_and(|r| r.chars().all(|c| c.is_ascii_digit()))
             };
             let legacy = cur.func == PivotFunc::CountNumbers && is_auto(&format!("Count Numbers of {}", cur.source_col));
-            if is_auto(&auto_name(cur.func, &cur.source_col)) || legacy {
-                v.name = unique_value_name(pt, &auto_name(f, &cur.source_col), Some(i));
+            if is_auto(&auto_name(pt, cur.func, &cur.source_col)) || legacy {
+                v.name = unique_value_name(pt, &auto_name(pt, f, &cur.source_col), Some(i));
             }
         }
         if let Some(n) = &name {
@@ -562,4 +589,17 @@ pub(super) fn value_settings(s: &mut Session, p: &Json) -> Result<Json> {
         }
         Ok(json!({"name": name}))
     })
+}
+
+#[cfg(test)]
+mod arabic_caption_tests {
+    use super::*;
+
+    #[test]
+    fn an_arabic_pivot_captions_its_value_fields_in_arabic() {
+        let mut pt = PivotTable::default();
+        assert_eq!(auto_name(&pt, PivotFunc::Sum, "Sales"), "Sum of Sales");
+        arabic_captions(&mut pt);
+        assert_eq!(auto_name(&pt, PivotFunc::Sum, "المبيعات"), "مجموع المبيعات");
+    }
 }

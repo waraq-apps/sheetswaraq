@@ -154,6 +154,7 @@ impl SheetApp {
             macros: macro_ui::MacroUi::default(),
             started: now_ms(),
             allow_close: false,
+            restart_for_update: false,
             window_controls: false,
             viewport_commands: Vec::new(),
             bring_forward: false,

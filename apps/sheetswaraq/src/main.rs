@@ -111,13 +111,20 @@ impl eframe::App for App {
                 end: status.end.clone(),
             });
         }
-        let _ = self.update_bar.show(ui, lang);
+        // Restart to update: quit as usual (unsaved workbooks are asked about), then `on_exit` hands over.
+        if self.update_bar.show(ui, lang) == waraq_update_notice::ui::BarAction::Restart {
+            self.app.restart_for_update = true;
+            self.app.request_quit(ui.ctx());
+        }
         let windows = &mut self.windows;
         self.app.with_agent_input(|app| windows.show(app, ui));
     }
     fn on_exit(&mut self) {
         print::finish_pending_jobs();
         save_prefs(&self.app);
+        if self.app.restart_for_update {
+            let _ = waraq_update_notice::hand_to_hub(self.update_bar.config());
+        }
         // A ready update installs once the process has exited. The macOS exit below skips
         // dropping the app, so the helper is started here. A nightly has no updater at all.
         if sheetswaraq_ui_egui::channel::stable_services_allowed() {
