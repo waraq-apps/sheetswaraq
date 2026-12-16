@@ -63,3 +63,66 @@ pub(super) fn add_field(s: &mut Session, a: &Answers) -> Result<Vec<Proposal>, L
     });
     Ok(out.collect())
 }
+
+/// The chart an action is about: the one asked for (the selected one), else the newest.
+fn chart_of<'a>(s: &'a Session, a: &Answers) -> Result<&'a sheetswaraq_engine::model::Chart, L> {
+    let sheet = s.active().and_then(|d| d.wb.active()).ok_or_else(data::no_data)?;
+    let asked = a.get("chart").and_then(Json::as_u64);
+    sheet
+        .charts
+        .iter()
+        .find(|c| Some(u64::from(c.id)) == asked)
+        .or_else(|| sheet.charts.last())
+        .ok_or_else(|| L::new("ما فيه مخطط في هذي الورقة.", "There is no chart on this sheet."))
+}
+
+/// «نمط آخر»: the next chart style, and the two after it to swap to.
+pub(super) fn next_style(s: &Session, a: &Answers) -> Result<Vec<Proposal>, L> {
+    let chart = chart_of(s, a)?;
+    Ok((0..3)
+        .map(|step_on| {
+            let style = (chart.style.max(1) + step_on) % 16 + 1;
+            let title = L::new(format!("النمط {style}"), format!("Style {style}"));
+            let payload = json!({
+                "steps": [step("chart.set", json!({"chart": chart.id, "style": style}))],
+                "done_ar": format!("غيّرت نمط المخطط إلى {style}."),
+                "done_en": format!("Changed the chart to style {style}."),
+                "undoable": true,
+            });
+            Proposal { title: title.clone(), estimate: title, preview: None, payload }
+        })
+        .collect())
+}
+
+const PALETTES: [(&str, &str, &str); 5] = [
+    ("colorful", "ملوّنة", "Colourful"),
+    ("monochrome", "لون واحد", "One colour"),
+    ("accent2", "تدرج برتقالي", "Second accent"),
+    ("accent4", "تدرج ذهبي", "Fourth accent"),
+    ("accent6", "تدرج أخضر", "Sixth accent"),
+];
+
+/// «غير اللون»: the palette after the one the chart shows now, and the others to swap to.
+pub(super) fn next_colors(s: &Session, a: &Answers) -> Result<Vec<Proposal>, L> {
+    let chart = chart_of(s, a)?;
+    let change = |palette: &str| step("chart.changeColors", json!({"chart": chart.id, "palette": palette}));
+    // The palette that changes nothing is the one showing.
+    let showing = PALETTES.iter().position(|(palette, ..)| {
+        trial(s, &[change(palette)]).is_ok_and(|(copy, _)| {
+            copy.active().and_then(|d| d.wb.active()).and_then(|sh| sh.charts.iter().find(|c| c.id == chart.id)).is_some_and(|c| c.series == chart.series)
+        })
+    });
+    let first = showing.map_or(1, |i| i + 1);
+    Ok((0..3)
+        .map(|n| {
+            let (palette, ar, en) = PALETTES[(first + n) % PALETTES.len()];
+            let payload = json!({
+                "steps": [change(palette)],
+                "done_ar": "غيّرت ألوان المخطط.",
+                "done_en": "Changed the chart's colours.",
+                "undoable": true,
+            });
+            Proposal { title: L::new(ar, en), estimate: L::new(ar, en), preview: None, payload }
+        })
+        .collect())
+}

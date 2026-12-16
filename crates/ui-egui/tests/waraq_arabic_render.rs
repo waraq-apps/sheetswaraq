@@ -219,6 +219,14 @@ fn waraq_advisor_screens() {
         ask(&mut h, sentence);
         shot(&mut h, name);
     }
+    // «it»: the chart made above, changed without saying what.
+    h.key_press(Key::Escape);
+    h.run_steps(4);
+    ask(&mut h, "ارسم مخطط");
+    ask(&mut h, "اختار نمط اخر");
+    shot(&mut h, "advisor-follow-style");
+    ask(&mut h, "غير الجارت");
+    shot(&mut h, "advisor-follow-type");
 }
 
 /// The Borders menu in English and Arabic, and the button's face after picking Thick Bottom Border.

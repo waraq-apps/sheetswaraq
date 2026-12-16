@@ -128,7 +128,7 @@ fn prefill_builtin(s: &Session, action: &str, slots: &Slots) -> Answers {
 pub(super) fn question(s: &mut Session, action: &ActionDef, a: &Answers) -> Result<Option<Question>, L> {
     let Some(name) = builtin(action) else { return generic::question(s, action, a) };
     match name {
-        "pdf" | "freeze" | "lookup" | "chartsheet" => return Ok(None),
+        "pdf" | "freeze" | "lookup" | "chartsheet" | "chartstyle" | "chartcolor" => return Ok(None),
         "pivotfield" => return object::field_question(s, a),
         "shrink" => return file::shrink_question(s, a),
         _ => {}
@@ -155,6 +155,8 @@ fn built(s: &mut Session, name: &str, a: &Answers) -> Result<Vec<Proposal>, L> {
         "freeze" => return arrange::freeze(s),
         "shrink" => return file::shrink(s, a),
         "chartsheet" => return object::chart_to_new_sheet(s),
+        "chartstyle" => return object::next_style(s, a),
+        "chartcolor" => return object::next_colors(s, a),
         "pivotfield" => return object::add_field(s, a),
         "lookup" => {
             let payload = json!({"dialog": "insertFunction", "params": {}, "done_ar": "فتحت لك نافذة الدوال.", "done_en": "Opened the function window.", "undoable": false});

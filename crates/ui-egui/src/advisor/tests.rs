@@ -592,3 +592,62 @@ fn every_tool_is_found_on_its_tab() {
     }
     assert!(failed.is_empty(), "{}", failed.join("\n"));
 }
+
+/// «غير الجارت», «اختار نمط اخر» and the other follow-ups of followups.tsv.
+#[test]
+fn follow_ups_act_on_what_is_there() {
+    let cases: Vec<Vec<&str>> = include_str!("followups.tsv").lines().filter(|l| !l.starts_with('#')).map(|l| l.split('\t').collect()).collect();
+    assert!(cases.len() >= 52, "{}", cases.len());
+    let mut failed = Vec::new();
+    for case in &cases {
+        let &[there, sentence, want] = case.as_slice() else { panic!("{case:?}") };
+        let mut app = app();
+        let mut done = Default::default();
+        let mut advisor = Advisor::new();
+        let mut host = SheetsHost { app: &mut app, done: &mut done };
+        match there {
+            "chart" => advisor.ask("ارسم مخطط", &mut host),
+            "table" => {
+                host.app.session.execute("home.formatAsTable", json!({"range": "A1:C6"})).expect("a table");
+            }
+            _ => {}
+        }
+        advisor.ask(sentence, &mut host);
+        let got = match &advisor.stage {
+            Stage::Done { action, .. } => action.id.clone(),
+            Stage::Tool(found) => found.opened.as_ref().map(|t| t.id.clone()).unwrap_or_default(),
+            other => format!("{other:?}").chars().take(60).collect(),
+        };
+        let wanted = match want {
+            "type" => "tool:Change Chart Type",
+            "style" => "chart_next_style",
+            "color" => "chart_next_color",
+            "table" => "tool:Table Styles",
+            _ => "tool:Fill Color",
+        };
+        if got != wanted {
+            failed.push(format!("{sentence}: {got}, not {wanted} ({:?})", advisor.problem));
+        }
+    }
+    println!("FOLLOW| {} of {} follow-ups did what was meant", cases.len() - failed.len(), cases.len());
+    assert!(failed.is_empty(), "{}", failed.join("\n"));
+}
+
+/// «نمط آخر» again and again keeps changing the chart, and each is taken back.
+#[test]
+fn another_style_keeps_cycling_and_undoes() {
+    let mut app = app();
+    let mut done = Default::default();
+    let mut advisor = Advisor::new();
+    let mut host = SheetsHost { app: &mut app, done: &mut done };
+    advisor.ask("ارسم مخطط", &mut host);
+    let style = |host: &SheetsHost<'_>| host.app.session.active().and_then(|d| d.wb.active()).and_then(|s| s.charts.first()).map(|c| c.style).expect("a chart");
+    let first = style(&host);
+    advisor.ask("اختار نمط اخر", &mut host);
+    let second = style(&host);
+    advisor.ask("غيره", &mut host);
+    let third = style(&host);
+    assert!(first != second && second != third, "{first} {second} {third}");
+    advisor.undo(&mut host);
+    assert_eq!(style(&host), second);
+}

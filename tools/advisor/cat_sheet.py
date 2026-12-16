@@ -104,6 +104,8 @@ chart_edit("chart_to_sheet", "نقل المخطط لورقة", "Move chart to a 
 chart_edit("chart_delete", "حذف المخطط", "Delete chart", "احذف الرسم البياني|شيل المخطط", "delete chart", "chart.delete", {})
 A("chart_colors", "ألوان المخطط", "Chart colours", "غير ألوان الرسم|ألوان المخطط", "chart colors",
   options(("ملوّن", "Colourful", [step("chart.changeColors", palette="colorful")]), ("لون واحد", "One colour", [step("chart.changeColors", palette="monochrome")])), kw="مخطط|chart")
+A("chart_next_style", "نمط آخر للمخطط", "Another chart style", "نمط ثاني للمخطط|ستايل ثاني للشارت", "another chart style", builtin("chartstyle"), kw="مخطط|chart")
+A("chart_next_color", "ألوان أخرى للمخطط", "Other chart colours", "ألوان ثانية للمخطط|لون ثاني للشارت", "other chart colors", builtin("chartcolor"), kw="مخطط|chart")
 A("chart_change_type", "غيّر نوع المخطط", "Change chart type", "غير نوع الرسم|خليه أعمدة أو خطي", "change chart type",
   options(("خطي", "Line", [step("chart.set", type="line")]), ("أشرطة أفقية", "Bar", [step("chart.set", type="bar")]), ("دائري", "Pie", [step("chart.set", type="pie")]), ("أعمدة", "Column", [step("chart.set", type="column")])), kw="مخطط|رسم|chart")
 A("chart_new_sheet", "انقل المخطط لورقة جديدة", "Move chart to a new sheet", "انقل الرسم لورقة جديدة|حط المخطط في ورقة لحاله", "move chart to a new sheet", builtin("chartsheet"), kw="مخطط|رسم|chart")

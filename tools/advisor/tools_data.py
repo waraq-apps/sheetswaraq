@@ -256,13 +256,36 @@ FILE = [
 ]
 
 
+# Words borrowed from English, and how the Gulf writes their sounds: ش as ج or تش, ك as گ, ق or ج.
+BORROWED = ["شارت", "تشارت", "شيت", "كوندشنال", "كونديشنال", "سلايسر", "بيفوت", "بايفوت", "تيبل", "فلتر", "بوردر", "فورمات", "ميرج",
+            "سورت", "ستايل", "كلر", "فونت", "شيبس", "تشك", "بكتشر", "جراف", "قراف", "جروب", "انجروب", "لينك", "كومنت", "ماكرو", "كرنسي", "زوم", "سمبل"]
+SWAPS = {"ش": ["ج", "تش"], "تش": ["ج", "ش"], "ك": ["ق"], "ج": ["ق", "غ"], "ق": ["ج"]}
+
+
+def spellings(word):
+    out = set()
+    for sound, others in SWAPS.items():
+        if sound in word and not (sound == "ش" and "تش" in word):
+            out.update(word.replace(sound, other, 1) for other in others)
+    return out
+
+
+def gulf(synonyms):
+    said = synonyms.split(",")
+    for phrase in list(said):
+        for word in phrase.split():
+            if word in BORROWED:
+                said.extend(phrase.replace(word, other) for other in sorted(spellings(word)))
+    return ",".join(dict.fromkeys(said))
+
+
 def rows():
     out = []
     for tab, gar, gen, lines in GROUPS + MORE:
         for line in lines.strip().split("\n"):
             parts = line.replace("\\|", "\x00").split("|")
             anchor, opening, ar, en, syn = (p.replace("\x00", "|") for p in parts)
-            out.append([tab, gar, gen, anchor, opening, ar, en, syn])
+            out.append([tab, gar, gen, anchor, opening, ar, en, gulf(syn)])
     for page, ar, en, syn in FILE:
         out.append(["File", "ملف", "File", "", "B:" + page, ar, en, syn])
     names = [r[6] for r in out]

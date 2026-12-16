@@ -26,6 +26,8 @@ pub struct Done {
     entries: Vec<Entry>,
     /// The action whose result the panel is showing.
     latest: Option<Arc<Workbook>>,
+    /// The kind of thing the last action made or changed, for «غيره».
+    pub(super) last: Option<super::follow::Object>,
 }
 
 /// Where the action that started from `before` sits in the undo stack, if it is still there.

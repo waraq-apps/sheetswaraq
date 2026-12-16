@@ -37,7 +37,7 @@ fn parse(line: &'static str) -> Option<Entry> {
 }
 
 /// The article and endings off, until nothing changes: «الالتفاف» and «التفاف» come out the same.
-fn bare(word: &str) -> String {
+pub(super) fn bare(word: &str) -> String {
     let mut w = word.to_string();
     loop {
         let shorter = stem(&w);
@@ -56,7 +56,7 @@ fn has_arabizi_digit(word: &str) -> bool {
     word.chars().any(|c| ('2'..='9').contains(&c))
 }
 
-fn words(text: &str) -> Vec<String> {
+pub(super) fn words(text: &str) -> Vec<String> {
     let mut out = Vec::new();
     for token in text.to_lowercase().split(|c: char| c.is_whitespace() || "،,.؟?!:؛;«»\"'()[]/\\_-".contains(c)) {
         // Arabizi («7dod») is one word; anything else is folded as the actions are.
@@ -293,6 +293,12 @@ pub(super) fn find(sentence: &str, strict: bool, memory: &BTreeMap<String, u32>)
         }
     }
     Some(Found { opened, others, note: None })
+}
+
+/// The tool of that English name, to be opened.
+pub(super) fn named(name: &str) -> Option<Found> {
+    let tool = TOOLS.iter().find(|t| t.name_en == name)?;
+    Some(Found { opened: Some(described(tool)), others: Vec::new(), note: None })
 }
 
 /// Shows where the tool is and opens it; says what it did.

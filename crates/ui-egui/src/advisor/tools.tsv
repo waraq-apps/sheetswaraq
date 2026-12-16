@@ -15,20 +15,20 @@ Home	الخط	Font	Strikethrough	H	يتوسطه خط	Strikethrough	يتوسطه 
 Home	الخط	Font	Borders	P	الحدود	Borders	حدود,بوردر,البوردر,بوردرات,اطار,اطارات,برواز,خطوط الجدول,border,borders
 Home	الخط	Font	Borders	P	بدون حدود	No Border	شيل الحدود,بدون حدود,no border
 Home	الخط	Font	Borders	P	رسم الحدود	Draw Border	رسم الحدود,ارسم حدود,draw border
-Home	الخط	Font	Fill Color	P	لون التعبئة	Fill Color	لون التعبئه,لون الخليه,لون الخلفيه,تظليل,تعبئه,فل كلر,fill color,fill,highlight cell
-Home	الخط	Font	Font Color	P	لون الخط	Font Color	لون الخط,لون الكتابه,فونت كلر,font color,text color
+Home	الخط	Font	Fill Color	P	لون التعبئة	Fill Color	لون التعبئه,لون الخليه,لون الخلفيه,تظليل,تعبئه,فل كلر,fill color,fill,highlight cell,فل قلر
+Home	الخط	Font	Font Color	P	لون الخط	Font Color	لون الخط,لون الكتابه,فونت كلر,font color,text color,فونت قلر
 Home	المحاذاة	Alignment	Orientation	P	اتجاه النص	Orientation	اتجاه النص,ميلان النص,تدوير النص,نص عمودي,orientation,rotate text
 Home	المحاذاة	Alignment	Wrap Text	H	التفاف النص	Wrap Text	التفاف النص,التفاف,راب,رابر,راب تكست,النص في سطرين,wrap,wrap text
 Home	المحاذاة	Alignment	Decrease Indent	H	تقليل المسافة البادئة	Decrease Indent	تقليل المسافه البادئه,انقاص المسافه,decrease indent
 Home	المحاذاة	Alignment	Increase Indent	H	زيادة المسافة البادئة	Increase Indent	زياده المسافه البادئه,مسافه بادئه,انديت,indent,increase indent
-Home	المحاذاة	Alignment	Merge & Center	P	دمج وتوسيط	Merge & Center	دمج,دمج وتوسيط,دمج الخلايا,مرج,ميرج,merge,merge and center,merge cells
+Home	المحاذاة	Alignment	Merge & Center	P	دمج وتوسيط	Merge & Center	دمج,دمج وتوسيط,دمج الخلايا,مرج,ميرج,merge,merge and center,merge cells,ميرغ,ميرق
 Home	المحاذاة	Alignment	Merge & Center	P	إلغاء دمج الخلايا	Unmerge Cells	الغاء الدمج,فك الدمج,انميرج,unmerge
-Home	الرقم	Number	Accounting Number Format	P	تنسيق محاسبي	Accounting Format	محاسبي,تنسيق محاسبي,عمله,رمز العمله,ريال,كرنسي,currency,accounting
+Home	الرقم	Number	Accounting Number Format	P	تنسيق محاسبي	Accounting Format	محاسبي,تنسيق محاسبي,عمله,رمز العمله,ريال,كرنسي,currency,accounting,قرنسي
 Home	الرقم	Number	Percent Style	H	نسبة مئوية	Percent Style	نسبه مئويه,بالمئه,برسنت,percent,percentage
 Home	الرقم	Number	Comma Style	H	فاصلة الآلاف	Comma Style	فاصله الالاف,فواصل الارقام,كوما,comma,thousands separator,فواصل الالاف
 Home	الرقم	Number	Increase Decimal	H	زيادة المنازل العشرية	Increase Decimal	زياده المنازل العشريه,زياده الخانات,خانات عشريه,increase decimal,decimals
 Home	الرقم	Number	Decrease Decimal	H	تقليل المنازل العشرية	Decrease Decimal	تقليل المنازل العشريه,تقليل الخانات,شيل الفاصله العشريه,decrease decimal
-Home	الأنماط	Styles	Conditional Formatting	P	التنسيق الشرطي	Conditional Formatting	تنسيق شرطي,كوندشنال,كونديشنال فورماتنق,تلوين شرطي,conditional formatting,conditional
+Home	الأنماط	Styles	Conditional Formatting	P	التنسيق الشرطي	Conditional Formatting	تنسيق شرطي,كوندشنال,كونديشنال فورماتنق,تلوين شرطي,conditional formatting,conditional,قوندشنال,كوندتشنال,كوندجنال,قونديشنال فورماتنق,كونديتشنال فورماتنق,كونديجنال فورماتنق
 Home	الأنماط	Styles	Conditional Formatting	P	أشرطة البيانات	Data Bars	اشرطه البيانات,داتا بار,data bars
 Home	الأنماط	Styles	Conditional Formatting	P	مقياس الألوان	Color Scales	مقياس الالوان,تدرج الوان,color scale
 Home	الأنماط	Styles	Conditional Formatting	P	مجموعات الأيقونات	Icon Sets	مجموعات الايقونات,ايقونات الحاله,اسهم في الخلايا,icon sets
@@ -56,15 +56,15 @@ Home	التحرير	Editing	Find & Select	D:goTo	الانتقال إلى	Go To	�
 Home	التحرير	Editing	Find & Select	D:goToSpecial	انتقال خاص	Go To Special	انتقال خاص,تحديد الفاضي,go to special
 Insert	الجداول	Tables	PivotTable	H	الجدول المحوري	PivotTable	جدول محوري,محوري,بيفوت,بايفوت,بيفت تيبل,pivot,pivot table,pivottable,بيفوت تيبل,بايفوت تيبل
 Insert	الجداول	Tables	Table	H	إدراج جدول	Table	ادراج جدول,جدول,انسرت تيبل,table,insert table
-Insert	الرسوم التوضيحية	Illustrations	Insert a picture	P	صورة	Pictures	صوره,صور,ادراج صوره,بكتشر,insert picture,picture,pictures,image
-Insert	الرسوم التوضيحية	Illustrations	Shapes	P	أشكال	Shapes	اشكال,شكل,مستطيل,دايره,سهم,شيبس,shapes,shape
+Insert	الرسوم التوضيحية	Illustrations	Insert a picture	P	صورة	Pictures	صوره,صور,ادراج صوره,بكتشر,insert picture,picture,pictures,image,بقتشر,بكجر,بكشر
+Insert	الرسوم التوضيحية	Illustrations	Shapes	P	أشكال	Shapes	اشكال,شكل,مستطيل,دايره,سهم,شيبس,shapes,shape,تشيبس,جيبس
 Insert	الرسوم التوضيحية	Illustrations	Insert an icon	P	أيقونات	Icons	ايقونه,ايقونات,رموز صغيره,icons,icon
-Insert	المخططات	Charts	Recommended Charts	H	المخططات	Charts	مخطط,مخططات,رسم بياني,شارت,تشارت,قراف,جراف,chart,charts,graph
+Insert	المخططات	Charts	Recommended Charts	H	المخططات	Charts	مخطط,مخططات,رسم بياني,شارت,تشارت,قراف,جراف,chart,charts,graph,جارت,غراف
 Insert	المخططات	Charts	Sparklines	P	مخططات مصغرة	Sparklines	مخططات مصغره,سبارك لاين,رسم داخل الخليه,sparklines
 Insert	عناصر	Elements	Insert a slicer to filter a table	H	مقسم طريقة العرض	Slicer	سلايسر,مقسم,ازرار تصفيه,slicer
-Insert	عناصر	Elements	Insert checkboxes in the selected cells	H	خانة اختيار	Checkbox	خانه اختيار,مربع اختيار,تشك بوكس,checkbox
-Insert	عناصر	Elements	Insert Link	D:insertLink	رابط	Link	رابط,لينك,ارتباط تشعبي,هايبرلينك,link,hyperlink
-Insert	عناصر	Elements	New Comment	H	إدراج تعليق	Insert Comment	ادراج تعليق,كومنت,comment
+Insert	عناصر	Elements	Insert checkboxes in the selected cells	H	خانة اختيار	Checkbox	خانه اختيار,مربع اختيار,تشك بوكس,checkbox,تشق بوكس,جك بوكس,شك بوكس
+Insert	عناصر	Elements	Insert Link	D:insertLink	رابط	Link	رابط,لينك,ارتباط تشعبي,هايبرلينك,link,hyperlink,لينق
+Insert	عناصر	Elements	New Comment	H	إدراج تعليق	Insert Comment	ادراج تعليق,كومنت,comment,قومنت
 Insert	عناصر	Elements	Text Box	H	مربع نص	Text Box	مربع نص,تكست بوكس,text box
 Insert	عناصر	Elements	Header & Footer	D:headerFooter	الرأس والتذييل	Header & Footer	راس وتذييل,هيدر,فوتر,header,footer,header and footer
 Insert	عناصر	Elements	Insert an equation, or pick one from the gallery	P	معادلة رياضية	Equation	معادله رياضيه,رموز رياضيه,equation
@@ -107,8 +107,8 @@ Data	أدوات البيانات	Data Tools	Data Validation	P	التحقق من 
 Data	توقعات	Forecast	What-If Analysis	P	تحليل ماذا لو	What-If Analysis	تحليل ماذا لو,وات اف,what if
 Data	توقعات	Forecast	What-If Analysis	D:goalSeek	البحث عن الهدف	Goal Seek	البحث عن الهدف,قول سيك,goal seek
 Data	توقعات	Forecast	Forecast Sheet	H	ورقة التنبؤ	Forecast Sheet	تنبؤ,توقعات,فوركاست,forecast
-Data	المخطط التفصيلي	Outline	Group	H	تجميع	Group	تجميع الصفوف,تجميع الاعمده,جروب,group
-Data	المخطط التفصيلي	Outline	Ungroup	H	فك التجميع	Ungroup	فك التجميع,انجروب,ungroup
+Data	المخطط التفصيلي	Outline	Group	H	تجميع	Group	تجميع الصفوف,تجميع الاعمده,جروب,group,غروب,قروب
+Data	المخطط التفصيلي	Outline	Ungroup	H	فك التجميع	Ungroup	فك التجميع,انجروب,ungroup,انغروب,انقروب
 Data	المخطط التفصيلي	Outline	Subtotal	D:subtotal	الإجمالي الفرعي	Subtotal	اجمالي فرعي,مجاميع فرعيه,سب توتال,subtotal
 Data	المخطط التفصيلي	Outline	Data Analysis	H	تحليل البيانات	Data Analysis	تحليل البيانات,احصاء,data analysis
 Data	المخطط التفصيلي	Outline	Solver	H	سولفر	Solver	سولفر,حل المساله,solver
@@ -129,8 +129,8 @@ View	النافذة	Window	New Window	H	نافذة جديدة	New Window	ناف�
 View	النافذة	Window	Arrange All	H	ترتيب الكل	Arrange All	ترتيب النوافذ,arrange all
 View	النافذة	Window	Freeze Panes	P	تجميد الأجزاء	Freeze Panes	تجميد,تثبيت,تثبيت الصف,تثبيت العمود,تجميد الاجزاء,فريز,فريز بانز,freeze,freeze panes
 View	النافذة	Window	Switch Windows	P	تبديل النوافذ	Switch Windows	تبديل النوافذ,switch windows
-Automate	وحدات الماكرو	Macros	Macros and scripts in this workbook (Alt+F8)	H	وحدات الماكرو	Macros	ماكرو,الماكروز,macro,macros
-Automate	وحدات الماكرو	Macros	Write a macro step by step	H	ماكرو جديد	New Macro	ماكرو جديد,كتابه ماكرو,new macro,record macro
+Automate	وحدات الماكرو	Macros	Macros and scripts in this workbook (Alt+F8)	H	وحدات الماكرو	Macros	ماكرو,الماكروز,macro,macros,ماقرو
+Automate	وحدات الماكرو	Macros	Write a macro step by step	H	ماكرو جديد	New Macro	ماكرو جديد,كتابه ماكرو,new macro,record macro,ماقرو جديد,كتابه ماقرو
 Draw	الرسم	Draw	Draw with ink	H	قلم الرسم	Pen	قلم,رسم باليد,الرسم اليدوي,draw,pen,ink
 Draw	الرسم	Draw	Erase ink strokes	H	ممحاة الرسم	Ink Eraser	ممحاه,استيكه,eraser
 Draw	الرسم	Draw	Convert the last ink stroke to a shape	H	تحويل الرسم إلى شكل	Ink to Shape	تحويل الرسم لشكل,ink to shape

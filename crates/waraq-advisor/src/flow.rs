@@ -85,6 +85,15 @@ pub struct Found {
     pub note: Option<L>,
 }
 
+/// What a sentence about «it» asks for: «غيّر الشارت», «نمط آخر», «غيره».
+#[derive(Clone, Debug)]
+pub enum Follow {
+    Run(&'static ActionDef),
+    Open(Found),
+    /// Not sure enough: these are offered.
+    Unsure(Vec<&'static ActionDef>),
+}
+
 /// What an app gives the advisor.
 pub trait Host {
     fn catalogue(&self) -> &'static Catalogue;
@@ -144,6 +153,10 @@ pub trait Host {
     }
     /// For an action that explains rather than changes: the lines to show.
     fn explain(&mut self, _action: &ActionDef) -> Option<Result<Vec<L>, L>> {
+        None
+    }
+    /// A sentence about the thing in hand or the last one touched, without saying what to make.
+    fn follow_up(&mut self, _sentence: &str) -> Option<Follow> {
         None
     }
     /// The tool a sentence asks for. With `strict`, only a sentence that names a tool or asks
@@ -270,6 +283,17 @@ impl Advisor {
             self.show_gallery(host);
             return;
         }
+        if let Some(follow) = host.follow_up(&sentence) {
+            self.asked = sentence;
+            self.matches.clear();
+            self.slots = host.context_slots();
+            match follow {
+                Follow::Run(action) => self.begin(action, host),
+                Follow::Open(found) => self.show_tool(found, host),
+                Follow::Unsure(actions) => self.stage = Stage::Choose(actions.into_iter().take(3).map(|action| Match { action, score: 0.0 }).collect()),
+            }
+            return;
+        }
         if let Some(found) = host.find_tool(&sentence, true) {
             self.asked = sentence;
             self.matches.clear();
@@ -281,8 +305,11 @@ impl Advisor {
         self.asked = sentence;
         let close = contenders(&self.matches);
         match close.as_slice() {
-            // Not an action it knows: the closest tools, so there is always an answer.
+            // Not an action it knows well: a tool it clearly names, else the three closest
+            // actions, else the closest tools. There is always an answer.
             [] => match host.find_tool(&self.asked.clone(), false) {
+                Some(found) if found.opened.is_some() => self.show_tool(found, host),
+                _ if !self.matches.is_empty() => self.stage = Stage::Choose(self.matches.iter().take(3).copied().collect()),
                 Some(found) => self.show_tool(found, host),
                 None => {
                     self.problem = Some(L::new(

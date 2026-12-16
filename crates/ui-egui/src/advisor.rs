@@ -5,6 +5,7 @@ mod actions;
 mod catalogue;
 mod data;
 mod discover;
+mod follow;
 mod history;
 mod generic;
 mod plan;
@@ -19,7 +20,7 @@ use std::sync::Arc;
 
 use serde_json::{Value as Json, json};
 use sheetswaraq_engine::model::Workbook;
-use waraq_advisor::{ActionDef, Advisor, Answers, Applied, Catalogue, Column, Found, Host, L, Lang, Proposal, Question, Slots, ui::Style};
+use waraq_advisor::{ActionDef, Advisor, Answers, Applied, Catalogue, Column, Follow, Found, Host, L, Lang, Proposal, Question, Slots, ui::Style};
 
 use crate::SheetApp;
 use crate::theme::{self, Tokens};
@@ -58,6 +59,35 @@ struct SheetsHost<'a> {
     done: &'a mut history::Done,
 }
 
+impl SheetsHost<'_> {
+    fn run_proposal(&mut self, proposal: &Proposal) -> Result<Applied, L> {
+        let text = |key: &str| proposal.payload[key].as_str().unwrap_or_default().to_string();
+        let summary = L::new(text("done_ar"), text("done_en"));
+        if let Some(dialog) = proposal.payload["dialog"].as_str() {
+            self.app.open_dialog(dialog, proposal.payload["params"].clone());
+            return Ok(Applied { summary, undoable: false });
+        }
+        let steps = proposal.payload["steps"].as_array().cloned().unwrap_or_default();
+        if !proposal.payload["undoable"].as_bool().unwrap_or(false) {
+            run(self.app, &steps)?;
+            return Ok(Applied { summary, undoable: false });
+        }
+        // All the steps are one Undo.
+        let token = self.app.session.group_begin("Advisor").map_err(|e| plan::failed(&e.to_string()))?;
+        if let Err(why) = run(self.app, &steps) {
+            if let Err(e) = self.app.session.group_rollback(token) {
+                log::warn!("advisor: rollback failed: {e}");
+            }
+            return Err(why);
+        }
+        let changed = self.app.session.group_end(token).map_err(|e| plan::failed(&e.to_string()))?;
+        if changed {
+            history::record(&self.app.session, self.done, summary.clone());
+        }
+        Ok(Applied { summary, undoable: changed })
+    }
+}
+
 impl Host for SheetsHost<'_> {
     fn catalogue(&self) -> &'static Catalogue {
         &catalogue::CATALOGUE
@@ -83,7 +113,13 @@ impl Host for SheetsHost<'_> {
     }
 
     fn prefill(&mut self, action: &ActionDef, slots: &Slots) -> Answers {
-        actions::prefill(&self.app.session, action, slots)
+        let mut answers = actions::prefill(&self.app.session, action, slots);
+        if action.id.starts_with("chart_next")
+            && let Some(id) = self.app.selected_chart()
+        {
+            answers.insert("chart".into(), json!(id));
+        }
+        answers
     }
 
     fn question(&mut self, action: &ActionDef, answers: &Answers) -> Result<Option<Question>, L> {
@@ -126,6 +162,10 @@ impl Host for SheetsHost<'_> {
         discover::context(&self.app.session)
     }
 
+    fn follow_up(&mut self, sentence: &str) -> Option<Follow> {
+        follow::follow_up(self.app, self.done, sentence)
+    }
+
     fn find_tool(&mut self, sentence: &str, strict: bool) -> Option<Found> {
         tools::find(sentence, strict, &self.app.ui.advisor_memory)
     }
@@ -138,31 +178,16 @@ impl Host for SheetsHost<'_> {
         (action.id == "explain_formula_guide").then(|| discover::explain(&self.app.session))
     }
 
-    fn apply(&mut self, _action: &ActionDef, proposal: &Proposal) -> Result<Applied, L> {
-        let text = |key: &str| proposal.payload[key].as_str().unwrap_or_default().to_string();
-        let summary = L::new(text("done_ar"), text("done_en"));
-        if let Some(dialog) = proposal.payload["dialog"].as_str() {
-            self.app.open_dialog(dialog, proposal.payload["params"].clone());
-            return Ok(Applied { summary, undoable: false });
-        }
-        let steps = proposal.payload["steps"].as_array().cloned().unwrap_or_default();
-        if !proposal.payload["undoable"].as_bool().unwrap_or(false) {
-            run(self.app, &steps)?;
-            return Ok(Applied { summary, undoable: false });
-        }
-        // All the steps are one Undo.
-        let token = self.app.session.group_begin("Advisor").map_err(|e| plan::failed(&e.to_string()))?;
-        if let Err(why) = run(self.app, &steps) {
-            if let Err(e) = self.app.session.group_rollback(token) {
-                log::warn!("advisor: rollback failed: {e}");
-            }
-            return Err(why);
-        }
-        let changed = self.app.session.group_end(token).map_err(|e| plan::failed(&e.to_string()))?;
-        if changed {
-            history::record(&self.app.session, self.done, summary.clone());
-        }
-        Ok(Applied { summary, undoable: changed })
+    fn apply(&mut self, action: &ActionDef, proposal: &Proposal) -> Result<Applied, L> {
+        let applied = self.run_proposal(proposal)?;
+        self.done.last = if action.id.starts_with("chart") {
+            Some(follow::Object::Chart)
+        } else if action.id.contains("table") && !action.id.starts_with("pivot") {
+            Some(follow::Object::Table)
+        } else {
+            None
+        };
+        Ok(applied)
     }
 
     fn undo(&mut self) -> Result<(), L> {
