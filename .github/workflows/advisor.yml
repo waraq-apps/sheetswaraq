@@ -143,24 +143,68 @@ jobs:
           $cargoHome = if ($env:CARGO_HOME) { $env:CARGO_HOME } else { "$env:USERPROFILE\.cargo" }
           $env:CARGO_TARGET_X86_64_PC_WINDOWS_MSVC_RUSTFLAGS = "-C target-feature=+crt-static --remap-path-prefix=$cargoHome=deps --remap-path-prefix=$env:GITHUB_WORKSPACE=src"
           $env:SHEETSWARAQ_BUILD_DATE = (Get-Date).ToUniversalTime().ToString('yyyy-MM-dd')
-          cargo build --release -p sheetswaraq --target x86_64-pc-windows-msvc
+          cargo build --release -p sheetswaraq -p sheetswaraq-cli --target x86_64-pc-windows-msvc
           if ($LASTEXITCODE -ne 0) { throw "cargo build failed" }
+      - name: Package portable zip
+        id: pack
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $inPkg = $false; $Version = $null
+          foreach ($line in Get-Content Cargo.toml) {
+            if ($line -match '^\s*\[') { $inPkg = ($line.Trim() -eq '[workspace.package]'); continue }
+            if ($inPkg -and $line -match '^\s*version\s*=\s*"([^"]+)"') { $Version = $Matches[1]; break }
+          }
+          if (-not $Version) { throw 'no workspace version' }
+          $pattern = "^v$([regex]::Escape($Version))-waraq\.(\d+)$"
+          $tags = @(gh api "repos/$env:GITHUB_REPOSITORY/releases?per_page=100" --jq '.[].tag_name')
+          if ($LASTEXITCODE -ne 0) { throw 'could not list the releases' }
+          $last = 0
+          foreach ($t in $tags) { if ($t -match $pattern -and [int]$Matches[1] -gt $last) { $last = [int]$Matches[1] } }
+          $Revision = $last + 1
+          $Tag = "v$Version-waraq.$Revision"
+          $Bin = "target\x86_64-pc-windows-msvc\release"
+          $info = (Get-Item (Join-Path $Bin 'sheetswaraq.exe')).VersionInfo
+          Write-Output "ProductName: $($info.ProductName)  Company: $($info.CompanyName)  Copyright: $($info.LegalCopyright)"
+          if ($info.ProductName -ne 'SheetsWaraq') { throw "unexpected ProductName $($info.ProductName)" }
+          $Name = "SheetsWaraq-$Version-waraq.$Revision-windows-x64-portable"
+          $Dir = Join-Path 'dist' $Name
+          New-Item -ItemType Directory -Force -Path $Dir | Out-Null
+          Copy-Item (Join-Path $Bin 'sheetswaraq.exe') (Join-Path $Dir 'SheetsWaraq.exe')
+          Copy-Item (Join-Path $Bin 'sheetswaraq-cli.exe') (Join-Path $Dir 'sheetswaraq-cli.exe')
+          Copy-Item README.md $Dir
+          # Every licence text, unchanged, in licenses\.
+          $Licences = Join-Path $Dir 'licenses'
+          New-Item -ItemType Directory -Force -Path $Licences | Out-Null
+          foreach ($f in 'LICENSE-MIT', 'LICENSE-APACHE', 'NOTICE', 'ATTRIBUTION.md') { Copy-Item $f $Licences }
+          foreach ($ofl in Get-ChildItem -Path 'waraq-fonts\fonts\*\OFL.txt') {
+            Copy-Item $ofl.FullName (Join-Path $Licences "OFL-$($ofl.Directory.Name).txt")
+          }
+          python -X utf8 packaging\waraq\third-party-notices.py (Join-Path $Licences 'THIRD-PARTY-NOTICES.txt')
+          if ($LASTEXITCODE -ne 0) { throw 'third-party notices failed' }
+          & (Join-Path $Dir 'sheetswaraq-cli.exe') --version
+          if ($LASTEXITCODE -ne 0) { throw 'sheetswaraq-cli --version failed' }
+          $Zip = "dist\$Name.zip"
+          Compress-Archive -Path $Dir -DestinationPath $Zip
+          $Sha = (Get-FileHash -Algorithm SHA256 $Zip).Hash.ToLowerInvariant()
+          $Size = (Get-Item $Zip).Length
+          Get-ChildItem $Dir | Format-Table Name, Length
+          Write-Output "$Name.zip  $Size bytes  sha256 $Sha"
+          "zip=$Zip" >> $env:GITHUB_OUTPUT
+          "name=$Name" >> $env:GITHUB_OUTPUT
+          "tag=$Tag" >> $env:GITHUB_OUTPUT
+          "sha=$Sha" >> $env:GITHUB_OUTPUT
+          "size=$Size" >> $env:GITHUB_OUTPUT
       - name: Forbidden word gate
         shell: pwsh
-        run: |
-          New-Item -ItemType Directory -Force dist\gate | Out-Null
-          Copy-Item target\x86_64-pc-windows-msvc\release\sheetswaraq.exe dist\gate\
-          ./packaging/waraq/word-gate.ps1 -Package dist\gate
-      - name: Size and hash of the build
-        shell: pwsh
-        run: |
-          $f = Get-Item dist\gate\sheetswaraq.exe
-          "version $($f.VersionInfo.ProductVersion)"
-          "bytes $($f.Length)"
-          "sha256 $((Get-FileHash $f -Algorithm SHA256).Hash.ToLower())"
+        env:
+          PACKAGE: ${{ steps.pack.outputs.name }}
+        run: ./packaging/waraq/word-gate.ps1 -Package (Join-Path 'dist' $env:PACKAGE)
       - uses: actions/upload-artifact@v4
         with:
-          name: advisor-windows-exe
-          path: dist/gate/sheetswaraq.exe
+          name: advisor-windows-zip
+          path: ${{ steps.pack.outputs.zip }}
           if-no-files-found: error
           retention-days: 14
