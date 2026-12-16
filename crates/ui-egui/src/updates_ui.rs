@@ -14,6 +14,8 @@ const VERSION: &str = env!("CARGO_PKG_VERSION");
 
 pub(crate) struct Runtime {
     updater: Updater,
+    /// The start was announced; `tick` reads what the last self-update came to (no check: that is the bar's).
+    startup: bool,
     /// Help ▸ Check for Updates… was chosen; the next `tick` starts it.
     manual: bool,
     /// Whether the updater was built with the Arabic app name.
@@ -22,7 +24,7 @@ pub(crate) struct Runtime {
 
 impl Default for Runtime {
     fn default() -> Self {
-        Self { updater: Updater::new(&crate::UPDATE_APP, VERSION).with_source(site_check()), manual: false, arabic: false }
+        Self { updater: Updater::new(&crate::UPDATE_APP, VERSION).with_source(site_check()), startup: false, manual: false, arabic: false }
     }
 }
 
@@ -60,6 +62,8 @@ pub(crate) fn start(app: &mut SheetApp, manual: bool) {
     // The check at start is the update bar's: only Help ▸ Check for Updates… runs the updater.
     if manual {
         app.updates_rt.manual = true;
+    } else {
+        app.updates_rt.startup = true;
     }
 }
 
@@ -67,6 +71,9 @@ pub(crate) fn tick(app: &mut SheetApp, ctx: &egui::Context) {
     let rt = &mut app.updates_rt;
     if std::mem::take(&mut rt.manual) {
         rt.updater.check_now();
+    } else if std::mem::take(&mut rt.startup) {
+        // What the last self-update came to (the result window shows it); no network.
+        rt.updater.read_last_update();
     }
     rt.updater.tick(ctx);
 }
