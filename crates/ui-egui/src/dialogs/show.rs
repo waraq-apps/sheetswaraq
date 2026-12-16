@@ -1,4 +1,4 @@
-use super::about::about;
+use super::about::{about, notices};
 use super::shortcuts::shortcuts;
 use super::analysis::{analysis_toolpak, cancel_solver_options, goal_seek, in_solver_options, solver, solver_results};
 use super::charts::{recommended_charts, select_data};
@@ -183,6 +183,7 @@ pub fn show(app: &mut SheetApp, ctx: &egui::Context) {
     let width = match d.name.as_str() {
         "formatCells" => 560.0,
         "about" => 820.0,
+        "notices" => 520.0,
         "shortcuts" => 520.0,
         "insertFunction" | "functionArguments" | "commandSearch" | "nameManager" | "manageRules" | "newFormattingRule" | "journal" | "agents"
         | "equation" => 520.0,
@@ -254,6 +255,7 @@ pub fn show(app: &mut SheetApp, ctx: &egui::Context) {
                     ui.label(format!("{} engine commands are available. See docs/mcp.md and docs/control-protocol.md.", sheetswaraq_engine::command_specs().len()));
                 }
                 "about" => about(ui, &mut d),
+                "notices" => notices(ui),
                 "shortcuts" => shortcuts(ui, &mut d),
                 "journal" => {
                     egui::ScrollArea::vertical().max_height(360.0).show(ui, |ui| {

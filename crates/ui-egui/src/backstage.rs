@@ -1002,7 +1002,7 @@ fn account(app: &mut SheetApp, ui: &mut Ui) {
     section(ui, lang, "Product Information");
     ui.label(RichText::new(lang.tr(crate::channel::name())).font(theme::ui_bold(16.0)).color(t.text));
     ui.add_space(8.0);
-    for (label, value) in [("Version", crate::channel::version().to_string()), ("Platform", platform()), ("Licence", env!("CARGO_PKG_LICENSE").to_string())] {
+    for (label, value) in [("Version", crate::channel::version().to_string()), ("Platform", platform())] {
         field(ui, lang.tr(label), &value);
     }
     ui.add_space(18.0);
@@ -1014,7 +1014,7 @@ fn account(app: &mut SheetApp, ui: &mut Ui) {
         crate::rtl::vertical(ui, |ui| {
             ui.add_space(14.0);
             ui.label(RichText::new(lang.tr("About SheetsWaraq")).font(theme::ui_bold(13.5)).color(t.text));
-            dim(ui, lang.tr("Version, contributors and the AI models that helped"));
+            dim(ui, lang.tr("Version and website"));
         });
     });
     ui.add_space(14.0);
@@ -1027,6 +1027,18 @@ fn account(app: &mut SheetApp, ui: &mut Ui) {
             ui.add_space(14.0);
             ui.label(RichText::new(lang.tr("Licence")).font(theme::ui_bold(13.5)).color(t.text));
             dim(ui, lang.tr("Your plan, its end date and your account"));
+        });
+    });
+    ui.add_space(14.0);
+    ui.horizontal(|ui| {
+        if square_button(ui, Icon::Info, lang.tr("Licences and Notices")).clicked() {
+            app.open_dialog("notices", json!({}));
+        }
+        ui.add_space(12.0);
+        crate::rtl::vertical(ui, |ui| {
+            ui.add_space(14.0);
+            ui.label(RichText::new(lang.tr("Licences and Notices")).font(theme::ui_bold(13.5)).color(t.text));
+            dim(ui, lang.tr("The open-source components in this program"));
         });
     });
     ui.add_space(14.0);

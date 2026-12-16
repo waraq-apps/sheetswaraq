@@ -1065,6 +1065,7 @@ impl Dialog {
             "commandSearch" => Dialog::custom("commandSearch", "Search Commands", json!({})),
             "agents" => Dialog::custom("agents", "Agent Control", json!({})),
             "shortcuts" => Dialog::custom("shortcuts", "Keyboard Shortcuts", json!({})),
+            "notices" => Dialog::custom("notices", "Licences and Notices", json!({})),
             "about" => {
                 let mut d = Dialog::custom("about", "About SheetsWaraq", json!({}));
                 d.tab = match p("tab").as_str() {

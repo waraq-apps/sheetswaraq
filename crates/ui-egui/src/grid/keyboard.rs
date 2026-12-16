@@ -350,5 +350,6 @@ fn cancel_pending(app: &mut SheetApp) {
     if app.grid.quick_analysis.open.take().is_none() {
         app.session.clipboard = None;
         app.session.format_painter = None;
+        app.grid.border_tool = None;
     }
 }
