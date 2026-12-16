@@ -53,6 +53,8 @@ struct App {
     nightly: nightly_session::Shared,
     /// Whether this window already told the user the previous session did not finish.
     nightly_notice_shown: bool,
+    /// «يتوفر إصدار جديد»: a newer version on waraqapps.com, checked once a day in the background; the Hub installs it.
+    update_bar: waraq_update_notice::ui::UpdateBar,
 }
 
 impl eframe::App for App {
@@ -109,6 +111,7 @@ impl eframe::App for App {
                 end: status.end.clone(),
             });
         }
+        let _ = self.update_bar.show(ui, lang);
         let windows = &mut self.windows;
         self.app.with_agent_input(|app| windows.show(app, ui));
     }
@@ -740,6 +743,7 @@ fn main() -> eframe::Result<()> {
                     apple_events: apple_events.connect(&cc.egui_ctx),
                     nightly: session_watch.clone(),
                     nightly_notice_shown,
+                    update_bar: waraq_update_notice::ui::UpdateBar::for_program("sheets", env!("CARGO_PKG_VERSION"), &cc.egui_ctx),
                 }))
             }),
         )

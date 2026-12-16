@@ -220,11 +220,12 @@ jobs:
           path: Cargo.lock
           retention-days: 1
 
-  # Publishes only when the build AND the tests passed.
+  # Publishes only when the build AND the tests passed, and only from main: a run on a branch only builds
+  # and tests (a dispatch on a branch once published a release by mistake).
   release:
     name: GitHub release
     needs: [build, tests]
-    if: github.event_name == 'workflow_dispatch' || contains(github.event.head_commit.message, '[release]')
+    if: github.ref == 'refs/heads/main' && (github.event_name == 'workflow_dispatch' || contains(github.event.head_commit.message, '[release]'))
     runs-on: ubuntu-latest
     permissions:
       contents: write
