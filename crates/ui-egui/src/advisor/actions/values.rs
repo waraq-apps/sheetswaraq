@@ -178,7 +178,7 @@ fn delete_blank_rows(s: &Session, d: &Data) -> Result<Vec<Proposal>, L> {
             estimate: L::new(format!("{n} صف فاضي"), format!("{n} empty rows")),
             preview: sample(&after, d.range),
             steps,
-            done: L::new(format!("حُذف {n} صف فاضي."), format!("Deleted {n} empty rows.")),
+            done: L::new(format!("حذف {n} صف فاضي."), format!("Deleted {n} empty rows.")),
         }
         .proposal(),
     ])
@@ -228,7 +228,7 @@ fn transpose(s: &Session, d: &Data) -> Result<Vec<Proposal>, L> {
     let range = d.range;
     let (rows, cols) = (range.height(), range.end.col - range.start.col + 1);
     if rows.saturating_mul(cols) > MOST_CELLS || rows > 1000 {
-        return Err(L::new("البيانات أكبر من أن تُقلب هنا.", "The data is too large to transpose here."));
+        return Err(L::new("البيانات أكبر من أن تقلب هنا.", "The data is too large to transpose here."));
     }
     let values: Vec<Vec<String>> = (range.start.col..=range.end.col)
         .map(|c| (range.start.row..=range.end.row).map(|r| cell_text(&doc.wb, sheet, CellRef::new(r, c))).collect())
@@ -347,7 +347,7 @@ fn clean_steps(s: &Session, d: &Data, a: &Answers, name: &str) -> Result<Vec<Pro
         "lower" => (L::new("حروف صغيرة", "lower case"), retext(s, range, false, |t| Some(t.to_lowercase()))),
         "proper" => (L::new("أول حرف كبير", "Proper Case"), retext(s, range, false, |t| Some(proper(t)))),
         "digitsOnly" => (
-            L::new("أبقِ الأرقام فقط", "Keep digits only"),
+            L::new("أبق الأرقام فقط", "Keep digits only"),
             retext(s, range, false, |t| Some(western(t).chars().filter(char::is_ascii_digit).collect::<String>()).filter(|x| !x.is_empty())),
         ),
         _ => return Err(nothing()),

@@ -152,10 +152,11 @@ fn waraq_advisor_screens() {
         ["2026-01-12", "جدة", 450],
         ["2026-02-20", "الدمام", 3100],
         ["2026-02-02", "الرياض", 800],
-        ["2026-01-02", "جدة", 90]
+        ["2026-01-02", "جدة", 90],
+        ["2026-03-05", "الرياض", 1200]
     ]);
     s.execute("range.setValues", json!({"range": "A1", "values": rows})).unwrap();
-    s.execute("home.formatCells", json!({"range": "A2:A6", "style": {"num_fmt": "dd/mm/yyyy"}})).ok();
+    s.execute("home.formatCells", json!({"range": "A2:A7", "style": {"num_fmt": "dd/mm/yyyy"}})).ok();
     s.execute("selection.set", json!({"cell": "B2"})).unwrap();
     let mut h = harness(s);
     h.state_mut().run("app.language.set", json!({"language": "ar"})).unwrap();
@@ -164,27 +165,80 @@ fn waraq_advisor_screens() {
     h.state_mut().toggle_advisor();
     h.run_steps(6);
     shot(&mut h, "advisor-idle");
-    for (name, sentence) in [
-        ("advisor-summary-options", "لخّص المبيعات حسب المدينة"),
-        ("advisor-shrink-question", "أبغى أصغّر الملف"),
-        ("advisor-sort-options", "رتّب حسب التاريخ"),
-        ("advisor-chart-options", "ارسم مخطط"),
-        ("advisor-table-options", "سوّ جدول من هذي الأرقام"),
-    ] {
+    h.state_mut().ask_advisor("ماذا أستطيع أن أفعل؟");
+    h.run_steps(8);
+    shot(&mut h, "advisor-gallery");
+    h.state_mut().session.execute("range.setValues", json!({"range": "E2", "values": [["=SUM(C2:C6)"]]})).unwrap();
+    h.state_mut().session.execute("selection.set", json!({"cell": "E2"})).unwrap();
+    h.state_mut().ask_advisor("اشرح المعادلة");
+    h.run_steps(8);
+    shot(&mut h, "advisor-explain");
+    h.state_mut().session.execute("range.setValues", json!({"range": "E2", "values": [[""]]})).unwrap();
+    h.state_mut().session.execute("selection.set", json!({"cell": "C2"})).unwrap();
+    // Said once, done at once: «تراجع» and what follows, no Apply.
+    let ask = |h: &mut Harness, sentence: &str| {
         h.state_mut().ask_advisor(sentence);
         h.run_steps(8);
+    };
+    let press = |h: &mut Harness, label: &str| {
+        h.query_all_by_label(label).next().unwrap_or_else(|| panic!("«{label}» is on screen")).click();
+        h.run_steps(10);
+    };
+    // A chain of three, each run at once, then the history takes two back.
+    ask(&mut h, "رتّب حسب التاريخ");
+    shot(&mut h, "advisor-chain-1-sorted");
+    press(&mut h, "حذف التكرار");
+    shot(&mut h, "advisor-chain-2-removed");
+    press(&mut h, "صف المجاميع");
+    shot(&mut h, "advisor-chain-3-totals");
+    h.query_all_by_label("تراجع").last().expect("an older entry").click();
+    h.run_steps(10);
+    shot(&mut h, "advisor-history-undone");
+    h.state_mut().session.execute("selection.set", json!({"cell": "B2"})).unwrap();
+    h.run_steps(8);
+    shot(&mut h, "advisor-text-selected");
+    // A chart and its own follow-ups.
+    h.state_mut().session.execute("selection.set", json!({"cell": "C2"})).unwrap();
+    ask(&mut h, "ارسم مخطط");
+    shot(&mut h, "advisor-chart-done");
+    press(&mut h, "ألوان المخطط");
+    shot(&mut h, "advisor-chart-colours");
+    ask(&mut h, "لخّص المبيعات حسب المدينة");
+    shot(&mut h, "advisor-summary-done");
+    ask(&mut h, "أبغى أصغّر الملف");
+    shot(&mut h, "advisor-shrink-question");
+    h.state_mut().run("app.language.set", json!({"language": "en"})).unwrap();
+    ask(&mut h, "filter المبلغ over 1000");
+    shot(&mut h, "advisor-en-filter");
+    // Asking for a tool: it is found, its tab shown and its list opened.
+    h.state_mut().run("app.language.set", json!({"language": "ar"})).unwrap();
+    h.run_steps(10);
+    for (sentence, name) in [("أداة البوردر", "advisor-tool-borders"), ("وين الفلتر تيبل", "advisor-tool-table"), ("وين التجميد", "advisor-tool-freeze"), ("zxqv", "advisor-tool-unsure")] {
+        h.key_press(Key::Escape);
+        h.run_steps(4);
+        ask(&mut h, sentence);
         shot(&mut h, name);
     }
-    // The whole flow on one request: said, offered, done with «تراجع».
-    h.state_mut().ask_advisor("لخّص المبيعات حسب المدينة");
-    h.run_steps(8);
-    h.query_all_by_label("نفّذ").next().expect("the apply button is on screen").click();
-    h.run_steps(10);
-    shot(&mut h, "advisor-result");
-    h.state_mut().run("app.language.set", json!({"language": "en"})).unwrap();
-    h.state_mut().ask_advisor("filter المبلغ over 1000");
-    h.run_steps(8);
-    shot(&mut h, "advisor-en-filter");
+    // The list under the box, while typing.
+    for (name, typed) in [("advisor-hints-borders", "حدود"), ("advisor-hints-typing", "شارت"), ("advisor-hints-slip", "تجمبد")] {
+        h.key_press(Key::Escape);
+        h.run_steps(4);
+        h.state_mut().advisor_type(typed);
+        h.run_steps(12);
+        h.key_press(Key::ArrowDown);
+        h.run_steps(3);
+        shot(&mut h, name);
+    }
+    h.state_mut().advisor_type("");
+    h.run_steps(4);
+    // «it»: the chart made above, changed without saying what.
+    h.key_press(Key::Escape);
+    h.run_steps(4);
+    ask(&mut h, "ارسم مخطط");
+    ask(&mut h, "اختار نمط اخر");
+    shot(&mut h, "advisor-follow-style");
+    ask(&mut h, "غير الجارت");
+    shot(&mut h, "advisor-follow-type");
 }
 
 /// The Borders menu in English and Arabic, and the button's face after picking Thick Bottom Border.

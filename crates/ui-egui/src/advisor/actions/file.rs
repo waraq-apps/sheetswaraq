@@ -114,8 +114,8 @@ pub(super) fn shrink(s: &mut Session, a: &Answers) -> Result<Vec<Proposal>, L> {
         let with = |extra: Vec<Json>| if extra.is_empty() { Vec::new() } else { tidy.iter().cloned().chain(extra).collect() };
         [
             (L::new("تنظيف التنسيق الزائد", "Clear leftover formatting"), L::new("لا يغيّر أي قيمة", "Changes no value"), tidy.clone()),
-            (L::new("المعادلات تصير قيمًا", "Turn formulas into values"), L::new("المعادلات تُستبدل بنتائجها", "Formulas are replaced by their results"), with(value_steps(sheet))),
-            (L::new("حذف الصور", "Remove pictures"), L::new("تُحذف صور هذي الورقة", "This sheet's pictures are deleted"), with(picture_steps(sheet))),
+            (L::new("المعادلات تصير قيمًا", "Turn formulas into values"), L::new("المعادلات تستبدل بنتائجها", "Formulas are replaced by their results"), with(value_steps(sheet))),
+            (L::new("حذف الصور", "Remove pictures"), L::new("تحذف صور هذي الورقة", "This sheet's pictures are deleted"), with(picture_steps(sheet))),
         ]
     };
     let mut out = Vec::new();

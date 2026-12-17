@@ -380,13 +380,17 @@ pub fn show(app: &mut SheetApp, ctx: &egui::Context) {
                     }
                 }
                 "saveChanges" => {
-                    ui.label(crate::i18n::current(ui.ctx()).tr_fill("Do you want to save the changes you made to {title}?", &[("title", d.values.get("title").and_then(Json::as_str).unwrap_or("this workbook"))]));
+                    let lang = crate::i18n::current(ui.ctx());
+                    ui.set_min_width(340.0);
+                    ui.add(egui::Label::new(egui::RichText::new(lang.tr_fill("Do you want to save the changes you made to {title}?", &[("title", d.values.get("title").and_then(Json::as_str).unwrap_or("this workbook"))])).size(15.0)).wrap());
+                    ui.add_space(14.0);
                     let quitting = d.values.get("quit").and_then(Json::as_bool) == Some(true);
+                    // Word's order: Save first (the default), then Don't Save, then Cancel.
                     ui.horizontal(|ui| {
                         for (label, answer) in
-                            [("Don't Save", crate::SaveAnswer::DontSave), ("Cancel", crate::SaveAnswer::Cancel), ("Save", crate::SaveAnswer::Save)]
+                            [("Save", crate::SaveAnswer::Save), ("Don't Save", crate::SaveAnswer::DontSave), ("Cancel", crate::SaveAnswer::Cancel)]
                         {
-                            if ui.button(label).clicked() && app.answer_save_changes(answer, quitting, ui.ctx()) {
+                            if ui.add(egui::Button::new(lang.tr(label)).min_size(egui::vec2(88.0, 28.0))).clicked() && app.answer_save_changes(answer, quitting, ui.ctx()) {
                                 open = false;
                             }
                         }

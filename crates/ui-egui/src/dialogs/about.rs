@@ -13,7 +13,7 @@ pub(super) fn about(ui: &mut egui::Ui, _d: &mut Dialog) {
     ui.add_space(8.0);
     ui.hyperlink_to(crate::i18n::current(ui.ctx()).tr("Send feedback or report a problem"), "https://github.com/waraq-apps/sheetswaraq/issues/new");
     ui.add_space(8.0);
-    ui.label(egui::RichText::new("Copyright (c) 2026 عارف أبورويس — ورق").small());
+    ui.label(egui::RichText::new(copyright(ui)).small());
 }
 
 /// Licences and Notices: the open-source parts, whose full texts ship beside the program.
@@ -23,5 +23,10 @@ pub(super) fn notices(ui: &mut egui::Ui) {
     ui.add_space(8.0);
     ui.label(lang.tr("Their full texts and their owners' notices are in the licenses folder beside the program."));
     ui.add_space(8.0);
-    ui.label(egui::RichText::new("Copyright (c) 2026 عارف أبورويس — ورق").small());
+    ui.label(egui::RichText::new(copyright(ui)).small());
+}
+
+/// The copyright line in the language of the window, with no mixed scripts.
+fn copyright(ui: &egui::Ui) -> &'static str {
+    if crate::i18n::current(ui.ctx()) == crate::i18n::Language::Ar { "© 2026 ورق للبرمجيات" } else { "Copyright © 2026 Waraq Software" }
 }

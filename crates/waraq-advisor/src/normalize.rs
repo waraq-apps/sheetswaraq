@@ -17,7 +17,10 @@ pub fn fold(text: &str) -> String {
             'ى' | 'ئ' | 'ی' => 'ي',
             'ة' => 'ه',
             'ؤ' => 'و',
-            'ک' => 'ك',
+            'ک' | 'گ' => 'ك',
+            'چ' => 'ج',
+            'پ' => 'ب',
+            'ڤ' => 'ف',
             '٠'..='٩' => char::from(b'0' + (raw as u32 - '٠' as u32) as u8),
             '۰'..='۹' => char::from(b'0' + (raw as u32 - '۰' as u32) as u8),
             '٫' => '.',
@@ -70,6 +73,63 @@ pub fn tokens(text: &str) -> Vec<String> {
 /// Words that say "I want" and the like, in folded form (only for reading details out of a
 /// sentence; matching takes its own list from the lexicon).
 const FILLERS: [&str; 12] = ["ابغي", "ابغا", "ابي", "اريد", "سو", "سوي", "لي", "a", "an", "the", "to", "please"];
+
+fn is_latin(word: &str) -> bool {
+    word.chars().any(|c| c.is_ascii_lowercase())
+}
+
+/// Latin letters for the Arabic consonants, to read «tajmeed» as «تجميد».
+pub fn skeleton(word: &str) -> String {
+    let mut out = String::new();
+    if is_latin(word) {
+        let mut latin = String::new();
+        for c in word.chars() {
+            match c {
+                '2' | '3' => {}
+                '5' => latin.push_str("kh"),
+                '6' => latin.push('t'),
+                '7' => latin.push('h'),
+                '8' => latin.push_str("gh"),
+                '9' => latin.push('s'),
+                _ => latin.push(c),
+            }
+        }
+        let latin = latin.replace("ch", "sh");
+        let mut last = None;
+        for c in latin.chars() {
+            let vowel = "aeiouwy".contains(c);
+            if !vowel && last != Some(c) {
+                out.push(c);
+            }
+            last = Some(c);
+        }
+    } else {
+        for c in word.chars() {
+            out.push_str(match c {
+                'ب' => "b",
+                'ت' | 'ط' => "t",
+                'ث' => "th",
+                'ج' => "j",
+                'ح' | 'ه' => "h",
+                'خ' => "kh",
+                'د' | 'ذ' | 'ض' => "d",
+                'ر' => "r",
+                'ز' | 'ظ' => "z",
+                'س' | 'ص' => "s",
+                'ش' => "sh",
+                'غ' => "gh",
+                'ف' => "f",
+                'ق' => "q",
+                'ك' => "k",
+                'ل' => "l",
+                'م' => "m",
+                'ن' => "n",
+                _ => "",
+            });
+        }
+    }
+    out
+}
 
 /// The edit distance between two words, swapped neighbours counting as one edit.
 /// Anything above `limit` is reported as `limit + 1`.

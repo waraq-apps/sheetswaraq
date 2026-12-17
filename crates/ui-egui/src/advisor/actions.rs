@@ -4,6 +4,8 @@
 mod arrange;
 mod edit;
 mod file;
+mod find;
+mod object;
 mod present;
 mod summary;
 mod values;
@@ -126,13 +128,15 @@ fn prefill_builtin(s: &Session, action: &str, slots: &Slots) -> Answers {
 pub(super) fn question(s: &mut Session, action: &ActionDef, a: &Answers) -> Result<Option<Question>, L> {
     let Some(name) = builtin(action) else { return generic::question(s, action, a) };
     match name {
-        "pdf" | "freeze" | "lookup" => return Ok(None),
+        "pdf" | "freeze" | "lookup" | "chartsheet" | "chartstyle" | "chartcolor" => return Ok(None),
+        "pivotfield" => return object::field_question(s, a),
         "shrink" => return file::shrink_question(s, a),
         _ => {}
     }
     let d = data::read(s)?;
     match name {
         "sort" => Ok(arrange::sort_question(&d, a)),
+        "find" => Ok(find::question(&d, a)),
         "filter" => arrange::filter_question(s, &d, a),
         "pivot" | "summary" | "subtotals" => present::pivot_question(&d, a),
         "colors" => Ok(present::colors_question(&d, a)),
@@ -150,6 +154,10 @@ fn built(s: &mut Session, name: &str, a: &Answers) -> Result<Vec<Proposal>, L> {
         "pdf" => return file::pdf(s),
         "freeze" => return arrange::freeze(s),
         "shrink" => return file::shrink(s, a),
+        "chartsheet" => return object::chart_to_new_sheet(s),
+        "chartstyle" => return object::next_style(s, a),
+        "chartcolor" => return object::next_colors(s, a),
+        "pivotfield" => return object::add_field(s, a),
         "lookup" => {
             let payload = json!({"dialog": "insertFunction", "params": {}, "done_ar": "فتحت لك نافذة الدوال.", "done_en": "Opened the function window.", "undoable": false});
             let how = L::new("اختر XLOOKUP: القيمة، ثم عمود البحث، ثم عمود النتيجة", "Pick XLOOKUP: the value, the lookup column, then the result column");
@@ -160,6 +168,7 @@ fn built(s: &mut Session, name: &str, a: &Answers) -> Result<Vec<Proposal>, L> {
     let d = data::read(s)?;
     match name {
         "sort" => arrange::sort(s, &d, a),
+        "find" => find::proposals(s, &d, a),
         "filter" => arrange::filter(s, &d, a),
         "dedupe" => arrange::dedupe(s, &d, a),
         "table" => present::table(s, &d),
@@ -204,7 +213,7 @@ pub(super) fn proposals(s: &mut Session, action: &ActionDef, a: &Answers) -> Res
 pub(super) fn lead(s: &Session, action: &ActionDef, a: &Answers) -> Option<L> {
     if let Some((count, _)) = text_numbers(s, action) {
         return Some(L::new(
-            format!("انتبه: {count} رقم مكتوب كنص ولن يُحسب. كيف تبغاه؟"),
+            format!("انتبه: {count} رقم مكتوب كنص ولن يحسب. كيف تبغاه؟"),
             format!("Note: {count} numbers are typed as text and won't be counted. How do you want it?"),
         ));
     }

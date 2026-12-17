@@ -84,7 +84,7 @@ pub(super) fn chart(s: &mut Session, d: &Data, a: &Answers) -> Result<Vec<Propos
                 },
                 preview: sample(s, d.range),
                 steps,
-                done: L::new("أُضيف المخطط.", "Chart added."),
+                done: L::new("أضيف المخطط.", "Chart added."),
             }
             .proposal())
         })

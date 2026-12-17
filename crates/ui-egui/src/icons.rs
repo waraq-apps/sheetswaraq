@@ -144,6 +144,14 @@ pub enum Icon {
     Share,
     Search,
     Settings,
+    /// The account: head and shoulders.
+    Person,
+    /// The licence: a key.
+    Key,
+    /// The keyboard shortcuts: a keyboard.
+    Keyboard,
+    /// The update control: two arrows chasing each other.
+    Update,
     /// Light/dark appearance: a circle, its right half filled.
     Appearance,
     Sheet,
@@ -751,8 +759,50 @@ fn paint_with(p: &Painter, rect: Rect, icon: Icon, c: Color32, pal: &Palette) {
             g.line(&[(5.5, 5.0), (8.0, 2.5), (10.5, 5.0)], c, 1.2);
         }
         Icon::Settings => {
-            g.circle(8.0, 8.0, 5.0, None, Some(c));
-            g.circle(8.0, 8.0, 2.0, Some(c), None);
+            // A gear: eight teeth round a ring with a hole.
+            let mut pts: Vec<(f32, f32)> = Vec::new();
+            for i in 0..8 {
+                let mid = std::f32::consts::TAU * i as f32 / 8.0;
+                for (da, r) in [(-0.32, 4.6), (-0.20, 7.2), (0.20, 7.2), (0.32, 4.6)] {
+                    pts.push((8.0 + r * (mid + da).cos(), 8.0 + r * (mid + da).sin()));
+                }
+            }
+            g.poly(&pts, pal.cat(Cat::Slate));
+            g.circle(8.0, 8.0, 2.7, Some(paper), Some(c));
+        }
+        Icon::Person => {
+            g.poly(&[(2.5, 14.5), (3.0, 11.5), (5.0, 9.5), (11.0, 9.5), (13.0, 11.5), (13.5, 14.5)], blue);
+            g.circle(8.0, 5.0, 3.0, Some(blue), Some(c));
+        }
+        Icon::Key => {
+            g.line(&[(8.0, 8.0), (14.0, 8.0)], c, 1.6);
+            g.line(&[(12.0, 8.0), (12.0, 10.5)], c, 1.4);
+            g.line(&[(14.0, 8.0), (14.0, 10.0)], c, 1.4);
+            g.circle(5.0, 8.0, 3.4, Some(yellow), Some(c));
+            g.circle(4.2, 7.2, 1.0, Some(paper), None);
+        }
+        Icon::Keyboard => {
+            g.rect(1.5, 3.5, 13.0, 9.0, Some(paper), Some(c));
+            for y in [5.5, 8.0] {
+                for x in [3.5, 6.0, 8.5, 11.0] {
+                    g.rect(x, y, 1.6, 1.4, Some(light), None);
+                }
+            }
+            g.rect(4.5, 10.2, 7.0, 1.2, Some(light), None);
+        }
+        Icon::Update => {
+            for (start, end) in [(0.2_f32, 2.7_f32), (std::f32::consts::PI + 0.2, std::f32::consts::PI + 2.7)] {
+                let arc: Vec<(f32, f32)> = (0..=10)
+                    .map(|i| {
+                        let a = start + (end - start) * i as f32 / 10.0;
+                        (8.0 + 5.0 * a.cos(), 8.0 + 5.0 * a.sin())
+                    })
+                    .collect();
+                g.line(&arc, c, 1.6);
+                let (x, y) = (8.0 + 5.0 * end.cos(), 8.0 + 5.0 * end.sin());
+                let (dx, dy) = (-end.sin(), end.cos());
+                g.poly(&[(x + dx * 2.2, y + dy * 2.2), (x - dy * 2.0, y + dx * 2.0), (x + dy * 2.0, y - dx * 2.0)], c);
+            }
         }
         Icon::Appearance => {
             g.circle(8.0, 8.0, 5.5, None, Some(c));

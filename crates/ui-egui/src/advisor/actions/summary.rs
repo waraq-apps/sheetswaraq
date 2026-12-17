@@ -125,7 +125,7 @@ pub(super) fn proposals(s: &Session, d: &Data, a: &Answers, name: &str) -> Resul
     let table = (
         L::new("جدول ملخّص في ورقة جديدة", "A summary table on a new sheet"),
         pivot,
-        L::new("أُنشئ الملخص في ورقة جديدة.", "Summary created on a new sheet."),
+        L::new("أنشئ الملخص في ورقة جديدة.", "Summary created on a new sheet."),
     );
     let chart = (
         L::new("جدول + رسم أعمدة", "Table and column chart"),
@@ -149,7 +149,7 @@ pub(super) fn proposals(s: &Session, d: &Data, a: &Answers, name: &str) -> Resul
         for (func, ar, en) in [("average", "متوسط", "Average"), ("count", "عدد", "Count")] {
             let steps = vec![step("insert.pivotTable", pivot_steps(d, group, value, func))];
             let title = L::new(format!("{ar} «{}» لكل «{}»", v.ar, g.ar), format!("{en} of “{}” per “{}”", v.en, g.en));
-            match card(title, steps, L::new("أُنشئ الملخص في ورقة جديدة.", "Summary created on a new sheet.")) {
+            match card(title, steps, L::new("أنشئ الملخص في ورقة جديدة.", "Summary created on a new sheet.")) {
                 Ok(p) => out.push(p),
                 Err(e) => why = Some(e),
             }

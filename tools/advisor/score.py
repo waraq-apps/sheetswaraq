@@ -10,7 +10,7 @@ CAT = J("crates/ui-egui/src/advisor/sheets.json")
 LEX = J("crates/waraq-advisor/src/lexicon.json")
 
 MARKS = [(0x610, 0x61A), (0x64B, 0x65F), (0x670, 0x670), (0x6D6, 0x6ED), (0x640, 0x640)]
-SHAPES = dict(zip("أإآٱىئیةؤک", "ااااييي" "هوك"))
+SHAPES = dict(zip("أإآٱىئیةؤکگچپڤ", "ااااييي" "هوككجبف"))
 
 
 def fold(text):

@@ -2,13 +2,17 @@
 //! the advisor's question, option cards, «نفّذ» and «معاينة», suggestion chips, the sentence box
 //! and the offline badge. The host puts it in a side panel at the start of the reading direction.
 
+use std::time::Duration;
+
+use egui::text::{CCursor, CCursorRange};
 use egui::{
-    Align, Align2, Button, Color32, Context, CornerRadius, Frame, Id, Key, Layout, Margin, Order, Rect, RichText, ScrollArea, Sense, Stroke,
+    Align, Align2, Button, Color32, Context, CornerRadius, Frame, Id, Key, Label, Layout, Margin, Modifiers, Order, Rect, RichText, ScrollArea, Sense, Stroke,
     TextEdit, Ui, pos2, vec2,
 };
 
-use crate::flow::{Advisor, Host, Proposal, Stage, Table};
+use crate::flow::{Advisor, Host, INTRO_SEEN, Proposal, Stage};
 use crate::matcher::{ActionDef, Match};
+use crate::suggest::Section;
 use crate::text::{L, Lang};
 
 /// The Waraq tokens the panel uses (`tokens.json`, `color.light` and `color.dark`).
@@ -82,11 +86,16 @@ enum Act {
     Suggest(&'static ActionDef),
     Answer(serde_json::Value),
     Typed,
-    Select(usize),
-    Preview,
-    Apply,
+    Choose(usize),
+    Swap(usize),
     Undo,
+    UndoTo(usize),
     Back,
+    Gallery,
+    Tool(String),
+    Example(String),
+    Intro,
+    Hint(usize),
 }
 
 struct Look<'a> {
@@ -167,6 +176,8 @@ pub fn panel(ui: &mut Ui, advisor: &mut Advisor, host: &mut dyn Host, lang: Lang
     let look = Look { lang, style };
     let mut events = Events::default();
     let mut act = None;
+    let intro = !host.memory().contains_key(INTRO_SEEN);
+    let done = host.history();
     ui.with_layout(look.column(), |ui| {
         header(ui, &look, shortcut, &mut events);
         ui.separator();
@@ -174,8 +185,15 @@ pub fn panel(ui: &mut Ui, advisor: &mut Advisor, host: &mut dyn Host, lang: Lang
             ui.with_layout(look.column(), |ui| foot(ui, &look, advisor, host, focus, &mut act));
         });
         egui::CentralPanel::default().frame(Frame::NONE).show(ui, |ui| {
+            // The suggestion list can take the whole panel: no conversation rather than a sliver behind the box.
+            if ui.available_height() < 64.0 {
+                return;
+            }
             ScrollArea::vertical().auto_shrink([false, false]).show(ui, |ui| {
-                ui.with_layout(look.column(), |ui| conversation(ui, &look, advisor, &mut act));
+                ui.with_layout(look.column(), |ui| {
+                    conversation(ui, &look, advisor, intro, &mut act);
+                    history(ui, &look, &done, &mut act);
+                });
             });
         });
     });
@@ -185,11 +203,16 @@ pub fn panel(ui: &mut Ui, advisor: &mut Advisor, host: &mut dyn Host, lang: Lang
         Some(Act::Suggest(a)) => advisor.suggest(a, host),
         Some(Act::Answer(v)) => advisor.answer(v, host),
         Some(Act::Typed) => advisor.answer_typed(host),
-        Some(Act::Select(i)) => advisor.select(i),
-        Some(Act::Preview) => advisor.toggle_preview(),
-        Some(Act::Apply) => advisor.apply(host),
+        Some(Act::Choose(i)) => advisor.choose(i, host),
+        Some(Act::Swap(i)) => advisor.swap(i, host),
+        Some(Act::UndoTo(i)) => advisor.undo_to(i, host),
         Some(Act::Undo) => advisor.undo(host),
         Some(Act::Back) => advisor.back(),
+        Some(Act::Gallery) => advisor.show_gallery(host),
+        Some(Act::Tool(id)) => advisor.open_tool(&id, host),
+        Some(Act::Example(sentence)) => advisor.ask(&sentence, host),
+        Some(Act::Intro) => host.remember(INTRO_SEEN),
+        Some(Act::Hint(at)) => advisor.take_hint(at, host),
         None => {}
     }
     events
@@ -212,33 +235,65 @@ fn header(ui: &mut Ui, look: &Look<'_>, shortcut: &str, events: &mut Events) {
 
 /// Suggestion chips, the sentence box and the offline badge.
 fn foot(ui: &mut Ui, look: &Look<'_>, advisor: &mut Advisor, host: &mut dyn Host, focus: bool, act: &mut Option<Act>) {
-    let catalogue = host.catalogue();
-    ui.add_space(6.0);
-    if let Stage::Options { proposals, selected, .. } = &advisor.stage {
-        run_buttons(ui, look, proposals.get(*selected).is_some_and(|p| p.preview.is_some()), act);
+    // After a result the chips are what follows it, until the selection moves on.
+    let (followed, chips) = match &advisor.stage {
+        Stage::Done { undone: false, next, context, .. } if !next.is_empty() && *context == host.context() => (true, next.clone()),
+        _ => (false, host.suggestions()),
+    };
+    let id = Id::new("waraq_advisor_input");
+    let now = ui.input(|i| i.time);
+    let index = host.index();
+    if let Some(wait) = advisor.typing.follow(&advisor.input, now, index) {
+        ui.ctx().request_repaint_after(Duration::from_secs_f64(wait));
     }
-    // While cards are on offer the room is theirs: all three stay in sight.
-    if !matches!(advisor.stage, Stage::Options { .. }) {
+    // Keys for the list are taken before the box sees them.
+    let listing = !advisor.typing.hints.is_empty();
+    if listing && ui.memory(|m| m.has_focus(id)) {
+        let pressed = |ui: &mut Ui, key| ui.input_mut(|i| i.consume_key(Modifiers::NONE, key));
+        if pressed(ui, Key::ArrowDown) {
+            advisor.typing.step(true);
+        }
+        if pressed(ui, Key::ArrowUp) {
+            advisor.typing.step(false);
+        }
+        if pressed(ui, Key::Tab)
+            && let Some(hint) = advisor.typing.hints.get(advisor.typing.picked.unwrap_or(0))
+        {
+            advisor.input = hint.name.get(look.lang).to_string();
+            if let Some(mut state) = TextEdit::load_state(ui.ctx(), id) {
+                let end = CCursor::new(advisor.input.chars().count());
+                state.cursor.set_char_range(Some(CCursorRange::one(end)));
+                state.store(ui.ctx(), id);
+            }
+            ui.ctx().request_repaint();
+        }
+    }
+    if listing && ui.input(|i| i.key_pressed(Key::Escape)) {
+        advisor.typing.close();
+    }
+    ui.add_space(6.0);
+    // While a question is open its answers are the only choices, and while a list is shown it is.
+    if !matches!(advisor.stage, Stage::Ask { .. }) && advisor.typing.hints.is_empty() {
+        if followed {
+            ui.label(RichText::new(look.t("وبعدها؟", "What next?")).size(12.0).color(look.style.mute));
+        }
         one_line(ui, look.row().with_main_wrap(true), |ui| {
-            for id in ["chart_create", "remove_duplicates", "sort_by_date", "summary_by_group"] {
-                if let Some(action) = catalogue.get(id) {
-                    let chip = Button::new(RichText::new(action.name(look.lang)).size(12.0).color(look.style.ink))
-                        .fill(look.style.panel)
-                        .stroke(Stroke::new(1.0, look.style.line))
-                        .corner_radius(12);
-                    if ui.add(chip).clicked() {
-                        *act = Some(Act::Suggest(action));
-                    }
-                }
+            for action in chips {
+                chip(ui, look, action, act);
             }
         });
+        let gallery = Button::new(RichText::new(look.t("ماذا أستطيع أن أفعل؟", "What can you do?")).color(look.style.blue)).frame(false);
+        if ui.add(gallery).clicked() {
+            *act = Some(Act::Gallery);
+        }
         ui.add_space(6.0);
     }
     Frame::NONE.stroke(Stroke::new(1.0, look.style.line)).corner_radius(8).inner_margin(Margin::symmetric(8, 4)).show(ui, |ui| {
         ui.allocate_ui_with_layout(vec2(ui.available_width(), 28.0), look.end(), |ui| {
             let send = ui.add(Button::new(RichText::new(look.t("إرسال", "Send")).color(look.style.blue)).frame(false));
             let box_ = TextEdit::singleline(&mut advisor.input)
-                .id_salt("waraq_advisor_input")
+                .id(id)
+                .lock_focus(!advisor.typing.hints.is_empty())
                 .hint_text(look.t("اكتب ما تريد…", "Type what you want…"))
                 .frame(Frame::NONE)
                 .align(look.text_align())
@@ -247,17 +302,64 @@ fn foot(ui: &mut Ui, look: &Look<'_>, advisor: &mut Advisor, host: &mut dyn Host
             if focus {
                 typed.request_focus();
             }
-            if send.clicked() || (typed.lost_focus() && ui.input(|i| i.key_pressed(Key::Enter))) {
+            if typed.changed() {
+                ui.ctx().request_repaint();
+            }
+            let entered = typed.lost_focus() && ui.input(|i| i.key_pressed(Key::Enter));
+            if let Some(at) = advisor.typing.picked.filter(|_| entered) {
+                *act = Some(Act::Hint(at));
+            } else if send.clicked() || entered {
                 *act = Some(Act::Submit);
             }
         });
     });
+    if !advisor.typing.hints.is_empty() {
+        // On a small window the list scrolls; the arrows bring their line into view.
+        let most = (ui.ctx().content_rect().height() - 320.0).max(120.0);
+        ScrollArea::vertical().id_salt("waraq_advisor_hints").max_height(most).show(ui, |ui| hints(ui, look, advisor, act));
+    }
     ui.add_space(4.0);
     one_line(ui, look.row(), |ui| {
         let (dot, _) = ui.allocate_exact_size(vec2(8.0, 8.0), Sense::hover());
         ui.painter().circle_filled(dot.center(), 4.0, look.style.success);
         ui.label(RichText::new(look.t("يعمل بدون إنترنت", "Works offline")).size(11.0).color(look.style.mute));
     });
+}
+
+/// The list under the box: tools, actions and what goes with them.
+fn hints(ui: &mut Ui, look: &Look<'_>, advisor: &Advisor, act: &mut Option<Act>) {
+    let mut section = None;
+    for (at, hint) in advisor.typing.hints.iter().enumerate() {
+        if section != Some(hint.section) {
+            section = Some(hint.section);
+            let title = match hint.section {
+                Section::Tools => look.t("أدوات", "Tools"),
+                Section::Actions => look.t("إجراءات", "Actions"),
+                Section::Related => look.t("مرتبط", "Related"),
+            };
+            ui.add_space(4.0);
+            ui.label(RichText::new(title).size(11.0).strong().color(look.style.mute));
+        }
+        let picked = advisor.typing.picked == Some(at);
+        let fill = if picked { look.style.blue_soft } else { look.style.panel };
+        let row = Frame::NONE.fill(fill).corner_radius(6).inner_margin(Margin::symmetric(8, 2)).show(ui, |ui| {
+            ui.set_width(ui.available_width());
+            ui.spacing_mut().item_spacing.y = 0.0;
+            ui.with_layout(look.column(), |ui| {
+                let name = RichText::new(hint.name.get(look.lang)).size(12.5).color(look.style.ink);
+                ui.add(Label::new(name).truncate().selectable(false));
+                let place = RichText::new(hint.place.get(look.lang)).size(10.0).color(look.style.mute);
+                ui.add(Label::new(place).truncate().selectable(false));
+            });
+        });
+        if picked {
+            row.response.scroll_to_me(None);
+        }
+        if row.response.interact(Sense::click()).clicked() {
+            *act = Some(Act::Hint(at));
+        }
+        ui.add_space(2.0);
+    }
 }
 
 /// One line of widgets. A sideways layout given the whole height would centre itself in it, so the
@@ -267,19 +369,36 @@ fn one_line(ui: &mut Ui, layout: Layout, add: impl FnOnce(&mut Ui)) {
     ui.allocate_ui_with_layout(size, layout, add);
 }
 
-/// «نفّذ» and «معاينة» for the chosen card.
-fn run_buttons(ui: &mut Ui, look: &Look<'_>, can_preview: bool, act: &mut Option<Act>) {
-    let run = Button::new(RichText::new(look.t("نفّذ", "Apply")).size(15.0).color(look.style.blue_ink)).fill(look.style.blue).corner_radius(8);
-    if ui.add_sized([ui.available_width(), 34.0], run).clicked() {
-        *act = Some(Act::Apply);
+fn chip(ui: &mut Ui, look: &Look<'_>, action: &'static ActionDef, act: &mut Option<Act>) {
+    let button = Button::new(RichText::new(action.name(look.lang)).size(12.0).color(look.style.ink))
+        .fill(look.style.panel)
+        .stroke(Stroke::new(1.0, look.style.line))
+        .corner_radius(12);
+    if ui.add(button).clicked() {
+        *act = Some(Act::Suggest(action));
     }
-    if can_preview {
-        let link = Button::new(RichText::new(look.t("معاينة", "Preview")).color(look.style.blue)).frame(false);
-        if ui.add_sized([ui.available_width(), 24.0], link).clicked() {
-            *act = Some(Act::Preview);
-        }
-    }
-    ui.add_space(4.0);
+}
+
+/// Shown until the user has done anything with the advisor once.
+fn introduction(ui: &mut Ui, look: &Look<'_>, act: &mut Option<Act>) {
+    Frame::NONE.fill(look.style.blue_soft).corner_radius(10).inner_margin(Margin::same(10)).show(ui, |ui| {
+        ui.with_layout(look.column(), |ui| {
+            let text = look.t(
+                "قل لي وش تبغى بكلامك، وأنفّذه على طول، وأي شيء سوّيته ترجعه بضغطة «تراجع» أو Ctrl+Z.",
+                "Say what you want in your own words and it is done at once. Whatever I did, Undo or Ctrl+Z takes it back.",
+            );
+            ui.label(RichText::new(text).color(look.style.ink));
+            ui.add_space(6.0);
+            let show = Button::new(RichText::new(look.t("ورني أمثلة", "Show me examples")).color(look.style.blue_ink)).fill(look.style.blue).corner_radius(6);
+            if ui.add(show).clicked() {
+                *act = Some(Act::Gallery);
+            }
+            if ui.add(Button::new(RichText::new(look.t("فهمت", "Got it")).color(look.style.blue)).frame(false)).clicked() {
+                *act = Some(Act::Intro);
+            }
+        });
+    });
+    ui.add_space(10.0);
 }
 
 /// What the advisor says.
@@ -291,7 +410,11 @@ fn says(ui: &mut Ui, look: &Look<'_>, text: &str) {
     ui.add_space(6.0);
 }
 
-fn conversation(ui: &mut Ui, look: &Look<'_>, advisor: &mut Advisor, act: &mut Option<Act>) {
+fn conversation(ui: &mut Ui, look: &Look<'_>, advisor: &mut Advisor, intro: bool, act: &mut Option<Act>) {
+    if intro && matches!(advisor.stage, Stage::Idle) && advisor.asked.is_empty() {
+        ui.add_space(6.0);
+        introduction(ui, look, act);
+    }
     if !advisor.asked.is_empty() {
         ui.add_space(6.0);
         Frame::NONE.fill(look.style.blue_soft).corner_radius(10).inner_margin(Margin::symmetric(10, 6)).show(ui, |ui| {
@@ -337,16 +460,13 @@ fn conversation(ui: &mut Ui, look: &Look<'_>, advisor: &mut Advisor, act: &mut O
                 }
             }
         }
-        Stage::Options { action, proposals, selected, preview, lead } => {
-            says(ui, look, lead.as_ref().map_or_else(|| look.t("كيف تبغاه؟", "How do you want it?"), |l| l.get(look.lang)));
+        Stage::Options { action, proposals, lead } => {
+            says(ui, look, lead.as_ref().map_or_else(|| look.t("أي واحد؟", "Which one?"), |l| l.get(look.lang)));
             ui.label(RichText::new(action.name(look.lang)).size(12.0).color(look.style.mute));
-            for (i, p) in proposals.iter().enumerate() {
-                if card(ui, look, i, p, i == *selected) {
-                    *act = Some(Act::Select(i));
+            for (i, proposal) in proposals.iter().enumerate() {
+                if card(ui, look, i, proposal) {
+                    *act = Some(Act::Choose(i));
                 }
-            }
-            if *preview && let Some(table) = proposals.get(*selected).and_then(|p| p.preview.as_ref()) {
-                preview_table(ui, look, table);
             }
         }
         Stage::Guide { action, lines, near } => {
@@ -369,19 +489,103 @@ fn conversation(ui: &mut Ui, look: &Look<'_>, advisor: &mut Advisor, act: &mut O
                 offers(ui, look, near, act);
             }
         }
-        Stage::Done { applied, undone } => {
+        Stage::Explain { action, lines } => {
+            says(ui, look, action.name(look.lang));
+            for line in lines {
+                one_line(ui, look.row().with_main_wrap(true), |ui| {
+                    ui.label(RichText::new(line.get(look.lang)).color(look.style.ink));
+                });
+                ui.add_space(4.0);
+            }
+        }
+        Stage::Tool(found) => {
+            if let Some(tool) = &found.opened {
+                says(ui, look, &format!("{}: {}", tool.name.get(look.lang), tool.path.get(look.lang)));
+                if let Some(note) = &found.note {
+                    ui.label(RichText::new(note.get(look.lang)).size(12.0).color(look.style.mute));
+                }
+                if wide(ui, look.style, look.t("ورّني مرة ثانية", "Show me again")).clicked() {
+                    *act = Some(Act::Tool(tool.id.clone()));
+                }
+            }
+            if !found.others.is_empty() {
+                if found.opened.is_some() {
+                    ui.add_space(8.0);
+                    ui.label(RichText::new(look.t("أو تقصد:", "Or did you mean:")).size(12.0).color(look.style.mute));
+                } else {
+                    says(ui, look, look.t("هل تقصد…؟", "Did you mean…?"));
+                }
+                for tool in &found.others {
+                    if wide(ui, look.style, tool.name.get(look.lang)).on_hover_text(tool.path.get(look.lang)).clicked() {
+                        *act = Some(Act::Tool(tool.id.clone()));
+                    }
+                }
+            }
+        }
+        Stage::Gallery(groups) => {
+            says(ui, look, look.t("اضغط أي مثال لأجربه لك، أو اكتب بكلامك:", "Press any example, or type your own words:"));
+            for (group, sentences) in groups {
+                ui.add_space(6.0);
+                ui.label(RichText::new(group.get(look.lang)).strong().color(look.style.ink));
+                for sentence in sentences {
+                    if wide(ui, look.style, sentence.get(look.lang)).clicked() {
+                        *act = Some(Act::Example(sentence.get(look.lang).to_string()));
+                    }
+                }
+            }
+        }
+        Stage::Done { proposals, selected, applied, undone, lead, .. } => {
+            if let Some(lead) = lead {
+                says(ui, look, lead.get(look.lang));
+            }
             if *undone {
                 says(ui, look, look.t("رجّعت التغيير.", "The change was undone."));
             } else {
                 says(ui, look, applied.summary.get(look.lang));
-                if applied.undoable && ui.button(look.t("تراجع", "Undo")).clicked() {
-                    *act = Some(Act::Undo);
+                if applied.undoable {
+                    let undo = Button::new(RichText::new(look.t("تراجع", "Undo")).size(15.0).color(look.style.blue_ink)).fill(look.style.blue).corner_radius(8);
+                    if ui.add_sized([ui.available_width(), 32.0], undo).clicked() {
+                        *act = Some(Act::Undo);
+                    }
                 }
             }
-            if ui.button(look.t("طلب جديد", "New request")).clicked() {
-                *act = Some(Act::Back);
+            if proposals.len() > 1 && (applied.undoable || *undone) {
+                ui.add_space(8.0);
+                ui.label(RichText::new(look.t("أو بدلها:", "Or instead:")).size(12.0).color(look.style.mute));
+                for (i, proposal) in proposals.iter().enumerate() {
+                    if i != *selected && wide(ui, look.style, proposal.title.get(look.lang)).on_hover_text(proposal.estimate.get(look.lang)).clicked() {
+                        *act = Some(Act::Swap(i));
+                    }
+                }
             }
         }
+    }
+}
+
+/// «آخر ما نفّذه المستشار»: the latest ten, each with its own «تراجع».
+fn history(ui: &mut Ui, look: &Look<'_>, done: &[L], act: &mut Option<Act>) {
+    if done.is_empty() {
+        return;
+    }
+    ui.add_space(14.0);
+    ui.separator();
+    ui.label(RichText::new(look.t("آخر ما نفّذه المستشار", "Done by the Advisor")).strong().color(look.style.ink));
+    if done.len() > 1 {
+        let note = look.t("التراجع عن قديم يلغي كل ما بعده، ومنه تعديلاتك.", "Undoing an older one also undoes everything after it, your edits included.");
+        ui.label(RichText::new(note).size(11.0).color(look.style.mute));
+    }
+    for (i, what) in done.iter().enumerate() {
+        ui.allocate_ui_with_layout(vec2(ui.available_width(), 22.0), look.row(), |ui| {
+            let link = Button::new(RichText::new(look.t("تراجع", "Undo")).size(12.0).color(look.style.blue)).frame(false);
+            ui.with_layout(look.end(), |ui| {
+                if ui.add(link).clicked() {
+                    *act = Some(Act::UndoTo(i));
+                }
+                ui.with_layout(look.row(), |ui| {
+                    ui.add(egui::Label::new(RichText::new(what.get(look.lang)).size(12.0).color(look.style.ink)).truncate());
+                });
+            });
+        });
     }
 }
 
@@ -393,53 +597,19 @@ fn offers(ui: &mut Ui, look: &Look<'_>, matches: &[Match], act: &mut Option<Act>
     }
 }
 
-/// One option: a radio, its title and a line of what it gives. Returns whether it was clicked.
-fn card(ui: &mut Ui, look: &Look<'_>, index: usize, p: &Proposal, selected: bool) -> bool {
+/// One of several exports: its title and a line of what it gives. Returns whether it was clicked.
+fn card(ui: &mut Ui, look: &Look<'_>, index: usize, p: &Proposal) -> bool {
     let style = look.style;
-    let frame = Frame::NONE
-        .stroke(Stroke::new(if selected { 1.5 } else { 1.0 }, if selected { style.blue } else { style.line }))
-        .fill(if selected { style.blue_soft } else { style.panel })
-        .corner_radius(CornerRadius::same(8))
-        .inner_margin(Margin::same(10));
+    let frame = Frame::NONE.stroke(Stroke::new(1.0, style.line)).fill(style.panel).corner_radius(CornerRadius::same(8)).inner_margin(Margin::same(10));
     let shown = frame.show(ui, |ui| {
         ui.set_min_width(ui.available_width());
         ui.with_layout(look.column(), |ui| {
-            one_line(ui, look.row(), |ui| {
-                let (dot, _) = ui.allocate_exact_size(vec2(14.0, 14.0), Sense::hover());
-                ui.painter().circle_stroke(dot.center(), 6.0, Stroke::new(1.5, if selected { style.blue } else { style.mute }));
-                if selected {
-                    ui.painter().circle_filled(dot.center(), 3.0, style.blue);
-                }
-                ui.label(RichText::new(p.title.get(look.lang)).strong().color(style.ink));
-            });
+            ui.label(RichText::new(p.title.get(look.lang)).strong().color(style.ink));
             ui.add(egui::Label::new(RichText::new(p.estimate.get(look.lang)).size(12.0).color(style.mute)).truncate());
         });
     });
     ui.add_space(6.0);
     ui.interact(shown.response.rect, Id::new(("waraq_advisor_card", index)), Sense::click()).clicked()
-}
-
-fn preview_table(ui: &mut Ui, look: &Look<'_>, table: &Table) {
-    ScrollArea::horizontal().id_salt("waraq_advisor_preview_scroll").show(ui, |ui| {
-        egui::Grid::new("waraq_advisor_preview").striped(true).show(ui, |ui| {
-            let cells = |ui: &mut Ui, cells: &[String], head: bool| {
-                // A grid fills left to right; Arabic reads the first column on the right.
-                let ordered: Vec<&String> = if look.lang == Lang::Ar { cells.iter().rev().collect() } else { cells.iter().collect() };
-                for cell in ordered {
-                    let text = RichText::new(cell).size(11.0).color(look.style.ink);
-                    ui.label(if head { text.strong() } else { text });
-                }
-                ui.end_row();
-            };
-            if !table.header.is_empty() {
-                cells(ui, &table.header, true);
-            }
-            for r in &table.rows {
-                cells(ui, r, false);
-            }
-        });
-    });
-    ui.add_space(6.0);
 }
 
 fn wide(ui: &mut Ui, style: &Style, label: &str) -> egui::Response {
@@ -449,7 +619,7 @@ fn wide(ui: &mut Ui, style: &Style, label: &str) -> egui::Response {
 
 /// «تم — تراجع» over the sheet after a change. `over` is the sheet's area.
 pub fn toast(ctx: &Context, over: Rect, advisor: &mut Advisor, host: &mut dyn Host, lang: Lang, style: &Style) {
-    if !matches!(&advisor.stage, Stage::Done { applied, undone: false } if applied.undoable) {
+    if !matches!(&advisor.stage, Stage::Done { applied, undone: false, .. } if applied.undoable) {
         return;
     }
     let look = Look { lang, style };

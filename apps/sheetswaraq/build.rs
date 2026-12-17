@@ -55,7 +55,7 @@ fn main() {
         .set("ProductName", if nightly { "SheetsWaraq Nightly" } else { "SheetsWaraq" })
         .set("FileDescription", if nightly { "SheetsWaraq Nightly spreadsheet" } else { "SheetsWaraq spreadsheet" })
         .set("CompanyName", "Waraq")
-        .set("LegalCopyright", "Copyright (c) 2026 Waraq. MIT OR Apache-2.0; see the licenses folder.")
+        .set("LegalCopyright", "Copyright (c) 2026 Waraq Software. MIT OR Apache-2.0; see the licenses folder.")
         .set("OriginalFilename", "sheetswaraq.exe")
         .set("InternalName", "sheetswaraq");
     if nightly {

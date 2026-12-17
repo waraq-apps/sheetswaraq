@@ -73,7 +73,7 @@ jobs:
           WARAQ_FONTS_REQUIRED: "1"
         run: |
           cargo nextest run --no-fail-fast -p waraq-advisor --success-output immediate-final
-          cargo nextest run --no-fail-fast -p sheetswaraq-ui-egui advisor
+          cargo nextest run --no-fail-fast -p sheetswaraq-ui-egui advisor --success-output immediate-final
       - name: Advisor screenshots
         if: ${{ !cancelled() }}
         env:

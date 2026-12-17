@@ -19,7 +19,7 @@ fmt("currency_kwd", "دينار كويتي", "Kuwaiti dinar format", "بالدي
 fmt("currency_aed", "درهم إماراتي", "UAE dirham format", "بالدرهم الإماراتي", "dirham format", '#,##0.00 "د.إ"')
 fmt("accounting_format", "تنسيق محاسبي", "Accounting format", "تنسيق محاسبي|السالب بين قوسين محاسبة", "accounting format", '#,##0.00;(#,##0.00);"-"')
 fmt("thousands_separator", "فواصل الآلاف", "Thousands separator", "فواصل الآلاف|حط الفاصلة بين الآلاف", "thousands separator|comma style", "#,##0")
-fmt("two_decimals", "خانتين عشريتين", "Two decimals", "رقمين بعد الفاصلة|خانتين عشريتين", "two decimal places", "0.00")
+fmt("two_decimals", "خانتين عشريتين", "Two decimals", "حول لأرقام بفاصلة وخانتين|أرقام بفاصلة وخانتين|رقمين بعد الفاصلة|خانتين عشريتين", "two decimal places", "0.00")
 fmt("no_decimals", "بدون كسور عشرية", "No decimals", "بدون فاصلة عشرية|شيل الأرقام بعد الفاصلة من العرض", "no decimals|hide decimals", "0")
 fmt("percent_format", "تنسيق نسبة مئوية", "Percent format", "حولها نسبة|تنسيق بالمية|علامة %", "percent format|percentage style|show as percentage|as a percentage", "0.00%")
 fmt("thousands_k", "عرض بالآلاف (K)", "Show in thousands", "اعرض بالألف|اختصر الأرقام الكبيرة|بالكي", "show in thousands|k format", '#,##0.0,"K"')
@@ -165,7 +165,7 @@ cf("color_top10", "تظليل أعلى 10", "Highlight top 10", "ظلل أعلى
 cf("color_bottom10", "تظليل أقل 10", "Highlight bottom 10", "ظلل أقل 10|لون أصغر القيم|أسوأ عشرة", "bottom 10 highlight|highlight smallest",
    {"type": "top10", "rank": 10, "bottom": True, "preset": "lightRedFillDarkRedText"})
 cf("color_top_percent", "تظليل أعلى 10 بالمية", "Highlight top 10 percent", "أعلى عشرة بالمية", "top ten percent", {"type": "top10", "rank": 10, "percent": True, "preset": "greenFillDarkGreenText"})
-cf("color_above_average", "تظليل فوق المتوسط", "Highlight above average", "لون فوق المتوسط|أعلى من المعدل ظلله", "highlight above average", {"type": "aboveAverage", "preset": "greenFillDarkGreenText"})
+cf("color_above_average", "تظليل فوق المتوسط", "Highlight above average", "لون القيم العالية|ظلل القيم العالية|لون فوق المتوسط|أعلى من المعدل ظلله", "highlight above average", {"type": "aboveAverage", "preset": "greenFillDarkGreenText"})
 cf("color_below_average", "تظليل تحت المتوسط", "Highlight below average", "لون تحت المتوسط", "highlight below average", {"type": "aboveAverage", "below": True, "preset": "lightRedFillDarkRedText"})
 cf("color_scale", "تدرّج ألوان", "Colour scale", "تدرج ألوان|خريطة حرارية|ألوان حسب الحجم", "color scale|heat map", {"type": "colorScale", "colors": ["#F8696B", "#FFEB84", "#63BE7B"]})
 cf("data_bars", "أشرطة البيانات", "Data bars", "شريط بيانات|أعمدة داخل الخلايا|أشرطة تقدم", "data bars|progress bars", {"type": "dataBar", "color": "#63BE7B"})

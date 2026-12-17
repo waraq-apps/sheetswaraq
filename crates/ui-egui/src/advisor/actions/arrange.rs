@@ -173,7 +173,7 @@ pub(super) fn dedupe(s: &Session, d: &Data, a: &Answers) -> Result<Vec<Proposal>
                 estimate: L::new(format!("يحذف {removed} صف ويبقى {remaining}"), format!("Removes {removed} rows, keeps {remaining}")),
                 preview: sample(&after, d.range),
                 steps,
-                done: L::new(format!("حُذف {removed} صف مكرر."), format!("Removed {removed} duplicate rows.")),
+                done: L::new(format!("حذف {removed} صف مكرر."), format!("Removed {removed} duplicate rows.")),
             }
             .proposal(),
         );

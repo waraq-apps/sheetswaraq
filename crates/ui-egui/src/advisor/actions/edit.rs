@@ -55,7 +55,7 @@ fn splittable(s: &Session, d: &Data, c: &Col) -> bool {
 
 pub(super) fn split_question(s: &Session, d: &Data, a: &Answers) -> Result<Option<Question>, L> {
     if !d.cols.iter().any(|c| splittable(s, d, c)) {
-        return Err(L::new("ما لقيت عمودًا فيه نص يُقسم (مسافة أو فاصلة أو شرطة).", "I found no column with text to split (space, comma or dash)."));
+        return Err(L::new("ما لقيت عمودًا فيه نص يقسم (مسافة أو فاصلة أو شرطة).", "I found no column with text to split (space, comma or dash)."));
     }
     Ok(ask_column(d, a, "column", L::new("أقسم أي عمود؟", "Split which column?"), |c| splittable(s, d, c)))
 }
@@ -231,7 +231,7 @@ pub(super) fn totals(s: &Session, d: &Data) -> Result<Vec<Proposal>, L> {
                 estimate: L::new(format!("تحت البيانات في الصف {}", row + 1), format!("Under the data, in row {}", row + 1)),
                 preview: sample(&after, shown),
                 steps,
-                done: L::new("أُضيف الصف.", "Row added."),
+                done: L::new("أضيف الصف.", "Row added."),
             }
             .proposal())
         })
@@ -248,7 +248,7 @@ pub(super) fn autofit(s: &Session, d: &Data) -> Result<Vec<Proposal>, L> {
             estimate: L::new(format!("الأعمدة {cols}"), format!("Columns {cols}")),
             preview: sample(s, d.range),
             steps,
-            done: L::new("ضُبط عرض الأعمدة.", "Column widths fitted."),
+            done: L::new("ضبط عرض الأعمدة.", "Column widths fitted."),
         }
         .proposal(),
     ])
@@ -270,7 +270,7 @@ pub(super) fn clear(s: &Session, d: &Data) -> Result<Vec<Proposal>, L> {
                 estimate: L::new("القيم تبقى؛ التواريخ قد تظهر أرقامًا مع «كل التنسيق»", "Values stay; with all formatting, dates may show as numbers"),
                 preview: sample(&after, d.range),
                 steps,
-                done: L::new("مُسح التنسيق.", "Formatting cleared."),
+                done: L::new("مسح التنسيق.", "Formatting cleared."),
             }
             .proposal())
         })

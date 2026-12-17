@@ -167,10 +167,12 @@ fn the_flow_asks_proposes_applies_and_undoes() {
     assert_eq!(advisor.asked, "sort");
     assert!(advisor.input.is_empty());
     advisor.answer(json!("A"), &mut host);
-    advisor.select(1);
-    assert!(matches!(&advisor.stage, Stage::Options { selected: 1, .. }));
-    advisor.apply(&mut host);
-    assert_eq!((host.applied, host.chosen.as_slice()), (1, ["sort".to_string()].as_slice()));
+    // Nothing to lose, so it ran at once.
+    assert!(matches!(&advisor.stage, Stage::Done { selected: 0, proposals, .. } if proposals.len() == 2), "{:?}", advisor.stage);
+    let chosen: Vec<&str> = host.chosen.iter().map(String::as_str).filter(|c| *c != waraq_advisor::INTRO_SEEN).collect();
+    assert_eq!((host.applied, chosen.as_slice()), (1, ["sort"].as_slice()));
+    advisor.swap(1, &mut host);
+    assert!(matches!(advisor.stage, Stage::Done { selected: 1, .. }), "{:?}", advisor.stage);
     advisor.undo(&mut host);
     assert!(matches!(&advisor.stage, Stage::Done { undone: true, .. }));
 }

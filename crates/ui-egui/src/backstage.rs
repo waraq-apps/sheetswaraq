@@ -95,7 +95,7 @@ impl Page {
             Page::Print => Icon::Print,
             Page::Export => Icon::Share,
             Page::Options => Icon::Settings,
-            Page::Account => Icon::Info,
+            Page::Account => Icon::Person,
         }
     }
 }
@@ -258,7 +258,7 @@ pub fn show(app: &mut SheetApp, ui: &mut Ui) {
                 }
             });
         }).inner});
-    egui::CentralPanel::default().frame(egui::Frame::NONE.fill(t.grid_bg)).show(ui, |ui| {crate::rtl::scope(ui, |ui| {
+    egui::CentralPanel::default().frame(egui::Frame::NONE.fill(if t.dark { t.window } else { t.grid_bg })).show(ui, |ui| {crate::rtl::scope(ui, |ui| {
         egui::ScrollArea::vertical().auto_shrink([false, false]).show(ui, |ui| {
             egui::Frame::NONE.inner_margin(egui::Margin { left: 44, right: 32, top: 26, bottom: 32 }).show(ui, |ui| {
                 // Never wider than the window: rows end at the visible edge.
@@ -470,6 +470,12 @@ fn split_path(path: &str) -> (String, String) {
     let p = std::path::Path::new(path);
     let name = p.file_name().and_then(std::ffi::OsStr::to_str).unwrap_or(path).to_string();
     let folder = p.parent().and_then(std::path::Path::to_str).unwrap_or("").to_string();
+    // The user's own folder reads «~», as in a file manager: «~/Documents», not the whole path.
+    let home = std::env::var("HOME").or_else(|_| std::env::var("USERPROFILE")).unwrap_or_default();
+    let folder = match folder.strip_prefix(home.as_str()) {
+        Some(rest) if !home.is_empty() && (rest.is_empty() || rest.starts_with(['/', '\\'])) => format!("~{rest}"),
+        _ => folder,
+    };
     (name, folder)
 }
 
@@ -703,6 +709,20 @@ fn action_row(ui: &mut Ui, icon: Icon, title: &str, detail: &str) -> egui::Respo
     icons::paint(p, Rect::from_center_size(pos2(rect.left() + 24.0, rect.center().y), vec2(24.0, 24.0)), icon, t.text);
     p.text(pos2(rect.left() + 52.0, rect.center().y - 9.0), Align2::LEFT_CENTER, title, theme::ui_bold(13.5), t.text);
     p.text(pos2(rect.left() + 52.0, rect.center().y + 10.0), Align2::LEFT_CENTER, detail, theme::ui_font(12.0), t.text_dim);
+    resp
+}
+
+/// A bordered square command button (Browse…, Print, Protect Workbook).
+/// The square on an account row: just its picture (the row's title beside it names it, and the
+/// button carries that name for assistive technology), so no name wraps or is cut inside it.
+fn card_icon(ui: &mut Ui, icon: Icon, label: &str) -> egui::Response {
+    let t = Tokens::get(ui.ctx());
+    let (rect, resp) = ui.allocate_exact_size(vec2(64.0, 64.0), Sense::click());
+    resp.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, true, label));
+    let p = ui.painter();
+    p.rect_filled(rect, 6.0, if resp.hovered() { t.hover } else { t.ribbon });
+    p.rect_stroke(rect, 6.0, Stroke::new(1.0, if resp.hovered() { t.accent } else { t.ribbon_border }), StrokeKind::Inside);
+    icons::paint(p, Rect::from_center_size(rect.center(), vec2(30.0, 30.0)), icon, t.text);
     resp
 }
 
@@ -1007,7 +1027,7 @@ fn account(app: &mut SheetApp, ui: &mut Ui) {
     }
     ui.add_space(18.0);
     ui.horizontal(|ui| {
-        if square_button(ui, Icon::Info, lang.tr("About SheetsWaraq")).clicked() {
+        if card_icon(ui, Icon::Info, lang.tr("About SheetsWaraq")).clicked() {
             app.open_dialog("about", json!({}));
         }
         ui.add_space(12.0);
@@ -1019,7 +1039,7 @@ fn account(app: &mut SheetApp, ui: &mut Ui) {
     });
     ui.add_space(14.0);
     ui.horizontal(|ui| {
-        if square_button(ui, Icon::Info, lang.tr("Licence")).clicked() {
+        if card_icon(ui, Icon::Key, lang.tr("Licence")).clicked() {
             app.licence_requested = true;
         }
         ui.add_space(12.0);
@@ -1031,7 +1051,7 @@ fn account(app: &mut SheetApp, ui: &mut Ui) {
     });
     ui.add_space(14.0);
     ui.horizontal(|ui| {
-        if square_button(ui, Icon::Info, lang.tr("Licences and Notices")).clicked() {
+        if card_icon(ui, Icon::Paper, lang.tr("Licences and Notices")).clicked() {
             app.open_dialog("notices", json!({}));
         }
         ui.add_space(12.0);
@@ -1043,7 +1063,7 @@ fn account(app: &mut SheetApp, ui: &mut Ui) {
     });
     ui.add_space(14.0);
     ui.horizontal(|ui| {
-        if square_button(ui, Icon::Info, lang.tr("Keyboard Shortcuts")).clicked() {
+        if card_icon(ui, Icon::Keyboard, lang.tr("Keyboard Shortcuts")).clicked() {
             app.open_dialog("shortcuts", json!({}));
         }
         ui.add_space(12.0);

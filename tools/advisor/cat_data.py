@@ -18,7 +18,7 @@ A("shuffle_rows", "خلط الصفوف عشوائيًا", "Shuffle rows", "اخ�
 A("reverse_rows", "عكس ترتيب الصفوف", "Reverse row order", "اعكس الترتيب|اقلب الصفوف|الأخير يصير الأول", "reverse the order|flip rows|last row first",
   steps(step("home.insertColumns", cols="{new}:{new}"), step("range.fill", range="{new}{row1}:{new}{last}", input="=ROW()"),
         step("data.sort", range="{range_plus}", header="{header}", keys=[{"column": "{new}", "order": "desc"}]), step("home.deleteColumns", cols="{new}:{new}")))
-A("filter_data", "تصفية (فلتر)", "Filter", "صفي|تصفية|فلتر|فلتره|اعرض فقط|وريني فقط|اخف الباقي|طلع لي اللي|اللي من|بس اللي|الصفوف اللي فيها", "filter|show only|filter rows where|only the|rows from", builtin("filter"), kw="فقط|only")
+A("filter_data", "تصفية (فلتر)", "Filter", "صف البيانات|صفي البيانات|صف الجدول|صفي|تصفية|فلتر|فلتره|اعرض فقط|وريني فقط|اخف الباقي|طلع لي اللي|اللي من|بس اللي|الصفوف اللي فيها", "filter|show only|filter rows where|only the|rows from", builtin("filter"), kw="فقط|only")
 A("filter_on_off", "تشغيل أو إطفاء أزرار الفلتر", "Toggle filter buttons", "حط الفلتر|شغل الفلتر|أزرار التصفية|أسهم الفلتر|وقف الفلتر", "turn on filter|add filter buttons|autofilter", cmd("data.filter", {"range": "{range}"}))
 A("filter_clear", "إظهار كل الصفوف (مسح الفلتر)", "Clear filter", "شيل الفلتر|الغ الفلتر|امسح التصفية|اظهر كل الصفوف|رجع كل البيانات", "clear filter|remove filter|show all rows", cmd("data.clearFilter"))
 A("filter_reapply", "إعادة تطبيق الفلتر", "Reapply filter", "حدث الفلتر|اعد تطبيق التصفية", "reapply filter|refresh filter", cmd("data.reapply"))

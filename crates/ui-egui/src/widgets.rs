@@ -55,6 +55,44 @@ fn tip_text(ui: &Ui, tip: &str) -> String {
     if text.chars().any(|c| theme::symbol_fallback(c).is_some()) { theme::available_text(ui, &text) } else { text }
 }
 
+/// «المستشار» pointing at a ribbon control: it is ringed, scrolled into view, and its list opened.
+#[derive(Clone, Default)]
+pub struct Spot {
+    /// The control's English tooltip.
+    pub anchor: String,
+    pub open: bool,
+    /// Set by the control when it is drawn; the ring fades out after `until`.
+    pub hit: bool,
+    pub until: f64,
+}
+
+pub fn spot_id() -> egui::Id {
+    egui::Id::new("waraq_tool_spot")
+}
+
+/// Every ribbon control calls this with its tooltip; only the one pointed at does anything.
+pub fn point_at(ui: &Ui, resp: &Response, tip: &str) {
+    let Some(mut spot) = ui.ctx().data(|d| d.get_temp::<Spot>(spot_id())) else { return };
+    if spot.anchor.replace('\n', " ") != tip.replace('\n', " ") {
+        return;
+    }
+    let now = ui.input(|i| i.time);
+    if !spot.hit {
+        resp.scroll_to_me(Some(egui::Align::Center));
+        if spot.open {
+            egui::Popup::open_id(ui.ctx(), egui::Popup::default_response_id(resp));
+        }
+        spot.hit = true;
+        spot.until = now + 3.0;
+        ui.ctx().data_mut(|d| d.insert_temp(spot_id(), spot.clone()));
+    }
+    if now <= spot.until {
+        let accent = Tokens::get(ui.ctx()).accent;
+        ui.painter().rect_stroke(resp.rect.expand(1.0), 6.0, Stroke::new(2.5, accent), StrokeKind::Outside);
+        ui.ctx().request_repaint();
+    }
+}
+
 /// A flat square icon button with hover highlight and tooltip.
 pub fn icon_button(ui: &mut Ui, icon: Icon, color: Color32, tip: &str, size: egui::Vec2) -> Response {
     let (rect, resp) = ui.allocate_exact_size(size, Sense::click());
@@ -65,6 +103,7 @@ pub fn icon_button(ui: &mut Ui, icon: Icon, color: Color32, tip: &str, size: egu
         ui.painter().rect_filled(rect, 4.0, t.hover);
     }
     icons::paint(ui.painter(), Rect::from_center_size(rect.center(), vec2(16.0, 16.0)), icon, color);
+    point_at(ui, &resp, tip);
     resp.on_hover_text(tip_text(ui, tip))
 }
 
@@ -93,6 +132,7 @@ pub fn toggle_button(ui: &mut Ui, icon: Icon, on: bool, tip: &str) -> Response {
         ui.painter().rect_filled(rect, 4.0, t.hover);
     }
     icons::paint(ui.painter(), Rect::from_center_size(rect.center(), vec2(16.0, 16.0)), icon, t.text);
+    point_at(ui, &resp, tip);
     resp.on_hover_text(tip_text(ui, tip))
 }
 
@@ -112,6 +152,7 @@ pub fn big_button(ui: &mut Ui, icon: Icon, label: &str, tip: &str, dropdown: boo
     let name = label.replace('\n', " ");
     let enabled = ui.is_enabled();
     resp.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, enabled, &name));
+    point_at(ui, &resp, tip);
     resp.on_hover_text(tip_text(ui, tip))
 }
 
@@ -143,6 +184,7 @@ pub fn big_split_button(ui: &mut Ui, icon: Icon, label: &str, tip: &str) -> (Res
     let enabled = ui.is_enabled();
     main.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, enabled, &name));
     arrow.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, enabled, format!("{name} options")));
+    point_at(ui, &arrow, tip);
     let tip = tip_text(ui, tip);
     (main.on_hover_text(tip.clone()), arrow.on_hover_text(tip))
 }
@@ -216,6 +258,7 @@ pub fn small_button_accent(ui: &mut Ui, icon: Icon, accent: Option<Color32>, lab
     let name = if label.is_empty() { tr(ui, tip) } else { label };
     let enabled = ui.is_enabled();
     resp.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, enabled, name));
+    point_at(ui, &resp, tip);
     resp.on_hover_text(tip_text(ui, tip))
 }
 
@@ -238,6 +281,7 @@ pub fn small_toggle_button(ui: &mut Ui, icon: Icon, label: &str, tip: &str, on: 
     ui.painter().text(pos2(rect.left() + 24.0, rect.center().y), Align2::LEFT_CENTER, label, font, color);
     let enabled = ui.is_enabled();
     resp.widget_info(|| egui::WidgetInfo::selected(egui::Role::CheckBox, enabled, on, label));
+    point_at(ui, &resp, tip);
     resp.on_hover_text(tip_text(ui, tip))
 }
 
@@ -267,6 +311,7 @@ pub(crate) fn split_button_painted(ui: &mut Ui, tip: &str, face: impl FnOnce(&eg
     }
     face(ui.painter(), main);
     icons::paint(ui.painter(), Rect::from_center_size(arrow.center(), vec2(10.0, 10.0)), Icon::Chevron, t.text_dim);
+    point_at(ui, &a, tip);
     (m.on_hover_text(tip_text(ui, tip)).clicked(), a)
 }
 
@@ -295,6 +340,7 @@ pub fn small_split_button(ui: &mut Ui, icon: Icon, label: &str, tip: &str) -> (R
         }
         ui.painter().line_segment([pos2(main.right(), rect.top() + 3.0), pos2(main.right(), rect.bottom() - 3.0)], Stroke::new(1.0, t.separator));
     }
+    point_at(ui, &a, tip);
     icons::paint(ui.painter(), Rect::from_center_size(pos2(rect.left() + 12.0, rect.center().y), vec2(16.0, 16.0)), icon, t.text);
     ui.painter().text(pos2(rect.left() + 24.0, rect.center().y), Align2::LEFT_CENTER, label, font, t.text);
     icons::paint(ui.painter(), Rect::from_center_size(pos2(arrow.center().x, rect.center().y + 1.0), vec2(10.0, 10.0)), Icon::Chevron, t.text_dim);

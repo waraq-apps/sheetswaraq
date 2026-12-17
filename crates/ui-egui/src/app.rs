@@ -92,6 +92,7 @@ impl SheetApp {
             text_box_editor: None,
             dialog: None,
             advisor: Default::default(),
+            tool_spot: None,
             backstage: None,
             message: None,
             toast: None,
@@ -156,6 +157,8 @@ impl SheetApp {
             allow_close: false,
             restart_for_update: false,
             hub_check_requested: false,
+            update_icon: crate::UpdateIcon::Idle,
+            update_clicked: false,
             window_controls: false,
             viewport_commands: Vec::new(),
             bring_forward: false,
@@ -188,6 +191,7 @@ impl SheetApp {
 
     /// Per-frame logic (control channel, screenshots). Call before `ui`.
     pub fn logic(&mut self, ctx: &egui::Context) {
+        hand_cursor(ctx);
         self.ensure_text_width(ctx);
         // A keytip control request lives one frame: the ribbon consumes it during `ui`, and
         // anything that never reached a control (collapsed ribbon, tab switch) is dropped. One
@@ -312,6 +316,7 @@ impl SheetApp {
             self.licence_bars(ui);
             backstage::show(self, ui);
         } else {
+            crate::advisor::hand_over(self, ui.ctx());
             ribbon::show(self, ui);
             self.licence_bars(ui);
             widgets::notice_bar(self, ui);
@@ -684,5 +689,17 @@ mod lifecycle_tests {
             .get(&ctx.viewport_id())
             .is_some_and(|output| output.commands.iter().any(|c| matches!(c, egui::ViewportCommand::RequestPaintWhileHidden)));
         assert!(painted, "logic must ask for a real UI pass while a synthetic step is unapplied");
+    }
+}
+
+/// A pointing hand over anything that is only a click target (buttons, tabs, list rows, check
+/// boxes): the lowest-priority cursor, set before the frame's widgets run, so a grid, a text field
+/// or a drag handle that asks for its own cursor still wins. Surfaces that also sense a drag (the
+/// grid, the title bar) are not click targets and keep the arrow.
+pub fn hand_cursor(ctx: &egui::Context) {
+    let hovered: Vec<egui::Id> = ctx.interaction_snapshot(|s| s.hovered.iter().copied().collect());
+    let over_target = hovered.iter().any(|id| ctx.widget_rect_last_pass(*id).is_some_and(|w| w.enabled && w.sense.senses_click() && !w.sense.senses_drag()));
+    if over_target {
+        ctx.set_cursor_icon(egui::CursorIcon::PointingHand);
     }
 }

@@ -18,10 +18,10 @@ from cat_concepts import add_concepts
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 OUT = os.path.join(ROOT, "crates", "ui-egui", "src", "advisor", "sheets.json")
 
-BUILTINS = {"sort", "filter", "dedupe", "table", "chart", "pivot", "colors", "freeze", "split", "merge", "numfmt", "datefmt", "pdf", "shrink",
+BUILTINS = {"find", "chartsheet", "pivotfield", "sort", "filter", "dedupe", "table", "chart", "pivot", "colors", "freeze", "split", "merge", "numfmt", "datefmt", "pdf", "shrink",
             "totals", "autofit", "clear", "summary", "subtotals", "lookup", "deleteBlankRows", "fillBlanks", "fillBlanksValue", "trim", "clean",
             "arabicNormalize", "westernDigits", "fixDates", "upper", "lower", "proper", "digitsOnly", "transpose", "serial", "wrapErrors",
-            "toValues", "tafqit", "vatColumns"}
+            "toValues", "tafqit", "vatColumns", "chartstyle", "chartcolor"}
 DIALOGS = {"sort", "advancedFilter", "goToSpecial", "find", "spelling", "subtotal", "analysisToolPak", "manageRules", "formatCells",
            "insertFunction", "comments", "insertLink", "pasteSpecial", "goTo", "nameManager", "goalSeek", "solver", "dataValidation",
            "protectSheet", "pageSetup", "insertPicture", "recordMacro", "macros"}
