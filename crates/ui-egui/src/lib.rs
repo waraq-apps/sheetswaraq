@@ -271,6 +271,18 @@ pub(crate) type AgentRoots = std::sync::Arc<sheetswaraq_engine::file_access::Aut
 #[cfg(not(target_arch = "wasm32"))]
 pub(crate) type WorkbookSnapshot = Vec<(u64, std::sync::Arc<sheetswaraq_engine::model::Workbook>)>;
 
+/// The state of the title bar's update control.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum UpdateIcon {
+    /// Nothing waiting: a grey icon, pressing it checks.
+    #[default]
+    Idle,
+    /// A check is running: a spinner.
+    Checking,
+    /// A newer version is ready: a blue icon with the count.
+    Available(u32),
+}
+
 /// What the File tab's Account page shows about the licence; the host fills it in.
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct LicenceSummary {
@@ -426,6 +438,10 @@ pub struct SheetApp {
     pub restart_for_update: bool,
     /// Help ▸ Check for Updates with the Waraq Hub installed: the host's update bar asks the Hub.
     pub hub_check_requested: bool,
+    /// The update control in the title bar: what the host's update bar knows (the host sets it each frame).
+    pub update_icon: UpdateIcon,
+    /// The update control was pressed; the host acts on it (restart for a ready update, else a check).
+    pub update_clicked: bool,
     /// Linux/BSD: the window has no system frame; the title bar draws minimize, maximize and
     /// close, and the window resizes from its edges (`ribbon::window_frame`).
     pub window_controls: bool,

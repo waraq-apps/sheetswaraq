@@ -32,8 +32,13 @@ fn design_gate_update_control() {
                     let mut cfg = Config::new("sheets", "0.20.10");
                     cfg.data_dir = std::env::temp_dir().join("waraq-gate-update");
                     let mut bar = UpdateBar::with_notice(cfg, notice.then(|| Notice { version: "0.20.11".into() })).with_hub(true);
-                    bar.set_status(status);
+                    bar.set_status(status.clone());
                     let mut app = SheetApp::new(s, Default::default());
+                    app.update_icon = match state {
+                        "available" => sheetswaraq_ui_egui::UpdateIcon::Available(1),
+                        "checking" => sheetswaraq_ui_egui::UpdateIcon::Checking,
+                        _ => sheetswaraq_ui_egui::UpdateIcon::Idle,
+                    };
                     app.run("app.language.set", json!({"language": if arabic { "ar" } else { "en" }})).unwrap();
                     app.run("view.theme", json!({"mode": if dark { "dark" } else { "light" }})).unwrap();
                     let mut h = egui_kittest::Harness::builder()

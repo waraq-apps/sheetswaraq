@@ -114,8 +114,28 @@ impl eframe::App for App {
         if std::mem::take(&mut self.app.hub_check_requested) {
             let _ = self.update_bar.check_now(ui.ctx());
         }
+        // The title bar's update control mirrors the bar: blue with a count when an update is ready, a spinner while checking.
+        self.app.update_icon = if self.update_bar.notice().is_some() {
+            sheetswaraq_ui_egui::UpdateIcon::Available(1)
+        } else if self.update_bar.status() == waraq_update_notice::ui::CheckStatus::Checking {
+            sheetswaraq_ui_egui::UpdateIcon::Checking
+        } else {
+            sheetswaraq_ui_egui::UpdateIcon::Idle
+        };
+        let control_restart = std::mem::take(&mut self.app.update_clicked) && {
+            if self.update_bar.notice().is_none() {
+                let _ = self.update_bar.check_now(ui.ctx());
+                false
+            } else if self.update_bar.config().hub_installed() {
+                true
+            } else {
+                let act = self.update_bar.primary_action();
+                self.update_bar.act(act);
+                false
+            }
+        };
         // Restart to update: quit as usual (unsaved workbooks are asked about), then `on_exit` hands over.
-        if self.update_bar.show(ui, lang) == waraq_update_notice::ui::BarAction::Restart {
+        if self.update_bar.show(ui, lang) == waraq_update_notice::ui::BarAction::Restart || control_restart {
             self.app.restart_for_update = true;
             self.app.request_quit(ui.ctx());
         }

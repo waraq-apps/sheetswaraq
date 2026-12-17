@@ -66,7 +66,9 @@ fn shot(h: &mut Harness, name: &str) {
 #[test]
 #[ignore = "writes screenshots; run by the build workflow"]
 fn design_gate_screens() {
-    let dir = std::env::temp_dir().join("waraq-gate-shots");
+    // A folder under the user's home, shown as «~/Documents» (no build-machine path on screen).
+    let home = std::env::var("HOME").map(std::path::PathBuf::from).unwrap_or_else(|_| std::env::temp_dir());
+    let dir = home.join("Documents");
     std::fs::create_dir_all(&dir).unwrap();
     for arabic in [true, false] {
         for dark in [false, true] {

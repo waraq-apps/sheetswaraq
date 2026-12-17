@@ -163,6 +163,7 @@ pub fn title_bar(app: &mut SheetApp, ui: &mut Ui) {
                     act(app, "view.darkMode", json!({}));
                 }
                 theme.context_menu(|ui| theme_choices(app, ui));
+                update_control(app, ui);
                 if rtl { ui.min_rect().right() } else { ui.min_rect().left() }
             });
             // Centred title, cut with "…" so it never runs under the controls on either side.
@@ -172,6 +173,43 @@ pub fn title_bar(app: &mut SheetApp, ui: &mut Ui) {
             paint_title(ui, rect.center(), &title, dirty, max_w, t.text);
         });
     });
+}
+
+/// The update control: a grey icon when nothing waits (pressing it checks), a spinner while a
+/// check runs, and a blue icon with the count when an update is ready (pressing it restarts into it).
+fn update_control(app: &mut SheetApp, ui: &mut Ui) {
+    use crate::UpdateIcon;
+    let t = Tokens::get(ui.ctx());
+    let lang = app.ui.language;
+    let icon = app.update_icon;
+    let tip = match icon {
+        UpdateIcon::Idle => "Check for Updates",
+        UpdateIcon::Checking => "Checking for an update…",
+        UpdateIcon::Available(_) => "An update is ready",
+    };
+    let (rect, resp) = ui.allocate_exact_size(vec2(28.0, 26.0), Sense::click());
+    resp.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, true, lang.tr(tip)));
+    if resp.hovered() {
+        ui.painter().rect_filled(rect, 4.0, t.hover);
+    }
+    let glyph = egui::Rect::from_center_size(rect.center(), vec2(16.0, 16.0));
+    match icon {
+        UpdateIcon::Idle => crate::icons::paint(ui.painter(), glyph, Icon::Update, t.text_disabled),
+        UpdateIcon::Checking => {
+            ui.put(glyph, egui::Spinner::new().size(14.0).color(t.accent));
+        }
+        UpdateIcon::Available(n) => {
+            let blue = Color32::from_rgb(0x1F, 0x6F, 0xEB);
+            crate::icons::paint(ui.painter(), glyph, Icon::Update, blue);
+            let badge = rect.right_top() + vec2(-4.0, 5.0);
+            ui.painter().circle_filled(badge, 6.0, blue);
+            ui.painter().text(badge, egui::Align2::CENTER_CENTER, n.min(9).to_string(), theme::ui_bold(9.0), Color32::WHITE);
+        }
+    }
+    if resp.clicked() && icon != UpdateIcon::Checking {
+        app.update_clicked = true;
+    }
+    resp.on_hover_text(lang.tr(tip));
 }
 
 /// The one-click «العربية | English» switch: the language in use is marked, the other is a click

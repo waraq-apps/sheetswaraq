@@ -28,5 +28,5 @@ pub(super) fn notices(ui: &mut egui::Ui) {
 
 /// The copyright line in the language of the window, with no mixed scripts.
 fn copyright(ui: &egui::Ui) -> &'static str {
-    if crate::i18n::current(ui.ctx()) == crate::i18n::Language::Ar { "© 2026 ورق" } else { "Copyright © 2026 Waraq" }
+    if crate::i18n::current(ui.ctx()) == crate::i18n::Language::Ar { "© 2026 ورق للبرمجيات" } else { "Copyright © 2026 Waraq Software" }
 }
