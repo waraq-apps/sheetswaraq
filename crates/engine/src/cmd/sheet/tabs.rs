@@ -6,6 +6,10 @@ pub(super) fn insert_sheet(s: &mut Session, p: &Json) -> Result<Json> {
     }
     let name = match str_param(p, "name") {
         Some(n) => n.to_string(),
+        None if s.prefs.new_sheets_rtl => {
+            let wb = &s.doc()?.wb;
+            (1..).map(|n| format!("ورقة{n}")).find(|n| wb.sheet_index(n).is_none()).unwrap_or_default()
+        }
         None => s.doc()?.wb.next_sheet_name(),
     };
     s.doc()?.wb.check_sheet_name(&name, None).map_err(EngineError::Other)?;

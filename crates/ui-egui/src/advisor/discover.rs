@@ -88,11 +88,11 @@ pub(super) fn next_steps(session: &Session, action: &str) -> Vec<&'static Action
 /// The gallery «ماذا أستطيع أن أفعل؟»: sentences said the way a user would, grouped.
 pub(super) fn gallery() -> Vec<(L, Vec<L>)> {
     const GROUPS: &[(&str, &str, &[(&str, &str)])] = &[
-        ("الحساب", "Calculate", &[("اجمع العمود", "sum the column"), ("احسب متوسط العمود", "average the column"), ("حط صف المجموع", "add a totals row")]),
+        ("الحساب", "Calculate", &[("اجمع العمود", "sum the column"), ("احسب متوسط العمود", "average the column"), ("أضف صف المجموع", "add a totals row")]),
         (
             "الترتيب والتصفية",
             "Sort and filter",
-            &[("رتب البيانات", "sort the data"), ("صف البيانات", "filter the data"), ("احذف المكرر", "remove duplicates")],
+            &[("رتب البيانات", "sort the data"), ("فلتر البيانات", "filter the data"), ("احذف المكرر", "remove duplicates")],
         ),
         ("التلخيص والرسم", "Summarise and chart", &[("سو جدول محوري", "pivot table"), ("ارسم مخطط", "insert a chart")]),
         (

@@ -182,7 +182,7 @@ pub fn show(app: &mut SheetApp, ctx: &egui::Context) {
     let mut confirm = false;
     let width = match d.name.as_str() {
         "formatCells" => 560.0,
-        "about" => 820.0,
+        "about" => 440.0,
         "notices" => 520.0,
         "shortcuts" => 520.0,
         "insertFunction" | "functionArguments" | "commandSearch" | "nameManager" | "manageRules" | "newFormattingRule" | "journal" | "agents"
@@ -208,7 +208,7 @@ pub fn show(app: &mut SheetApp, ctx: &egui::Context) {
         .open(&mut win_open);
     let window = match d.name.as_str() {
         "insertPicture" => window.default_height(240.0),
-        "advancedFilter" => window.default_height(0.0),
+        "advancedFilter" | "about" | "saveChanges" => window.default_height(0.0),
         _ => window,
     };
     let window = super::sort_dialog::window(window, &d.name, ctx, app.ui.language);
@@ -254,7 +254,9 @@ pub fn show(app: &mut SheetApp, ctx: &egui::Context) {
                     ui.add_space(4.0);
                     ui.label(format!("{} engine commands are available. See docs/mcp.md and docs/control-protocol.md.", sheetswaraq_engine::command_specs().len()));
                 }
-                "about" => about(ui, &mut d),
+                "about" => {
+                    egui::Frame::NONE.inner_margin(egui::Margin::same(18)).show(ui, |ui| about(ui, &mut d, &mut open));
+                }
                 "notices" => notices(ui),
                 "shortcuts" => shortcuts(ui, &mut d),
                 "journal" => {
@@ -381,19 +383,31 @@ pub fn show(app: &mut SheetApp, ctx: &egui::Context) {
                 }
                 "saveChanges" => {
                     let lang = crate::i18n::current(ui.ctx());
+                    egui::Frame::NONE.inner_margin(egui::Margin::same(18)).show(ui, |ui| {
                     ui.set_min_width(340.0);
-                    ui.add(egui::Label::new(egui::RichText::new(lang.tr_fill("Do you want to save the changes you made to {title}?", &[("title", d.values.get("title").and_then(Json::as_str).unwrap_or("this workbook"))])).size(15.0)).wrap());
-                    ui.add_space(14.0);
+                    // The window's title asks; the body says what is at stake, so the two never repeat each other.
+                    ui.add(egui::Label::new(egui::RichText::new(lang.tr_fill("Your changes to {title} will be lost if you don't save them.", &[("title", d.values.get("title").and_then(Json::as_str).unwrap_or("this workbook"))])).size(15.0)).wrap());
+                    ui.add_space(18.0);
                     let quitting = d.values.get("quit").and_then(Json::as_bool) == Some(true);
-                    // Word's order: Save first (the default), then Don't Save, then Cancel.
-                    ui.horizontal(|ui| {
+                    let accent = crate::theme::Tokens::get(ui.ctx()).accent;
+                    let enter = ui.input(|i| i.key_pressed(egui::Key::Enter));
+                    // Save first (the default: filled, and Enter presses it), then Don't Save, then Cancel, at the
+                    // reading end of the window: right in English, left in Arabic.
+                    ui.with_layout(crate::rtl::end(ui.ctx()), |ui| {
                         for (label, answer) in
-                            [("Save", crate::SaveAnswer::Save), ("Don't Save", crate::SaveAnswer::DontSave), ("Cancel", crate::SaveAnswer::Cancel)]
+                            [("Cancel", crate::SaveAnswer::Cancel), ("Don't Save", crate::SaveAnswer::DontSave), ("Save", crate::SaveAnswer::Save)]
                         {
-                            if ui.add(egui::Button::new(lang.tr(label)).min_size(egui::vec2(88.0, 28.0))).clicked() && app.answer_save_changes(answer, quitting, ui.ctx()) {
+                            let primary = answer == crate::SaveAnswer::Save;
+                            let text = egui::RichText::new(lang.tr(label)).color(if primary { egui::Color32::WHITE } else { ui.visuals().text_color() });
+                            let mut button = egui::Button::new(text).min_size(egui::vec2(92.0, 30.0));
+                            if primary {
+                                button = button.fill(accent);
+                            }
+                            if (ui.add(button).clicked() || (primary && enter)) && app.answer_save_changes(answer, quitting, ui.ctx()) {
                                 open = false;
                             }
                         }
+                    });
                     });
                 }
                 "saveLoss" => {

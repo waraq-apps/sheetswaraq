@@ -57,19 +57,19 @@ impl Style {
     pub fn dark() -> Style {
         let c = Color32::from_rgb;
         Style {
-            panel: c(0x17, 0x1b, 0x26),
-            line: c(0x26, 0x2c, 0x3a),
-            ink: c(0xe6, 0xe9, 0xf2),
-            mute: c(0xa3, 0xab, 0xc0),
+            panel: c(0x25, 0x25, 0x25),
+            line: c(0x3a, 0x3a, 0x3a),
+            ink: c(0xea, 0xea, 0xea),
+            mute: c(0xa8, 0xa8, 0xa8),
             blue: c(0x14, 0x73, 0xe6),
             blue_ink: c(0xff, 0xff, 0xff),
-            blue_soft: c(0x1a, 0x2a, 0x45),
-            hover: c(0x21, 0x27, 0x36),
+            blue_soft: c(0x2b, 0x36, 0x47),
+            hover: c(0x30, 0x30, 0x30),
             success: c(0x7f, 0xd4, 0x9a),
             warn: c(0xe0, 0xb0, 0x4a),
             warn_bg: c(0x33, 0x29, 0x1a),
-            toast: c(0xe6, 0xe9, 0xf2),
-            toast_ink: c(0x17, 0x1b, 0x26),
+            toast: c(0xea, 0xea, 0xea),
+            toast_ink: c(0x25, 0x25, 0x25),
         }
     }
 }
@@ -189,12 +189,26 @@ pub fn panel(ui: &mut Ui, advisor: &mut Advisor, host: &mut dyn Host, lang: Lang
             if ui.available_height() < 64.0 {
                 return;
             }
-            ScrollArea::vertical().auto_shrink([false, false]).show(ui, |ui| {
+            let out = ScrollArea::vertical().auto_shrink([false, false]).show(ui, |ui| {
                 ui.with_layout(look.column(), |ui| {
                     conversation(ui, &look, advisor, intro, &mut act);
                     history(ui, &look, &done, &mut act);
                 });
             });
+            // More below the edge: fade the last row out so a cut item reads as «scrolls», not «broken».
+            if out.state.offset().y + out.inner_rect.height() + 1.0 < out.content_size.y {
+                let r = out.inner_rect;
+                let fade = egui::Rect::from_min_max(egui::pos2(r.left(), r.bottom() - 26.0), r.max);
+                let (clear, solid) = (look.style.panel.gamma_multiply(0.0), look.style.panel);
+                let mut mesh = egui::Mesh::default();
+                mesh.colored_vertex(fade.left_top(), clear);
+                mesh.colored_vertex(fade.right_top(), clear);
+                mesh.colored_vertex(fade.right_bottom(), solid);
+                mesh.colored_vertex(fade.left_bottom(), solid);
+                mesh.add_triangle(0, 1, 2);
+                mesh.add_triangle(0, 2, 3);
+                ui.painter().add(egui::Shape::mesh(mesh));
+            }
         });
     });
     match act {

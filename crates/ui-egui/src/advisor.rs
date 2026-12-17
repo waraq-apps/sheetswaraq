@@ -256,7 +256,8 @@ pub(crate) fn show(app: &mut SheetApp, ui: &mut egui::Ui) {
     let lang = if crate::rtl::on(ui.ctx()) { Lang::Ar } else { Lang::En };
     let style = if ui.visuals().dark_mode { Style::dark() } else { Style::light() };
     // At the start of the reading direction, as in the approved design: right in Arabic.
-    let panel = if lang == Lang::Ar { egui::Panel::right("advisor_pane") } else { egui::Panel::left("advisor_pane") };
+    // At the right in English, mirrored to the left in Arabic, as Excel's task pane is.
+    let panel = if lang == Lang::Ar { egui::Panel::left("advisor_pane") } else { egui::Panel::right("advisor_pane") };
     let max = (ui.available_width() / 2.0).max(320.0);
     let mut state = std::mem::take(&mut app.advisor);
     let focus = std::mem::take(&mut state.focus);

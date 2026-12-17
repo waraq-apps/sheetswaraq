@@ -767,19 +767,19 @@ fn paint_with(p: &Painter, rect: Rect, icon: Icon, c: Color32, pal: &Palette) {
                     pts.push((8.0 + r * (mid + da).cos(), 8.0 + r * (mid + da).sin()));
                 }
             }
-            g.poly(&pts, pal.cat(Cat::Slate));
-            g.circle(8.0, 8.0, 2.7, Some(paper), Some(c));
+            pts.push(pts[0]);
+            g.line(&pts, c, 1.2);
+            g.circle(8.0, 8.0, 2.4, None, Some(c));
         }
         Icon::Person => {
-            g.poly(&[(2.5, 14.5), (3.0, 11.5), (5.0, 9.5), (11.0, 9.5), (13.0, 11.5), (13.5, 14.5)], blue);
-            g.circle(8.0, 5.0, 3.0, Some(blue), Some(c));
+            g.line(&[(2.5, 14.0), (3.0, 11.5), (5.0, 9.5), (11.0, 9.5), (13.0, 11.5), (13.5, 14.0)], c, 1.2);
+            g.circle(8.0, 5.0, 3.0, None, Some(c));
         }
         Icon::Key => {
             g.line(&[(8.0, 8.0), (14.0, 8.0)], c, 1.6);
             g.line(&[(12.0, 8.0), (12.0, 10.5)], c, 1.4);
             g.line(&[(14.0, 8.0), (14.0, 10.0)], c, 1.4);
-            g.circle(5.0, 8.0, 3.4, Some(yellow), Some(c));
-            g.circle(4.2, 7.2, 1.0, Some(paper), None);
+            g.circle(5.0, 8.0, 3.2, None, Some(c));
         }
         Icon::Keyboard => {
             g.rect(1.5, 3.5, 13.0, 9.0, Some(paper), Some(c));
@@ -805,14 +805,25 @@ fn paint_with(p: &Painter, rect: Rect, icon: Icon, c: Color32, pal: &Palette) {
             }
         }
         Icon::Appearance => {
-            g.circle(8.0, 8.0, 5.5, None, Some(c));
-            let half: Vec<(f32, f32)> = (0..=12)
-                .map(|i| {
-                    let a = std::f32::consts::PI * (i as f32 / 12.0 - 0.5);
-                    (8.0 + 5.5 * a.cos(), 8.0 + 5.5 * a.sin())
-                })
-                .collect();
-            g.poly(&half, c);
+            // The theme control: a moon in the light theme (press for dark), a sun in the dark one.
+            if Tokens::get(p.ctx()).dark {
+                g.circle(8.0, 8.0, 3.0, Some(yellow), Some(c));
+                for k in 0..8 {
+                    let a = std::f32::consts::TAU * k as f32 / 8.0;
+                    g.line(&[(8.0 + 4.9 * a.cos(), 8.0 + 4.9 * a.sin()), (8.0 + 6.8 * a.cos(), 8.0 + 6.8 * a.sin())], c, 1.2);
+                }
+            } else {
+                // A crescent: three arcs of one circle, thickest in the middle.
+                for (from, to, width) in [(1.3_f32, 4.1_f32, 3.6_f32), (0.9, 4.5, 2.6), (0.5, 4.9, 1.5)] {
+                    let arc: Vec<(f32, f32)> = (0..=12)
+                        .map(|i| {
+                            let a = from + (to - from) * i as f32 / 12.0;
+                            (8.2 + 4.6 * a.cos(), 8.2 + 4.6 * a.sin())
+                        })
+                        .collect();
+                    g.line(&arc, c, width);
+                }
+            }
         }
         Icon::Book => {
             g.rect(2.0, 2.0, 12.0, 12.0, Some(green), None);

@@ -89,30 +89,42 @@ fn agents_options(app: &mut SheetApp, ui: &mut Ui, lang: Language) {
     );
 }
 
+/// One labelled row of the General section: the name at the reading start, its control beside it.
+fn option_row(ui: &mut Ui, label: &str, control: impl FnOnce(&mut Ui, egui::Id)) {
+    let rtl = crate::rtl::on(ui.ctx());
+    let layout = if rtl { egui::Layout::right_to_left(egui::Align::Center) } else { egui::Layout::left_to_right(egui::Align::Center) };
+    ui.allocate_ui_with_layout(vec2(ui.available_width(), 30.0), layout, |ui| {
+        let name = ui.allocate_ui_with_layout(vec2(170.0, 24.0), egui::Layout::top_down(if rtl { egui::Align::Max } else { egui::Align::Min }), |ui| {
+            ui.set_min_width(170.0);
+            ui.label(label)
+        });
+        control(ui, name.inner.id);
+    });
+}
+
 /// The display theme and interface language controls of the General section.
 fn general_options(app: &mut SheetApp, ui: &mut Ui, lang: Language) {
-    egui::Grid::new("backstage_options_general").num_columns(2).spacing(vec2(18.0, 10.0)).show(ui, |ui| {
-        let label = ui.label(lang.tr("Display theme"));
-        let mode = app.ui.theme_mode();
-        let current = match mode {
-            "system" => "System",
-            "dark" => "Dark",
-            _ => "Light",
-        };
+    let mode = app.ui.theme_mode();
+    let current = match mode {
+        "system" => "System",
+        "dark" => "Dark",
+        _ => "Light",
+    };
+    option_row(ui, lang.tr("Display theme"), |ui, label| {
         egui::ComboBox::from_id_salt("backstage_theme")
             .width(160.0)
             .selected_text(lang.tr(current))
             .show_ui(ui, |ui| {
-                for (value, label) in [("system", "System"), ("light", "Light"), ("dark", "Dark")] {
-                    if ui.selectable_label(mode == value, lang.tr(label)).clicked() {
+                for (value, name) in [("system", "System"), ("light", "Light"), ("dark", "Dark")] {
+                    if ui.selectable_label(mode == value, lang.tr(name)).clicked() {
                         app.run_or_alert("view.theme", json!({"mode": value}));
                     }
                 }
             })
             .response
-            .labelled_by(label.id);
-        ui.end_row();
-        let label = ui.label(lang.tr("Interface language"));
+            .labelled_by(label);
+    });
+    option_row(ui, lang.tr("Interface language"), |ui, label| {
         egui::ComboBox::from_id_salt("backstage_language")
             .width(160.0)
             .selected_text(lang.name())
@@ -124,8 +136,7 @@ fn general_options(app: &mut SheetApp, ui: &mut Ui, lang: Language) {
                 }
             })
             .response
-            .labelled_by(label.id);
-        ui.end_row();
+            .labelled_by(label);
     });
 }
 
