@@ -123,7 +123,7 @@ fn design_gate_screens() {
                 }
                 // The save prompt: a changed workbook asked about on the way out.
                 h.state_mut().session.execute("range.setValues", json!({"range": "E1", "values": [[if arabic { "المجموع" } else { "Total" }]]})).unwrap();
-                h.state_mut().open_dialog("saveChanges", json!({"title": "Book1", "quit": false}));
+                h.state_mut().open_dialog("saveChanges", json!({"title": if arabic { "مصنف 1" } else { "Book1" }, "quit": false}));
                 h.run_steps(8);
                 shot(&mut h, &format!("save-prompt-{tag}"));
                 h.key_press(Key::Escape);

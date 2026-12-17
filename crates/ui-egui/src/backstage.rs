@@ -423,11 +423,20 @@ fn tile(ui: &mut Ui, label: &str, sample: Option<&'static str>) -> egui::Respons
                 let alone = row.iter().filter(|v| !v.is_empty()).count() == 1;
                 let clip = if alone { inner } else { cell.shrink(1.0) };
                 let (x, align) = if rtl { (cell.right() - 2.0, Align2::RIGHT_CENTER) } else { (cell.left() + 2.0, Align2::LEFT_CENTER) };
-                let text: String = value.chars().take(if alone { 40 } else { 18 }).collect();
-                // A word that does not fit its cell shrinks to fit instead of being cut mid-word.
+                let mut text: String = value.chars().take(if alone { 40 } else { 18 }).collect();
+                // A word that does not fit its cell shrinks a little, then is cut with «…»; never a speck.
                 let mut size = if alone { 9.5 } else { 7.5 };
-                while !alone && size > 4.5 && p.layout_no_wrap(text.clone(), theme::ui_font(size), l.text).size().x > cw - 4.0 {
+                let wide = |t: &str, size: f32| p.layout_no_wrap(t.to_string(), theme::ui_font(size), l.text).size().x;
+                while !alone && size > 6.0 && wide(&text, size) > cw - 4.0 {
                     size -= 0.5;
+                }
+                while !alone && text.chars().count() > 2 && wide(&text, size) > cw - 4.0 {
+                    text.pop();
+                    text = text.trim_end().to_string();
+                    if wide(&format!("{text}…"), size) <= cw - 4.0 {
+                        text.push('…');
+                        break;
+                    }
                 }
                 p.with_clip_rect(clip.intersect(p.clip_rect())).text(pos2(x, cell.center().y), align, text, theme::ui_font(size), l.text);
             }

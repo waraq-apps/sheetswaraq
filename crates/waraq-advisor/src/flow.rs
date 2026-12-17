@@ -232,7 +232,9 @@ const HELP: [&str; 9] = ["ماذا", "وش تقدر", "ايش تقدر", "ماذ
 
 fn asks_for_help(sentence: &str) -> bool {
     let said = sentence.trim().trim_end_matches(['؟', '?']).to_lowercase();
-    HELP.iter().skip(1).any(|h| said == *h) || said.starts_with("ماذا أستطيع") || said.starts_with("ماذا تقدر")
+    HELP.iter().skip(1).any(|h| said == *h) || said.starts_with("ماذا أستطيع")
+        || said.starts_with("ماذا تقدر")
+        || ["what can i do", "what can you do", "what else can", "what do you do", "help me"].iter().any(|h| said.starts_with(h))
 }
 
 /// The conversation so far.
