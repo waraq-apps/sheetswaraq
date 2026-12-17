@@ -17,21 +17,21 @@ fn workbook(arabic: bool) -> Session {
     s.new_workbook();
     let rows: Value = if arabic {
         json!([
-            ["التاريخ", "المدينة", "المبلغ"],
-            ["2026-03-05", "الرياض", 1200],
-            ["2026-01-12", "جدة", 450],
-            ["2026-02-20", "الدمام", 3100],
-            ["2026-02-02", "الرياض", 800],
-            ["2026-01-02", "جدة", 90]
+            ["الشهر", "المدينة", "المبلغ"],
+            ["مارس", "الرياض", 1200],
+            ["يناير", "جدة", 450],
+            ["فبراير", "الدمام", 3100],
+            ["فبراير", "الرياض", 800],
+            ["يناير", "جدة", 90]
         ])
     } else {
         json!([
-            ["Date", "City", "Amount"],
-            ["2026-03-05", "Riyadh", 1200],
-            ["2026-01-12", "Jeddah", 450],
-            ["2026-02-20", "Dammam", 3100],
-            ["2026-02-02", "Riyadh", 800],
-            ["2026-01-02", "Jeddah", 90]
+            ["Month", "City", "Amount"],
+            ["March", "Riyadh", 1200],
+            ["January", "Jeddah", 450],
+            ["February", "Dammam", 3100],
+            ["February", "Riyadh", 800],
+            ["January", "Jeddah", 90]
         ])
     };
     s.execute("range.setValues", json!({"range": "A1", "values": rows})).unwrap();
@@ -117,7 +117,7 @@ fn design_gate_screens() {
                     h.run_steps(4);
                 }
                 // The save prompt: a changed workbook asked about on the way out.
-                h.state_mut().session.execute("range.setValues", json!({"range": "E1", "values": [["x"]]})).unwrap();
+                h.state_mut().session.execute("range.setValues", json!({"range": "E1", "values": [[if arabic { "المجموع" } else { "Total" }]]})).unwrap();
                 h.state_mut().open_dialog("saveChanges", json!({"title": "Book1", "quit": false}));
                 h.run_steps(8);
                 shot(&mut h, &format!("save-prompt-{tag}"));

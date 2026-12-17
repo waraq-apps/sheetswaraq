@@ -763,12 +763,12 @@ fn paint_with(p: &Painter, rect: Rect, icon: Icon, c: Color32, pal: &Palette) {
             let mut pts: Vec<(f32, f32)> = Vec::new();
             for i in 0..8 {
                 let mid = std::f32::consts::TAU * i as f32 / 8.0;
-                for (da, r) in [(-0.30, 5.0), (-0.20, 7.0), (0.20, 7.0), (0.30, 5.0)] {
+                for (da, r) in [(-0.32, 4.6), (-0.20, 7.2), (0.20, 7.2), (0.32, 4.6)] {
                     pts.push((8.0 + r * (mid + da).cos(), 8.0 + r * (mid + da).sin()));
                 }
             }
             g.poly(&pts, pal.cat(Cat::Slate));
-            g.circle(8.0, 8.0, 2.4, Some(paper), Some(c));
+            g.circle(8.0, 8.0, 2.7, Some(paper), Some(c));
         }
         Icon::Person => {
             g.poly(&[(2.5, 14.5), (3.0, 11.5), (5.0, 9.5), (11.0, 9.5), (13.0, 11.5), (13.5, 14.5)], blue);

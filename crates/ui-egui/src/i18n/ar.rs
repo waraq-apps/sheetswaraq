@@ -382,6 +382,7 @@ pub(super) fn translate(text: &str) -> Option<&'static str> {
         "Show formula bar" => "إظهار شريط الصيغة",
         "Highlight the active cell's row" => "تمييز صف الخلية النشطة",
         "Display options for this workbook" => "خيارات العرض لهذا المصنف",
+        "Display options for this worksheet" => "خيارات العرض لهذه الورقة",
         "Show horizontal scroll bar" => "إظهار شريط التمرير الأفقي",
         "Show vertical scroll bar" => "إظهار شريط التمرير العمودي",
         "Show sheet tabs" => "إظهار تبويبات الأوراق",
