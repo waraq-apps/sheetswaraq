@@ -4,7 +4,7 @@
 
 use egui::accesskit::Role;
 use egui::{CursorIcon, Event, Pos2, Rect, vec2};
-use egui_kittest::kittest::Queryable;
+use egui_kittest::kittest::{NodeT, Queryable};
 use sheetswaraq_engine::Session;
 use sheetswaraq_ui_egui::SheetApp;
 use serde_json::json;
