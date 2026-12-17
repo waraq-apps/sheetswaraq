@@ -133,11 +133,14 @@ pub fn sheet_tabs(app: &mut SheetApp, ui: &mut Ui) {
     egui::Panel::bottom("sheet_tabs").exact_size(32.0).frame(egui::Frame::NONE.fill(t.tab_bar)).show(ui, |ui| {
         let rect = ui.max_rect();
         ui.painter().line_segment([rect.left_top(), rect.right_top()], Stroke::new(1.0, t.ribbon_border));
-        ui.horizontal_centered(|ui| {
+        // In an Arabic interface the bar reads from the right: arrows, tabs, then the scroll track.
+        let rtl = crate::rtl::on(ui.ctx());
+        let bar_layout = if rtl { egui::Layout::right_to_left(egui::Align::Center) } else { egui::Layout::left_to_right(egui::Align::Center) };
+        ui.with_layout(bar_layout, |ui| {
             ui.spacing_mut().item_spacing.x = 0.0;
             ui.add_space(8.0);
             if view.show_sheet_tabs {
-                if crate::widgets::icon_button(ui, Icon::Left, t.text_dim, app.ui.language.tr("Previous sheet"), vec2(24.0, 24.0)).clicked() {
+                if crate::widgets::icon_button(ui, if rtl { Icon::Right } else { Icon::Left }, t.text_dim, app.ui.language.tr("Previous sheet"), vec2(24.0, 24.0)).clicked() {
                     // Ctrl-click jumps to the first visible sheet, like Excel's tab scroll buttons.
                     let edge =
                         if ui.input(|i| i.modifiers.command) { app.session.active().and_then(|d| edge_sheet(&d.wb.sheets, false)) } else { None };
@@ -149,7 +152,7 @@ pub fn sheet_tabs(app: &mut SheetApp, ui: &mut Ui) {
                         None => app.run_or_alert("sheet.previous", json!({})),
                     }
                 }
-                if crate::widgets::icon_button(ui, Icon::Right, t.text_dim, app.ui.language.tr("Next sheet"), vec2(24.0, 24.0)).clicked() {
+                if crate::widgets::icon_button(ui, if rtl { Icon::Left } else { Icon::Right }, t.text_dim, app.ui.language.tr("Next sheet"), vec2(24.0, 24.0)).clicked() {
                     // Ctrl-click jumps to the last visible sheet.
                     let edge =
                         if ui.input(|i| i.modifiers.command) { app.session.active().and_then(|d| edge_sheet(&d.wb.sheets, true)) } else { None };
@@ -211,7 +214,7 @@ pub fn sheet_tabs(app: &mut SheetApp, ui: &mut Ui) {
                 changed | data.remove_temp::<bool>(request_id).unwrap_or(false)
             });
             if view.show_sheet_tabs {
-                ui.allocate_ui_with_layout(vec2(tabs_width, 30.0), egui::Layout::left_to_right(egui::Align::Center), |ui| {
+                ui.allocate_ui_with_layout(vec2(tabs_width, 30.0), bar_layout, |ui| {
                     // Translate vertical wheel movement into horizontal
                     // worksheet-tab scrolling.
                     let wheel_scroll = if ui.rect_contains_pointer(ui.max_rect()) {
@@ -234,7 +237,8 @@ pub fn sheet_tabs(app: &mut SheetApp, ui: &mut Ui) {
                             }
                             ui.horizontal(|ui| {
                                 ui.spacing_mut().item_spacing.x = 0.0;
-                                for (i, name, color, active) in sheets {
+                                let ordered: Vec<_> = if rtl { sheets.into_iter().rev().collect() } else { sheets };
+                                for (i, name, color, active) in ordered {
                                     let renaming = app.grid.renaming_tab == Some(i);
                                     let font = if active { theme::ui_bold(13.0) } else { theme::ui_font(13.0) };
                                     let tw = ui.painter().layout_no_wrap(name.clone(), font.clone(), t.text).size().x;
@@ -373,7 +377,7 @@ pub fn sheet_tabs(app: &mut SheetApp, ui: &mut Ui) {
                 share.map_or(avail.left(), |share| (bar_left + bar_width * share).min(right - SPLIT_WIDTH - MIN_TRACK).max(avail.left()));
             let split = Rect::from_min_max(pos2(split_left, avail.top()), pos2(split_left + SPLIT_WIDTH, avail.bottom()));
             // Without sheet tabs there is nothing to split: the scroll bar takes the bar.
-            let track_left = if view.show_sheet_tabs {
+            let track_left = if view.show_sheet_tabs && !rtl {
                 tab_split_handle(app, ui, split, (bar_left, bar_width), right, uid, &t);
                 split.right()
             } else {

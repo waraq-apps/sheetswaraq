@@ -398,7 +398,9 @@ fn tile(ui: &mut Ui, label: &str, sample: Option<&'static str>) -> egui::Respons
     resp.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, true, label));
     let p = ui.painter();
     let thumb = Rect::from_min_size(rect.min, vec2(rect.width(), 128.0));
-    p.rect_filled(thumb, 4.0, t.grid_bg);
+    // The sheet stays white in both themes, so its picture keeps the light colours.
+    let l = Tokens::light();
+    p.rect_filled(thumb, 4.0, l.grid_bg);
     let edge = if resp.hovered() { Stroke::new(2.0, t.accent) } else { Stroke::new(1.0, t.ribbon_border) };
     let inner = thumb.shrink(8.0);
     let (rows, cols) = (8, 5);
@@ -412,7 +414,7 @@ fn tile(ui: &mut Ui, label: &str, sample: Option<&'static str>) -> egui::Respons
         // The header is the first row that fills at least three columns.
         let header = preview.rows.iter().position(|r| r.iter().filter(|v| !v.is_empty()).count() >= 3);
         if let Some(h) = header {
-            p.rect_filled(Rect::from_min_size(pos2(inner.left(), inner.top() + h as f32 * rh), vec2(inner.width(), rh)), 0.0, t.accent_soft);
+            p.rect_filled(Rect::from_min_size(pos2(inner.left(), inner.top() + h as f32 * rh), vec2(inner.width(), rh)), 0.0, l.accent_soft);
         }
         for (r, row) in preview.rows.iter().enumerate() {
             for (c, value) in row.iter().enumerate().filter(|(_, v)| !v.is_empty()) {
@@ -421,19 +423,23 @@ fn tile(ui: &mut Ui, label: &str, sample: Option<&'static str>) -> egui::Respons
                 let alone = row.iter().filter(|v| !v.is_empty()).count() == 1;
                 let clip = if alone { inner } else { cell.shrink(1.0) };
                 let (x, align) = if rtl { (cell.right() - 2.0, Align2::RIGHT_CENTER) } else { (cell.left() + 2.0, Align2::LEFT_CENTER) };
-                let short: String = value.chars().take(if alone { 40 } else { 9 }).collect();
-                let size = if alone { 9.5 } else { 7.5 };
-                p.with_clip_rect(clip.intersect(p.clip_rect())).text(pos2(x, cell.center().y), align, short, theme::ui_font(size), t.text);
+                let text: String = value.chars().take(if alone { 40 } else { 18 }).collect();
+                // A word that does not fit its cell shrinks to fit instead of being cut mid-word.
+                let mut size = if alone { 9.5 } else { 7.5 };
+                while !alone && size > 4.5 && p.layout_no_wrap(text.clone(), theme::ui_font(size), l.text).size().x > cw - 4.0 {
+                    size -= 0.5;
+                }
+                p.with_clip_rect(clip.intersect(p.clip_rect())).text(pos2(x, cell.center().y), align, text, theme::ui_font(size), l.text);
             }
         }
     }
     for r in 0..=rows {
         let y = inner.top() + r as f32 * rh;
-        p.line_segment([pos2(inner.left(), y), pos2(inner.right(), y)], Stroke::new(1.0, t.gridline));
+        p.line_segment([pos2(inner.left(), y), pos2(inner.right(), y)], Stroke::new(1.0, l.gridline));
     }
     for c in 0..=cols {
         let x = inner.left() + c as f32 * cw;
-        p.line_segment([pos2(x, inner.top()), pos2(x, inner.bottom())], Stroke::new(1.0, t.gridline));
+        p.line_segment([pos2(x, inner.top()), pos2(x, inner.bottom())], Stroke::new(1.0, l.gridline));
     }
     p.rect_stroke(thumb, 4.0, edge, StrokeKind::Inside);
     let galley = p.layout(label.to_string(), theme::ui_font(13.0), t.text, rect.width());
@@ -477,6 +483,19 @@ fn split_path(path: &str) -> (String, String) {
         _ => folder,
     };
     (name, folder)
+}
+
+/// The well-known folders under «~» by their Arabic names in an Arabic interface.
+fn folder_words(lang: Language, folder: String) -> String {
+    if lang != Language::Ar {
+        return folder;
+    }
+    for (english, arabic) in [("~/Documents", "المستندات"), ("~/Desktop", "سطح المكتب"), ("~/Downloads", "التنزيلات")] {
+        if let Some(rest) = folder.strip_prefix(english) {
+            return format!("{arabic}{rest}");
+        }
+    }
+    folder
 }
 
 /// Width of the column that tells when a recent workbook was last changed.
@@ -549,6 +568,7 @@ fn recent_list(app: &mut SheetApp, ui: &mut Ui, bs: &mut Backstage, out: &mut Ou
     let now = crate::now_ms() / 1000.0;
     for path in shown {
         let (name, folder) = split_path(&path);
+        let folder = folder_words(lang, folder);
         let (rect, resp) = ui.allocate_exact_size(vec2(width, 46.0), Sense::click());
         resp.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, true, &name));
         // A distance `d` from the row's start edge (the right one in Arabic).
@@ -999,7 +1019,7 @@ fn account(app: &mut SheetApp, ui: &mut Ui) {
                 lang.tr("Unlimited").to_string()
             } else {
                 match (l.days_left, &l.end) {
-                    (Some(n), Some(end)) => format!("{n}  ({end})"),
+                    (Some(n), Some(end)) => format!("{n} ({end})"),
                     (Some(n), None) => n.to_string(),
                     (None, _) if l.signed_in => lang.tr("Unlimited").to_string(),
                     _ => "—".to_string(),
@@ -1039,13 +1059,13 @@ fn account(app: &mut SheetApp, ui: &mut Ui) {
     });
     ui.add_space(14.0);
     ui.horizontal(|ui| {
-        if card_icon(ui, Icon::Key, lang.tr("Licence")).clicked() {
+        if card_icon(ui, Icon::Key, lang.tr("Subscription")).clicked() {
             app.licence_requested = true;
         }
         ui.add_space(12.0);
         crate::rtl::vertical(ui, |ui| {
             ui.add_space(14.0);
-            ui.label(RichText::new(lang.tr("Licence")).font(theme::ui_bold(13.5)).color(t.text));
+            ui.label(RichText::new(lang.tr("Subscription")).font(theme::ui_bold(13.5)).color(t.text));
             dim(ui, lang.tr("Your plan, its end date and your account"));
         });
     });
@@ -1070,7 +1090,7 @@ fn account(app: &mut SheetApp, ui: &mut Ui) {
         crate::rtl::vertical(ui, |ui| {
             ui.add_space(14.0);
             ui.label(RichText::new(lang.tr("Keyboard Shortcuts")).font(theme::ui_bold(13.5)).color(t.text));
-            dim(ui, lang.tr("Search the keys the grid understands"));
+            dim(ui, lang.tr("Search the keyboard shortcuts"));
         });
     });
 }

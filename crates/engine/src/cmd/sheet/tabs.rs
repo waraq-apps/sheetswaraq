@@ -6,6 +6,7 @@ pub(super) fn insert_sheet(s: &mut Session, p: &Json) -> Result<Json> {
     }
     let name = match str_param(p, "name") {
         Some(n) => n.to_string(),
+        None if s.prefs.new_sheets_rtl => crate::arabic_sheet_name(&s.doc()?.wb.next_sheet_name()),
         None => s.doc()?.wb.next_sheet_name(),
     };
     s.doc()?.wb.check_sheet_name(&name, None).map_err(EngineError::Other)?;

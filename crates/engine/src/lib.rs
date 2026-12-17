@@ -672,7 +672,10 @@ impl Session {
         }
         if self.prefs.new_sheets_rtl {
             for sh in wb.sheets.iter_mut() {
-                Arc::make_mut(sh).right_to_left = true;
+                let sheet = Arc::make_mut(sh);
+                sheet.right_to_left = true;
+                // An Arabic interface names its sheets «ورقة1», not "Sheet1".
+                sheet.name = arabic_sheet_name(&sheet.name);
             }
         }
         self.add_document(DocState::new(wb, None, name_of(n), Trust::Local))
@@ -1204,3 +1207,11 @@ pub fn cell(r: u32, c: u32) -> CellRef {
 
 #[cfg(test)]
 mod tests;
+
+/// «ورقة3» for "Sheet3": the default sheet name in an Arabic interface; any other name stays.
+pub(crate) fn arabic_sheet_name(name: &str) -> String {
+    match name.strip_prefix("Sheet") {
+        Some(n) if !n.is_empty() && n.chars().all(|c| c.is_ascii_digit()) => format!("ورقة{n}"),
+        _ => name.to_string(),
+    }
+}
