@@ -94,7 +94,10 @@ fn option_row(ui: &mut Ui, label: &str, control: impl FnOnce(&mut Ui, egui::Id))
     let rtl = crate::rtl::on(ui.ctx());
     let layout = if rtl { egui::Layout::right_to_left(egui::Align::Center) } else { egui::Layout::left_to_right(egui::Align::Center) };
     ui.allocate_ui_with_layout(vec2(ui.available_width(), 30.0), layout, |ui| {
-        let name = ui.allocate_ui_with_layout(vec2(170.0, 24.0), egui::Layout::top_down(if rtl { egui::Align::Max } else { egui::Align::Min }), |ui| ui.label(label));
+        let name = ui.allocate_ui_with_layout(vec2(170.0, 24.0), egui::Layout::top_down(if rtl { egui::Align::Max } else { egui::Align::Min }), |ui| {
+            ui.set_min_width(170.0);
+            ui.label(label)
+        });
         control(ui, name.inner.id);
     });
 }

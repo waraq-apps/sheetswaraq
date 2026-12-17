@@ -208,7 +208,7 @@ pub fn show(app: &mut SheetApp, ctx: &egui::Context) {
         .open(&mut win_open);
     let window = match d.name.as_str() {
         "insertPicture" => window.default_height(240.0),
-        "advancedFilter" => window.default_height(0.0),
+        "advancedFilter" | "about" | "saveChanges" => window.default_height(0.0),
         _ => window,
     };
     let window = super::sort_dialog::window(window, &d.name, ctx, app.ui.language);

@@ -189,12 +189,26 @@ pub fn panel(ui: &mut Ui, advisor: &mut Advisor, host: &mut dyn Host, lang: Lang
             if ui.available_height() < 64.0 {
                 return;
             }
-            ScrollArea::vertical().auto_shrink([false, false]).show(ui, |ui| {
+            let out = ScrollArea::vertical().auto_shrink([false, false]).show(ui, |ui| {
                 ui.with_layout(look.column(), |ui| {
                     conversation(ui, &look, advisor, intro, &mut act);
                     history(ui, &look, &done, &mut act);
                 });
             });
+            // More below the edge: fade the last row out so a cut item reads as «scrolls», not «broken».
+            if out.state.offset.y + out.inner_rect.height() + 1.0 < out.content_size.y {
+                let r = out.inner_rect;
+                let fade = egui::Rect::from_min_max(egui::pos2(r.left(), r.bottom() - 26.0), r.max);
+                let (clear, solid) = (look.style.panel.gamma_multiply(0.0), look.style.panel);
+                let mut mesh = egui::Mesh::default();
+                mesh.colored_vertex(fade.left_top(), clear);
+                mesh.colored_vertex(fade.right_top(), clear);
+                mesh.colored_vertex(fade.right_bottom(), solid);
+                mesh.colored_vertex(fade.left_bottom(), solid);
+                mesh.add_triangle(0, 1, 2);
+                mesh.add_triangle(0, 2, 3);
+                ui.painter().add(egui::Shape::mesh(mesh));
+            }
         });
     });
     match act {
