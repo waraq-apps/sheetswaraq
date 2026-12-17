@@ -46,7 +46,9 @@ pub fn title_bar(app: &mut SheetApp, ui: &mut Ui) {
             ui.ctx().send_viewport_cmd(egui::ViewportCommand::Maximized(!max));
         }
         let rtl = crate::rtl::on(ui.ctx());
-        ui.horizontal_centered(|ui| {
+        let main = if rtl { egui::Layout::right_to_left(egui::Align::Center) } else { egui::Layout::left_to_right(egui::Align::Center) };
+        ui.scope_builder(egui::UiBuilder::new().layout(main), |ui| {
+            ui.set_min_height(ui.available_height());
             // Arabic mirrors the bar: the first group sits at the right edge, clear of the
             // frameless window's own controls (which stay at the right).
             ui.add_space(if rtl && app.window_controls { 3.0 * CONTROL_W } else { TITLE_LEFT_PAD });

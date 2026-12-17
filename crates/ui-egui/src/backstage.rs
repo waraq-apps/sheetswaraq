@@ -258,7 +258,7 @@ pub fn show(app: &mut SheetApp, ui: &mut Ui) {
                 }
             });
         }).inner});
-    egui::CentralPanel::default().frame(egui::Frame::NONE.fill(t.grid_bg)).show(ui, |ui| {crate::rtl::scope(ui, |ui| {
+    egui::CentralPanel::default().frame(egui::Frame::NONE.fill(if t.dark { t.window } else { t.grid_bg })).show(ui, |ui| {crate::rtl::scope(ui, |ui| {
         egui::ScrollArea::vertical().auto_shrink([false, false]).show(ui, |ui| {
             egui::Frame::NONE.inner_margin(egui::Margin { left: 44, right: 32, top: 26, bottom: 32 }).show(ui, |ui| {
                 // Never wider than the window: rows end at the visible edge.

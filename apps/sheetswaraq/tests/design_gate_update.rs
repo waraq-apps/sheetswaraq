@@ -29,9 +29,9 @@ fn design_gate_update_control() {
                     let mut s = Session::new();
                     s.new_workbook();
                     s.execute("range.setValues", json!({"range": "A1", "values": [["A", "B"], [1, 2]]})).unwrap();
-                    let mut cfg = Config::new("sheets", "0.20.9");
+                    let mut cfg = Config::new("sheets", "0.20.10");
                     cfg.data_dir = std::env::temp_dir().join("waraq-gate-update");
-                    let mut bar = UpdateBar::with_notice(cfg, notice.then(|| Notice { version: "0.20.10".into() })).with_hub(true);
+                    let mut bar = UpdateBar::with_notice(cfg, notice.then(|| Notice { version: "0.20.11".into() })).with_hub(true);
                     bar.set_status(status);
                     let mut app = SheetApp::new(s, Default::default());
                     app.run("app.language.set", json!({"language": if arabic { "ar" } else { "en" }})).unwrap();
