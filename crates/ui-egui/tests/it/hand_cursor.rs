@@ -38,6 +38,11 @@ fn targets(h: &Harness, screen: Rect) -> Vec<(String, Pos2)> {
         for node in h.query_all_by_role(role) {
             let node_rect = node.rect();
             let at = node_rect.center();
+            // Resize handles ask for their resize cursors, which is right.
+            let label = node.accesskit_node().label().unwrap_or_default();
+            if ["Resize formula bar", "Split tabs"].contains(&label.as_str()) {
+                continue;
+            }
             if node_rect.width() < 4.0 || node_rect.height() < 4.0 || !screen.shrink(2.0).contains(at) || node.accesskit_node().is_disabled() {
                 continue;
             }
