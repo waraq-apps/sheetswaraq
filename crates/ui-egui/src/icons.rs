@@ -767,8 +767,9 @@ fn paint_with(p: &Painter, rect: Rect, icon: Icon, c: Color32, pal: &Palette) {
                     pts.push((8.0 + r * (mid + da).cos(), 8.0 + r * (mid + da).sin()));
                 }
             }
-            g.poly(&pts, pal.cat(Cat::Slate));
-            g.circle(8.0, 8.0, 2.7, Some(paper), Some(c));
+            pts.push(pts[0]);
+            g.line(&pts, c, 1.2);
+            g.circle(8.0, 8.0, 2.4, None, Some(c));
         }
         Icon::Person => {
             g.line(&[(2.5, 14.0), (3.0, 11.5), (5.0, 9.5), (11.0, 9.5), (13.0, 11.5), (13.5, 14.0)], c, 1.2);

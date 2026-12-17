@@ -14,6 +14,11 @@ type Harness = egui_kittest::Harness<'static, SheetApp>;
 
 fn workbook(arabic: bool) -> Session {
     let mut s = Session::new();
+    // What the app does at start-up in an Arabic interface: names and direction first.
+    if arabic {
+        s.prefs.new_workbook_name = "مصنف {n}".into();
+        s.prefs.new_sheets_rtl = true;
+    }
     s.new_workbook();
     let rows: Value = if arabic {
         json!([

@@ -254,7 +254,9 @@ pub fn show(app: &mut SheetApp, ctx: &egui::Context) {
                     ui.add_space(4.0);
                     ui.label(format!("{} engine commands are available. See docs/mcp.md and docs/control-protocol.md.", sheetswaraq_engine::command_specs().len()));
                 }
-                "about" => about(ui, &mut d, &mut open),
+                "about" => {
+                    egui::Frame::NONE.inner_margin(egui::Margin::same(18)).show(ui, |ui| about(ui, &mut d, &mut open));
+                }
                 "notices" => notices(ui),
                 "shortcuts" => shortcuts(ui, &mut d),
                 "journal" => {
@@ -381,8 +383,8 @@ pub fn show(app: &mut SheetApp, ctx: &egui::Context) {
                 }
                 "saveChanges" => {
                     let lang = crate::i18n::current(ui.ctx());
-                    ui.set_min_width(360.0);
-                    ui.add_space(6.0);
+                    egui::Frame::NONE.inner_margin(egui::Margin::same(18)).show(ui, |ui| {
+                    ui.set_min_width(340.0);
                     // The window's title asks; the body says what is at stake, so the two never repeat each other.
                     ui.add(egui::Label::new(egui::RichText::new(lang.tr_fill("Your changes to {title} will be lost if you don't save them.", &[("title", d.values.get("title").and_then(Json::as_str).unwrap_or("this workbook"))])).size(15.0)).wrap());
                     ui.add_space(18.0);
@@ -406,7 +408,7 @@ pub fn show(app: &mut SheetApp, ctx: &egui::Context) {
                             }
                         }
                     });
-                    ui.add_space(4.0);
+                    });
                 }
                 "saveLoss" => {
                     let lang = app.ui.language;
