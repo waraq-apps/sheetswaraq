@@ -286,8 +286,7 @@ fn read_shape(obj: &El, anchor: Anchor) -> Option<Shape> {
         "triangle" => ShapeKind::Triangle,
         "line" | "straightConnector1" if arrow => ShapeKind::Arrow,
         "line" | "straightConnector1" => ShapeKind::Line,
-        "rightArrow" => ShapeKind::Arrow,
-        _ => ShapeKind::Rectangle,
+        other => ShapeKind::from_preset(other).unwrap_or(ShapeKind::Rectangle),
     };
     // An equation: SheetsWaraq's own source while the marker in the description still matches the
     // body (another application that edits the Office Math, or the text of a box without Office
@@ -720,6 +719,7 @@ fn write_plain_shape(s: &mut String, sh: &Shape, id: usize, theme: &Theme) {
         // Equations are written by `write_equation`; this arm keeps the match whole.
         ShapeKind::TextBox | ShapeKind::WordArt | ShapeKind::Equation => ("rect", true),
         ShapeKind::Icon | ShapeKind::Ink => ("rect", false),
+        outline => (outline.preset().unwrap_or("rect"), false),
     };
     let _ = write!(
         s,

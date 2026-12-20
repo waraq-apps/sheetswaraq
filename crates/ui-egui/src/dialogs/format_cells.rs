@@ -108,12 +108,22 @@ pub(super) fn format_cells(app: &mut SheetApp, ui: &mut egui::Ui, d: &mut Dialog
                     }
                 }
             });
-            let mut indent = st.align.indent as f32;
-            ui.add(egui::Slider::new(&mut indent, 0.0..=15.0).text(lang.tr("Indent")));
-            st.align.indent = indent as u8;
-            let mut rot = if st.align.rotation == 255 { 0.0 } else { st.align.rotation as f32 };
-            ui.add(egui::Slider::new(&mut rot, -90.0..=90.0).text(lang.tr("Orientation (degrees)")));
-            st.align.rotation = rot as i16;
+            // Excel's spin boxes, not sliders.
+            ui.horizontal(|ui| {
+                let l = ui.label(lang.tr("Indent"));
+                let mut indent = f64::from(st.align.indent);
+                crate::widgets::spin_field(ui, &mut indent, 0.0..=15.0, 1.0, 0).labelled_by(l.id);
+                st.align.indent = indent as u8;
+            });
+            ui.horizontal(|ui| {
+                let l = ui.label(lang.tr("Orientation (degrees)"));
+                let mut rot = if st.align.rotation == 255 { 0.0 } else { f64::from(st.align.rotation) };
+                let before = rot;
+                crate::widgets::spin_field(ui, &mut rot, -90.0..=90.0, 1.0, 0).labelled_by(l.id);
+                if rot != before {
+                    st.align.rotation = rot as i16;
+                }
+            });
             ui.checkbox(&mut st.align.wrap, lang.tr("Wrap text"));
             ui.checkbox(&mut st.align.shrink, lang.tr("Shrink to fit"));
         }
@@ -123,7 +133,12 @@ pub(super) fn format_cells(app: &mut SheetApp, ui: &mut egui::Ui, d: &mut Dialog
                     ui.selectable_value(&mut st.font.name, f.clone(), f.clone());
                 }
             });
-            ui.add(egui::Slider::new(&mut st.font.size, 6.0..=72.0).text(lang.tr("Size")));
+            // Excel lists the usual sizes; any other is typed.
+            egui::ComboBox::from_label(lang.tr("Size")).selected_text(format!("{}", st.font.size)).show_ui(ui, |ui| {
+                for size in [8.0, 9.0, 10.0, 10.5, 11.0, 12.0, 14.0, 16.0, 18.0, 20.0, 22.0, 24.0, 26.0, 28.0, 36.0, 48.0, 72.0] {
+                    ui.selectable_value(&mut st.font.size, size, format!("{size}"));
+                }
+            });
             ui.horizontal(|ui| {
                 ui.checkbox(&mut st.font.bold, lang.tr("Bold"));
                 ui.checkbox(&mut st.font.italic, lang.tr("Italic"));

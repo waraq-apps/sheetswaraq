@@ -136,6 +136,58 @@ pub fn toggle_button(ui: &mut Ui, icon: Icon, on: bool, tip: &str) -> Response {
     resp.on_hover_text(tip_text(ui, tip))
 }
 
+/// A number box as Excel's dialogs have it: the value in the UI font, shown as typed (no padded
+/// "0.00"), with ▲▼ buttons that step it by `step` within `range`. Returns the box's response,
+/// marked changed when a button stepped the value.
+pub fn spin_field(ui: &mut Ui, value: &mut f64, range: std::ops::RangeInclusive<f64>, step: f64, decimals: usize) -> Response {
+    let t = Tokens::get(ui.ctx());
+    ui.scope(|ui| {
+        ui.spacing_mut().item_spacing.x = 1.0;
+        ui.style_mut().drag_value_text_style = egui::TextStyle::Body;
+        crate::rtl::scope(ui, |ui| {
+            ui.horizontal(|ui| {
+                let mut r = ui.add(
+                    egui::DragValue::new(value)
+                        .range(range.clone())
+                        .speed(step)
+                        .max_decimals(decimals)
+                        .update_while_editing(true)
+                        .custom_formatter(move |n, _| {
+                            let s = format!("{n:.decimals$}");
+                            if s.contains('.') { s.trim_end_matches('0').trim_end_matches('.').to_string() } else { s }
+                        }),
+                );
+                let (rect, _) = ui.allocate_exact_size(vec2(14.0, r.rect.height()), Sense::hover());
+                let half = rect.height() / 2.0;
+                for (up, part) in [(true, Rect::from_min_size(rect.min, vec2(14.0, half))), (false, Rect::from_min_size(pos2(rect.left(), rect.top() + half), vec2(14.0, half)))] {
+                    let b = ui.interact(part, r.id.with(("spin", up)), Sense::click()).on_hover_cursor(egui::CursorIcon::PointingHand);
+                    if b.hovered() {
+                        ui.painter().rect_filled(part, 2.0, t.hover);
+                    }
+                    let c = part.center();
+                    let (h, w) = (2.5, 3.5);
+                    let pts = if up {
+                        vec![pos2(c.x - w, c.y + h), pos2(c.x + w, c.y + h), pos2(c.x, c.y - h)]
+                    } else {
+                        vec![pos2(c.x - w, c.y - h), pos2(c.x + w, c.y - h), pos2(c.x, c.y + h)]
+                    };
+                    ui.painter().add(egui::epaint::PathShape::convex_polygon(pts, t.text_dim, Stroke::NONE));
+                    b.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, true, if up { "Increase" } else { "Decrease" }));
+                    if b.clicked() {
+                        let k = 10f64.powi(decimals as i32);
+                        let next = ((*value + if up { step } else { -step }) * k).round() / k;
+                        *value = next.clamp(*range.start(), *range.end());
+                        r.mark_changed();
+                    }
+                }
+                r
+            })
+            .inner
+        })
+    })
+    .inner
+}
+
 const DENSITY: &str = "sheetswaraq.ribbon_density";
 
 /// How far the ribbon is collapsing, as Excel's does when the window is too narrow for a tab:

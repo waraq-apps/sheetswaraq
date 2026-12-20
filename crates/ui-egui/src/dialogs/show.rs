@@ -720,7 +720,15 @@ pub(super) fn form_fields(app: &SheetApp, ui: &mut egui::Ui, d: &mut Dialog) {
                         let mut n = d.values.get(key).and_then(Json::as_f64).unwrap_or(0.0);
                         // Typed values count straight away: otherwise Enter or OK in the same frame
                         // confirms the old value, because a number field only commits when it loses focus.
-                        let r = ui.add(egui::DragValue::new(&mut n).speed(0.5).update_while_editing(true)).labelled_by(label.id);
+                        // Page Setup's margins step by 0.1 inch with ▲▼, as Excel's do; other boxes
+                        // (row height, column width…) are plain number boxes in Excel too.
+                        let r = if matches!(*key, "left" | "right" | "top" | "bottom" | "header" | "footer") {
+                            crate::widgets::spin_field(ui, &mut n, 0.0..=100.0, 0.1, 2)
+                        } else {
+                            ui.style_mut().drag_value_text_style = egui::TextStyle::Body;
+                            ui.add(egui::DragValue::new(&mut n).speed(0.5).max_decimals(2).update_while_editing(true))
+                        }
+                        .labelled_by(label.id);
                         take_first_focus(d, &r);
                         if r.changed() {
                             d.values.insert(key.into(), json!(n));
