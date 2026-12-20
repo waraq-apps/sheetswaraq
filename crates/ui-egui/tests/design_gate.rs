@@ -128,6 +128,15 @@ fn design_gate_screens() {
                 shot(&mut h, &format!("save-prompt-{tag}"));
                 h.key_press(Key::Escape);
                 h.run_steps(4);
+                // The cell's right-click menu with Excel's mini toolbar above it.
+                if let Some(grid) = h.state().grid.rect {
+                    let x = if arabic { grid.right() - 420.0 } else { grid.left() + 260.0 };
+                    h.state_mut().grid.context_menu = Some(egui::pos2(x, grid.top() + 150.0));
+                    h.run_steps(8);
+                    shot(&mut h, &format!("context-menu-{tag}"));
+                    h.key_press(Key::Escape);
+                    h.run_steps(4);
+                }
                 // The main tool panel: the grid under the ribbon with the advisor open.
                 h.state_mut().toggle_advisor();
                 h.run_steps(6);
