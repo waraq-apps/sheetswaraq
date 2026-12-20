@@ -323,10 +323,10 @@ fn nav_item(ui: &mut Ui, icon: Icon, label: &str, selected: bool, text: Color32,
         p.rect_filled(rect, 0.0, sel.gamma_multiply(0.55));
     }
     if crate::rtl::on(ui.ctx()) {
-        icons::paint(p, Rect::from_center_size(pos2(rect.right() - 30.0, rect.center().y), vec2(17.0, 17.0)), icon, text);
+        icons::paint_on_accent(p, Rect::from_center_size(pos2(rect.right() - 30.0, rect.center().y), vec2(17.0, 17.0)), icon);
         p.text(pos2(rect.right() - 50.0, rect.center().y), Align2::RIGHT_CENTER, label, theme::ui_font(14.0), text);
     } else {
-        icons::paint(p, Rect::from_center_size(pos2(rect.left() + 30.0, rect.center().y), vec2(17.0, 17.0)), icon, text);
+        icons::paint_on_accent(p, Rect::from_center_size(pos2(rect.left() + 30.0, rect.center().y), vec2(17.0, 17.0)), icon);
         p.text(pos2(rect.left() + 50.0, rect.center().y), Align2::LEFT_CENTER, label, theme::ui_font(14.0), text);
     }
     resp

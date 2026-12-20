@@ -136,6 +136,33 @@ pub fn toggle_button(ui: &mut Ui, icon: Icon, on: bool, tip: &str) -> Response {
     resp.on_hover_text(tip_text(ui, tip))
 }
 
+const DENSITY: &str = "sheetswaraq.ribbon_density";
+
+/// How far the ribbon is collapsing, as Excel's does when the window is too narrow for a tab:
+/// 0 is full size; 1 hides the small buttons' labels; 2 tightens the large buttons' labels;
+/// 3 shows the large buttons as icons only. Every name stays in the tooltip and for
+/// accessibility. Only the ribbon sets it, so other places draw full size.
+pub fn density(ctx: &egui::Context) -> u8 {
+    ctx.data(|d| d.get_temp(egui::Id::new(DENSITY))).unwrap_or(0)
+}
+
+/// Sets the ribbon's collapse level for what is drawn next (see [`density`]).
+pub fn set_density(ctx: &egui::Context, level: u8) {
+    ctx.data_mut(|d| d.insert_temp(egui::Id::new(DENSITY), level));
+}
+
+/// Paints a large button's label, or at the icon-only level just its dropdown arrow.
+fn paint_big_face(ui: &Ui, rect: Rect, lines: &[std::sync::Arc<egui::Galley>], dropdown: bool) {
+    if density(ui.ctx()) >= 3 {
+        if dropdown {
+            let t = Tokens::get(ui.ctx());
+            icons::paint(ui.painter(), Rect::from_center_size(pos2(rect.center().x, rect.top() + 50.0), vec2(BIG_ARROW, BIG_ARROW)), Icon::Chevron, t.text_dim);
+        }
+    } else {
+        paint_big_label(ui, rect, lines, dropdown);
+    }
+}
+
 /// Large ribbon button: 32px icon over a one- or two-line label.
 pub fn big_button(ui: &mut Ui, icon: Icon, label: &str, tip: &str, dropdown: bool) -> Response {
     let t = Tokens::get(ui.ctx());
@@ -148,7 +175,7 @@ pub fn big_button(ui: &mut Ui, icon: Icon, label: &str, tip: &str, dropdown: boo
         ui.painter().rect_filled(rect, 5.0, t.hover);
     }
     icons::paint(ui.painter(), Rect::from_center_size(pos2(rect.center().x, rect.top() + 21.0), vec2(32.0, 32.0)), icon, t.text);
-    paint_big_label(ui, rect, &lines, dropdown);
+    paint_big_face(ui, rect, &lines, dropdown);
     let name = label.replace('\n', " ");
     let enabled = ui.is_enabled();
     resp.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, enabled, &name));
@@ -179,7 +206,7 @@ pub fn big_split_button(ui: &mut Ui, icon: Icon, label: &str, tip: &str) -> (Res
         }
     }
     icons::paint(ui.painter(), Rect::from_center_size(pos2(rect.center().x, rect.top() + 21.0), vec2(32.0, 32.0)), icon, t.text);
-    paint_big_label(ui, rect, &lines, true);
+    paint_big_face(ui, rect, &lines, true);
     let name = label.replace('\n', " ");
     let enabled = ui.is_enabled();
     main.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, enabled, &name));
@@ -195,11 +222,15 @@ const BIG_ARROW: f32 = 10.0;
 /// A big button's label lines, laid out, and the width the button needs for them.
 fn big_label(ui: &Ui, label: &str, dropdown: bool) -> (Vec<std::sync::Arc<egui::Galley>>, f32) {
     let t = Tokens::get(ui.ctx());
-    let font = theme::ui_font(11.5);
+    let level = density(ui.ctx());
+    let font = theme::ui_font(if level >= 2 { 10.5 } else { 11.5 });
     let lines: Vec<_> = label.split('\n').map(|line| ui.painter().layout_no_wrap(line.to_string(), font.clone(), t.text)).collect();
+    if level >= 3 {
+        return (lines, 40.0);
+    }
     let arrow_space = if dropdown { 4.0 + BIG_ARROW } else { 0.0 };
     let text_w = lines.iter().enumerate().map(|(i, line)| line.size().x + if i + 1 == lines.len() { arrow_space } else { 0.0 }).fold(0.0, f32::max);
-    (lines, (text_w + 12.0).max(44.0))
+    if level >= 2 { (lines, (text_w + 6.0).max(38.0)) } else { (lines, (text_w + 12.0).max(44.0)) }
 }
 
 /// Paints a big button's label lines in `rect`, with the dropdown arrow beside the last one.
@@ -234,7 +265,8 @@ pub fn small_button_accent(ui: &mut Ui, icon: Icon, accent: Option<Color32>, lab
     let t = Tokens::get(ui.ctx());
     let font = theme::ui_font(12.5);
     let label = tr(ui, label);
-    let tw = if label.is_empty() { 0.0 } else { ui.painter().layout_no_wrap(label.to_string(), font.clone(), t.text).size().x + 6.0 };
+    let shown = !label.is_empty() && density(ui.ctx()) == 0;
+    let tw = if shown { ui.painter().layout_no_wrap(label.to_string(), font.clone(), t.text).size().x + 6.0 } else { 0.0 };
     let w = 24.0 + tw + if dropdown { 12.0 } else { 0.0 };
     let (rect, resp) = ui.allocate_exact_size(vec2(w, 23.0), Sense::click());
     if resp.is_pointer_button_down_on() {
@@ -243,7 +275,7 @@ pub fn small_button_accent(ui: &mut Ui, icon: Icon, accent: Option<Color32>, lab
         ui.painter().rect_filled(rect, 4.0, t.hover);
     }
     icons::paint_accent(ui.painter(), Rect::from_center_size(pos2(rect.left() + 12.0, rect.center().y), vec2(16.0, 16.0)), icon, t.text, accent);
-    if !label.is_empty() {
+    if shown {
         ui.painter().text(pos2(rect.left() + 24.0, rect.center().y), Align2::LEFT_CENTER, label, font, t.text);
     }
     if dropdown {
@@ -268,7 +300,8 @@ pub fn small_toggle_button(ui: &mut Ui, icon: Icon, label: &str, tip: &str, on: 
     let t = Tokens::get(ui.ctx());
     let font = theme::ui_font(12.5);
     let label = tr(ui, label);
-    let tw = ui.painter().layout_no_wrap(label.to_string(), font.clone(), t.text).size().x + 6.0;
+    let shown = density(ui.ctx()) == 0;
+    let tw = if shown { ui.painter().layout_no_wrap(label.to_string(), font.clone(), t.text).size().x + 6.0 } else { 0.0 };
     let (rect, resp) = ui.allocate_exact_size(vec2(24.0 + tw, 23.0), Sense::click());
     if on || resp.is_pointer_button_down_on() {
         ui.painter().rect_filled(rect, 4.0, t.pressed);
@@ -278,7 +311,9 @@ pub fn small_toggle_button(ui: &mut Ui, icon: Icon, label: &str, tip: &str, on: 
     }
     let color = if ui.is_enabled() { t.text } else { t.text_disabled };
     icons::paint(ui.painter(), Rect::from_center_size(pos2(rect.left() + 12.0, rect.center().y), vec2(16.0, 16.0)), icon, color);
-    ui.painter().text(pos2(rect.left() + 24.0, rect.center().y), Align2::LEFT_CENTER, label, font, color);
+    if shown {
+        ui.painter().text(pos2(rect.left() + 24.0, rect.center().y), Align2::LEFT_CENTER, label, font, color);
+    }
     let enabled = ui.is_enabled();
     resp.widget_info(|| egui::WidgetInfo::selected(egui::Role::CheckBox, enabled, on, label));
     point_at(ui, &resp, tip);

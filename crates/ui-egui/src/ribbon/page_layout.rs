@@ -134,6 +134,8 @@ pub(super) fn page_layout(app: &mut SheetApp, ui: &mut Ui) {
             act(app, "pageLayout.printGridlines", json!({"on": checkbox_on(resp.changed(), p)}));
         }
     });
+    // Excel keeps the two columns apart, so their titles do not read as one.
+    ui.add_space(14.0);
     crate::rtl::vertical(ui, |ui| {
         ui.label(egui::RichText::new(app.ui.language.tr("Headings")).strong().small());
         let mut v = sh.1;

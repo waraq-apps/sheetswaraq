@@ -25,13 +25,13 @@ pub(super) fn automate(app: &mut SheetApp, ui: &mut Ui) {
         if r.clicked() && !recording {
             app.macros.relative = !rel;
         }
-        if small_button(ui, Icon::Macro, "New Macro", "Write a macro step by step", false).clicked() {
+        if small_button(ui, Icon::EditMacro, "New Macro", "Write a macro step by step", false).clicked() {
             app.open_dialog("macroEditor", json!({}));
         }
     });
     let macros = crate::macro_ui::macro_list(app);
     let recent: Vec<String> = app.macros.recent.iter().filter(|r| macros.iter().any(|(n, ..)| n.eq_ignore_ascii_case(r))).cloned().collect();
-    let (main, arrow) = big_split_button(ui, Icon::Macro, "Run\nMacro", "Run a macro on the selection");
+    let (main, arrow) = big_split_button(ui, Icon::Play, "Run\nMacro", "Run a macro on the selection");
     control_keytip(app, ui, &arrow, "macro.run");
     if main.clicked() {
         // The last macro run, or the only one; otherwise choose in the Macros dialog.
@@ -70,27 +70,27 @@ pub(super) fn automate(app: &mut SheetApp, ui: &mut Ui) {
         }
     });
     sep(ui);
-    let __k = big_button(ui, Icon::Script, "Command\nPalette", "Search and run any command", false);
+    let __k = big_button(ui, Icon::Keyboard, "Command\nPalette", "Search and run any command", false);
     control_keytip(app, ui, &__k, "commandSearch");
     if __k.clicked() {
         app.open_dialog("commandSearch", json!({}));
     }
-    let __k = big_button(ui, Icon::Script, "Agent\nControl", "How agents drive SheetsWaraq (MCP / control channel)", false);
+    let __k = big_button(ui, Icon::Sparkle, "Agent\nControl", "How agents drive SheetsWaraq (MCP / control channel)", false);
     control_keytip(app, ui, &__k, "agents");
     if __k.clicked() {
         app.open_dialog("agents", json!({}));
     }
-    let __k = big_button(ui, Icon::Script, "Action\nJournal", "Every command run in this session (replayable)", false);
+    let __k = big_button(ui, Icon::History, "Action\nJournal", "Every command run in this session (replayable)", false);
     control_keytip(app, ui, &__k, "journal");
     if __k.clicked() {
         app.open_dialog("journal", json!({}));
     }
-    let __k = big_button(ui, Icon::Script, "Check for\nUpdates…", "Look for a newer SheetsWaraq release", false);
+    let __k = big_button(ui, Icon::Update, "Check for\nUpdates…", "Look for a newer SheetsWaraq release", false);
     control_keytip(app, ui, &__k, "checkForUpdates");
     if __k.clicked() {
         app.run_or_alert("app.checkForUpdates", json!({}));
     }
-    let __k = big_button(ui, Icon::Script, "About\nSheetsWaraq", "Version, contributors and the AI models that helped", false);
+    let __k = big_button(ui, Icon::Info, "About\nSheetsWaraq", "Version, contributors and the AI models that helped", false);
     control_keytip(app, ui, &__k, "about");
     if __k.clicked() {
         app.open_dialog("about", json!({}));
