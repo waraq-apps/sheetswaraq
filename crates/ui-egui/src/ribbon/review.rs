@@ -28,9 +28,11 @@ pub(super) fn review(app: &mut SheetApp, ui: &mut Ui) {
     if __k.clicked() {
         act(app, "review.deleteComment", json!({}));
     }
+    // Previous points back against the reading direction: left in English, right in Arabic.
+    let (back, on) = if crate::rtl::on(ui.ctx()) { (Icon::Right, Icon::Left) } else { (Icon::Left, Icon::Right) };
     crate::rtl::vertical(ui, |ui| {
         for (icon, label, tip, id) in
-            [(Icon::Left, "Previous", "Previous Comment", "review.previousComment"), (Icon::Right, "Next", "Next Comment", "review.nextComment")]
+            [(back, "Previous", "Previous Comment", "review.previousComment"), (on, "Next", "Next Comment", "review.nextComment")]
         {
             if small_button(ui, icon, label, tip, false).clicked() {
                 act(app, id, json!({}));

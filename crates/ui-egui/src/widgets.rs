@@ -136,6 +136,12 @@ pub fn toggle_button(ui: &mut Ui, icon: Icon, on: bool, tip: &str) -> Response {
     resp.on_hover_text(tip_text(ui, tip))
 }
 
+/// A number as Excel's boxes show it: at most `decimals` places, no padded zeros ("15", "0.75").
+pub fn trim_number(v: f64, decimals: usize) -> String {
+    let s = format!("{v:.decimals$}");
+    if s.contains('.') { s.trim_end_matches('0').trim_end_matches('.').to_owned() } else { s }
+}
+
 /// A number box as Excel's dialogs have it: the value in the UI font, shown as typed (no padded
 /// "0.00"), with ▲▼ buttons that step it by `step` within `range`. Returns the box's response,
 /// marked changed when a button stepped the value.
