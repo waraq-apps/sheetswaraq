@@ -225,12 +225,12 @@ pub fn show(app: &mut SheetApp, ui: &mut Ui) {
                     widths.clear();
                 }
                 let next = next_level(level.min(3 * drawn), settled, measured, room, &mut widths, 3 * drawn);
+                let looser = next.checked_sub(1).and_then(|i| widths.get(i)).map_or(0.0, |w| w.0);
                 ui.ctx().data_mut(|d| {
                     d.insert_temp(widths_id, widths);
                     d.insert_temp(level_id, next);
                     d.insert_temp(settled_id, level);
                     d.insert_temp(groups_id, drawn);
-                    let looser = next.checked_sub(1).and_then(|i| widths.get(i)).map_or(0.0, |w| w.0);
                     d.insert_temp(egui::Id::new("ribbon_level_now"), (next, looser, room));
                 });
                 if next != level {
