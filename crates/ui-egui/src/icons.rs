@@ -238,6 +238,14 @@ pub enum Icon {
     Eye,
     /// Light mode: a sun (the theme button while the interface is dark).
     LightMode,
+    /// Highlight Cells Rules.
+    Highlight,
+    /// Manage Rules.
+    Rules,
+    /// Circle Invalid Data.
+    HighlightFields,
+    /// An envelope paper size.
+    Envelope,
 }
 
 
@@ -418,6 +426,10 @@ pub fn shared_id(icon: Icon) -> &'static str {
         Icon::EyeOff => "eye_off",
         Icon::Eye => "eye",
         Icon::LightMode => "light_mode",
+        Icon::Highlight => "highlight",
+        Icon::Rules => "rules",
+        Icon::HighlightFields => "highlight_fields",
+        Icon::Envelope => "envelope",
     }
 }
 
@@ -515,6 +527,15 @@ fn paint_shared(p: &Painter, rect: Rect, icon: Icon, c: Color32, look: Look) {
     if let Some(texture) = texture(ctx, shared_id(icon), side, dark, mirrored, look) {
         p.image(texture.id(), square, Rect::from_min_max(pos2(0.0, 0.0), pos2(1.0, 1.0)), tint);
     }
+}
+
+/// `icon` from the shared set as an image for egui's own widgets (a menu's submenu buttons), drawn
+/// for the current theme; `None` only if the set cannot draw it.
+pub fn image(ctx: &Context, icon: Icon, side: f32) -> Option<egui::Image<'static>> {
+    let mirrored = follows_reading_direction(icon) && crate::rtl::on(ctx);
+    let dark = Tokens::get(ctx).dark;
+    let texture = texture(ctx, shared_id(icon), side, dark, mirrored, Look::Colour)?;
+    Some(egui::Image::from_texture(egui::load::SizedTexture::new(texture.id(), vec2(side, side))))
 }
 
 /// Draws `icon` into `rect` (square-ish) from the shared set. `c` is the colour the place would

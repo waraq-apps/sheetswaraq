@@ -166,8 +166,13 @@ pub fn show(app: &mut SheetApp, ui: &mut Ui) {
                 let lang = format!("{:?}", app.ui.language);
                 let level_id = egui::Id::new(("ribbon_level", tab.as_str(), lang.as_str()));
                 let widths_id = egui::Id::new(("ribbon_level_widths", tab.as_str(), lang.as_str()));
+                let settled_id = egui::Id::new(("ribbon_level_settled", tab.as_str(), lang.as_str()));
                 let level: u8 = ui.ctx().data(|d| d.get_temp(level_id)).unwrap_or(0);
-                let mut widths: [f32; 4] = ui.ctx().data(|d| d.get_temp(widths_id)).unwrap_or_default();
+                // Each level's width and the room it was measured against.
+                let mut widths: [(f32, f32); 4] = ui.ctx().data(|d| d.get_temp(widths_id)).unwrap_or_default();
+                // A level is only measured once it was drawn the frame before too: the first frame at
+                // a new level still carries sizes egui remembers from the previous one.
+                let settled = ui.ctx().data(|d| d.get_temp::<u8>(settled_id)) == Some(level);
                 crate::widgets::set_density(ui.ctx(), level);
                 let scroll = area.show(ui, |ui| {
                     let groups = |ui: &mut Ui| {
@@ -211,17 +216,12 @@ pub fn show(app: &mut SheetApp, ui: &mut Ui) {
                 crate::widgets::set_density(ui.ctx(), 0);
                 let measured = scroll.inner;
                 let room = scroll.inner_rect.width();
-                widths[usize::from(level)] = measured;
-                let next = if measured > room + 0.5 && level < 3 {
-                    level + 1
-                } else if level > 0 && widths[usize::from(level - 1)] > 0.0 && widths[usize::from(level - 1)] <= room {
-                    level - 1
-                } else {
-                    level
-                };
+                let next = next_level(level, settled, measured, room, &mut widths);
                 ui.ctx().data_mut(|d| {
                     d.insert_temp(widths_id, widths);
                     d.insert_temp(level_id, next);
+                    d.insert_temp(settled_id, level);
+                    d.insert_temp(egui::Id::new("ribbon_level_now"), (next, widths[usize::from(next.saturating_sub(1))].0, room));
                 });
                 if next != level {
                     ui.ctx().request_repaint();
@@ -229,6 +229,66 @@ pub fn show(app: &mut SheetApp, ui: &mut Ui) {
                 scroll_arrows(ui, &t, tab.as_str(), scroll);
             });
         }).inner});
+}
+
+/// Excel's collapse order, one level a frame: a level is left for a tighter one only when its groups,
+/// measured once settled, are wider than the room; a looser level is tried again whenever it was
+/// measured fitting, never measured, or measured against less room than there is now (the window
+/// grew, or the first frames had not laid the window out yet). A looser level that is tried and
+/// overflows is remembered against the current room, so the ribbon does not flicker between them.
+pub(crate) fn next_level(level: u8, settled: bool, measured: f32, room: f32, widths: &mut [(f32, f32); 4]) -> u8 {
+    if !settled {
+        return level;
+    }
+    widths[usize::from(level)] = (measured, room);
+    if measured > room + 0.5 {
+        return (level + 1).min(3);
+    }
+    if level > 0 {
+        let (lower, against) = widths[usize::from(level - 1)];
+        if lower <= 0.0 || lower <= room + 0.5 || against + 1.0 < room {
+            return level - 1;
+        }
+    }
+    level
+}
+
+/// The ribbon's collapse level for tests: (level, the looser level's measured width, the room).
+pub fn collapse_level(ctx: &egui::Context) -> (u8, f32, f32) {
+    ctx.data(|d| d.get_temp(egui::Id::new("ribbon_level_now"))).unwrap_or_default()
+}
+
+#[cfg(test)]
+mod collapse_tests {
+    use super::next_level;
+
+    #[test]
+    fn a_tab_that_fits_never_collapses() {
+        let mut w = [(0.0, 0.0); 4];
+        assert_eq!(next_level(0, true, 900.0, 1300.0, &mut w), 0);
+    }
+
+    #[test]
+    fn collapses_one_level_at_a_time_and_comes_back_when_the_room_grows() {
+        let mut w = [(0.0, 0.0); 4];
+        // Overflowing at a small room: one level up per settled frame.
+        assert_eq!(next_level(0, true, 1200.0, 700.0, &mut w), 1);
+        assert_eq!(next_level(1, false, 1000.0, 700.0, &mut w), 1, "not measured until settled");
+        assert_eq!(next_level(1, true, 1000.0, 700.0, &mut w), 2);
+        assert_eq!(next_level(2, true, 600.0, 700.0, &mut w), 2, "fits; the looser level did not");
+        // The window grows: the looser levels are tried again and kept, down to none.
+        assert_eq!(next_level(2, true, 600.0, 1300.0, &mut w), 1);
+        assert_eq!(next_level(1, true, 1000.0, 1300.0, &mut w), 0);
+        assert_eq!(next_level(0, true, 1200.0, 1300.0, &mut w), 0);
+    }
+
+    #[test]
+    fn a_tried_looser_level_that_overflows_is_not_tried_again_at_the_same_room() {
+        let mut w = [(0.0, 0.0); 4];
+        assert_eq!(next_level(0, true, 1200.0, 1000.0, &mut w), 1);
+        assert_eq!(next_level(1, true, 900.0, 1000.0, &mut w), 1);
+        assert_eq!(next_level(1, true, 900.0, 1000.0, &mut w), 1);
+    }
 }
 
 /// How much of the active tab's groups the ribbon card shows, recorded each frame for the scroll

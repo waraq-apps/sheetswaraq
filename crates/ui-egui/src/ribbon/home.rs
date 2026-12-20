@@ -1,5 +1,5 @@
 use super::controls::{
-    ComboResult, act, active_style, anchor_keytip, control_keytip, editable_combo, invoke, keytip, list_combo, menu_items, popup_command, sep,
+    ComboResult, act, active_style, anchor_keytip, control_keytip, editable_combo, icon_item, icon_menu, invoke, keytip, list_combo, menu_items, popup_command, sep,
     theme_colors,
 };
 use super::galleries::{cell_style_gallery, table_gallery};
@@ -647,6 +647,7 @@ fn number_combo(app: &mut SheetApp, ui: &mut Ui, st: &Style) {
     let lang = app.ui.language;
     let sample = app.session.active().and_then(|d| d.wb.active().map(|sh| sh.value(d.selection.active))).unwrap_or_default();
     let resp = ui.add_sized([150.0, 24.0], egui::Button::new(egui::RichText::new(lang.tr(&current)).font(theme::ui_font(12.5))));
+    resp.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, ui.is_enabled(), "Number Format"));
     control_keytip(app, ui, &resp, "home.numberFormat");
     let forced = invoke(app, "home.numberFormat");
     let names = ["General", "Number", "Currency", "Accounting", "Short Date", "Long Date", "Time", "Percentage", "Fraction", "Scientific", "Text"];
@@ -669,23 +670,23 @@ fn number_combo(app: &mut SheetApp, ui: &mut Ui, st: &Style) {
 
 fn cf_menu(app: &mut SheetApp, ui: &mut Ui) {
     let lang = app.ui.language;
-    ui.menu_button(crate::i18n::current(ui.ctx()).tr("Highlight Cells Rules"), |ui| {
+    icon_menu(ui, Icon::Highlight, "Highlight Cells Rules", |ui| {
         for (label, op) in [("Greater Than…", "greater"), ("Less Than…", "less"), ("Between…", "between"), ("Equal To…", "equal")] {
-            if ui.button(label).clicked() {
+            if icon_item(ui, Icon::Highlight, label).clicked() {
                 app.open_dialog("cfQuick", json!({"type": "cellIs", "operator": op, "title": label}));
             }
         }
-        if ui.button(crate::i18n::current(ui.ctx()).tr("Text that Contains…")).clicked() {
+        if icon_item(ui, Icon::Highlight, "Text that Contains…").clicked() {
             app.open_dialog("cfQuick", json!({"type": "containsText", "title": "Text that Contains"}));
         }
-        if ui.button(crate::i18n::current(ui.ctx()).tr("A Date Occurring…")).clicked() {
+        if icon_item(ui, Icon::Highlight, "A Date Occurring…").clicked() {
             app.open_dialog("cfQuick", json!({"type": "timePeriod", "title": "A Date Occurring"}));
         }
-        if ui.button(crate::i18n::current(ui.ctx()).tr("Duplicate Values…")).clicked() {
+        if icon_item(ui, Icon::Highlight, "Duplicate Values…").clicked() {
             act(app, "home.conditionalFormat", json!({"rule": {"type": "duplicate"}}));
         }
     });
-    ui.menu_button(crate::i18n::current(ui.ctx()).tr("Top/Bottom Rules"), |ui| {
+    icon_menu(ui, Icon::SortDesc, "Top/Bottom Rules", |ui| {
         menu_items(
             app,
             ui,
@@ -699,7 +700,7 @@ fn cf_menu(app: &mut SheetApp, ui: &mut Ui) {
             ],
         );
     });
-    ui.menu_button(crate::i18n::current(ui.ctx()).tr("Data Bars"), |ui| {
+    icon_menu(ui, Icon::ChartBar, "Data Bars", |ui| {
         for (label, c) in
             [("Blue", "#638EC6"), ("Green", "#63BE7B"), ("Red", "#F8696B"), ("Orange", "#FFB628"), ("Light Blue", "#008AEF"), ("Purple", "#D6007B")]
         {
@@ -708,7 +709,7 @@ fn cf_menu(app: &mut SheetApp, ui: &mut Ui) {
             }
         }
     });
-    ui.menu_button(crate::i18n::current(ui.ctx()).tr("Color Scales"), |ui| {
+    icon_menu(ui, Icon::Fill, "Color Scales", |ui| {
         for (label, cols) in [
             ("Green - Yellow - Red", vec!["#63BE7B", "#FFEB84", "#F8696B"]),
             ("Red - Yellow - Green", vec!["#F8696B", "#FFEB84", "#63BE7B"]),
@@ -726,7 +727,7 @@ fn cf_menu(app: &mut SheetApp, ui: &mut Ui) {
             app.open_dialog("newFormattingRule", json!({"style": "3color"}));
         }
     });
-    ui.menu_button(crate::i18n::current(ui.ctx()).tr("Icon Sets"), |ui| {
+    icon_menu(ui, Icon::CondFormat, "Icon Sets", |ui| {
         for (label, set) in [
             ("3 Arrows", "3Arrows"),
             ("3 Traffic Lights", "3TrafficLights1"),
@@ -741,10 +742,10 @@ fn cf_menu(app: &mut SheetApp, ui: &mut Ui) {
         }
     });
     ui.separator();
-    if ui.button(crate::i18n::current(ui.ctx()).tr("New Rule…")).clicked() {
+    if icon_item(ui, Icon::Plus, "New Rule…").clicked() {
         app.open_dialog("newFormattingRule", json!({}));
     }
-    ui.menu_button(crate::i18n::current(ui.ctx()).tr("Clear Rules"), |ui| {
+    icon_menu(ui, Icon::ClearFormat, "Clear Rules", |ui| {
         menu_items(
             app,
             ui,
@@ -754,7 +755,7 @@ fn cf_menu(app: &mut SheetApp, ui: &mut Ui) {
             ],
         );
     });
-    if ui.button(crate::i18n::current(ui.ctx()).tr("Manage Rules…")).clicked() {
+    if icon_item(ui, Icon::Rules, "Manage Rules…").clicked() {
         app.open_dialog("manageRules", json!({}));
     }
 }

@@ -400,6 +400,11 @@ pub(crate) fn split_button_painted(ui: &mut Ui, tip: &str, face: impl FnOnce(&eg
     face(ui.painter(), main);
     icons::paint(ui.painter(), Rect::from_center_size(arrow.center(), vec2(10.0, 10.0)), Icon::Chevron, t.text_dim);
     point_at(ui, &a, tip);
+    // Named like the big split buttons: the face by its command, the arrow "… options".
+    let enabled = ui.is_enabled();
+    let name = tr(ui, tip).to_owned();
+    m.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, enabled, &name));
+    a.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, enabled, format!("{name} options")));
     (m.on_hover_text(tip_text(ui, tip)).clicked(), a)
 }
 

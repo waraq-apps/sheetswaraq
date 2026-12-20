@@ -22,8 +22,25 @@ fn app_at(width: f32, tab: &str) -> Harness {
         },
         app,
     );
-    h.run_steps(4);
+    h.run_steps(16);
     h
+}
+
+#[test]
+fn no_group_collapses_while_the_ribbon_has_room() {
+    // Excel collapses a tab's groups only when they do not fit: at a wide window every tab keeps its
+    // labels, and at any collapse level the looser one was measured wider than the card.
+    for language in ["en", "ar"] {
+        for tab in TABS {
+            let mut h = app_at(1440.0, tab);
+            h.state_mut().run("app.language.set", serde_json::json!({"language": language})).unwrap();
+            h.run_steps(16);
+            let (level, looser, room) = sheetswaraq_ui_egui::ribbon::collapse_level(&h.ctx);
+            if level > 0 {
+                assert!(looser > room, "{language} {tab}: collapsed to level {level} though the looser level ({looser} px) fits {room} px");
+            }
+        }
+    }
 }
 
 #[test]
