@@ -20,8 +20,9 @@ pub(super) fn insert(app: &mut SheetApp, ui: &mut Ui) {
     anchor_keytip(app, ui, &pic, &["insert.picture"]);
     pic.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, ui.is_enabled(), "Pictures"));
     egui::Popup::menu(&pic).show(|ui| {
-        for (label, placement) in [("Place in Cell", "cell"), ("Place over Cells", "overCells")] {
-            if ui.button(label).clicked() {
+        // Icons until the set has Excel's own place-in-cell / place-over-cells drawings.
+        for (label, placement, icon) in [("Place in Cell", "cell", Icon::Table), ("Place over Cells", "overCells", Icon::Picture)] {
+            if crate::grid::menus::menu_row(ui, Some(icon), label).clicked() {
                 app.open_dialog("insertPicture", json!({"placement": placement}));
                 ui.close();
             }

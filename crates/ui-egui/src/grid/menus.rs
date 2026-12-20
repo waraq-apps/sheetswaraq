@@ -155,7 +155,7 @@ fn menu_icon(id: &str) -> Option<Icon> {
 }
 
 /// One row of the cell menu: the icon column at the start edge, then the label, as in Excel.
-fn menu_row(ui: &mut egui::Ui, icon: Option<Icon>, label: &str) -> egui::Response {
+pub(crate) fn menu_row(ui: &mut egui::Ui, icon: Option<Icon>, label: &str) -> egui::Response {
     let lang = crate::i18n::current(ui.ctx());
     let shown = lang.tr(label);
     let row = ui.add(egui::Button::new("").frame_when_inactive(false).min_size(vec2(236.0, 24.0)));

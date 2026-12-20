@@ -34,7 +34,7 @@ pub(crate) mod editor;
 mod geo;
 mod interact;
 mod keyboard;
-mod menus;
+pub(crate) mod menus;
 mod quadrant;
 pub(crate) use quadrant::paint_checkbox;
 mod selection;

@@ -218,8 +218,26 @@ pub enum Icon {
     History,
     /// Agent Control: a sparkle.
     Sparkle,
-    /// New Macro: a pencil on a page.
+    /// New Macro (and Rename): a pencil on a page.
     EditMacro,
+    /// Insert Sheet Rows.
+    InsertAbove,
+    /// Insert Sheet Columns.
+    InsertLeft,
+    /// Row Height.
+    RowHeight,
+    /// AutoFit.
+    Autofit,
+    /// Replace.
+    Replace,
+    /// Clear Formats.
+    ClearFormat,
+    /// Hide.
+    EyeOff,
+    /// Unhide.
+    Eye,
+    /// Light mode: a sun (the theme button while the interface is dark).
+    LightMode,
 }
 
 
@@ -391,6 +409,15 @@ pub fn shared_id(icon: Icon) -> &'static str {
         Icon::History => "history",
         Icon::Sparkle => "sparkle",
         Icon::EditMacro => "edit",
+        Icon::InsertAbove => "insert_above",
+        Icon::InsertLeft => "insert_left",
+        Icon::RowHeight => "row_height",
+        Icon::Autofit => "autofit",
+        Icon::Replace => "replace",
+        Icon::ClearFormat => "clear_format",
+        Icon::EyeOff => "eye_off",
+        Icon::Eye => "eye",
+        Icon::LightMode => "light_mode",
     }
 }
 

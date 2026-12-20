@@ -273,6 +273,50 @@ fn combo_popup(
     result
 }
 
+/// The icon a ribbon menu item shows, from the shared set; `None` until the set has one.
+pub(super) fn menu_icon(label: &str) -> Option<crate::icons::Icon> {
+    use crate::icons::Icon;
+    Some(match label {
+        "Paste" | "Paste Special…" | "From Clipboard…" => Icon::Paste,
+        "Insert Cells…" => Icon::Insert,
+        "Insert Sheet Rows" => Icon::InsertAbove,
+        "Insert Sheet Columns" => Icon::InsertLeft,
+        "Insert Sheet" => Icon::Sheet,
+        "Delete Cells…" | "Delete Sheet Rows" | "Delete Sheet Columns" | "Delete Sheet" => Icon::Delete,
+        "Row Height…" => Icon::RowHeight,
+        "AutoFit Row Height" | "AutoFit Column Width" => Icon::Autofit,
+        "Column Width…" | "Default Width…" => Icon::TextColumns,
+        "Format Cells…" | "Format Cell Alignment…" => Icon::Format,
+        "Hide Rows" | "Hide Columns" | "Hide Sheet" => Icon::EyeOff,
+        "Unhide Rows" | "Unhide Columns" | "Unhide Sheet…" => Icon::Eye,
+        "Rename Sheet" => Icon::EditMacro,
+        "Move or Copy Sheet…" => Icon::Copy,
+        "Lock Cell" => Icon::Lock,
+        "Find…" => Icon::Find,
+        "Replace…" => Icon::Replace,
+        "Sort A to Z" => Icon::SortAsc,
+        "Sort Z to A" => Icon::SortDesc,
+        "Custom Sort…" => Icon::SortFilter,
+        "Filter" => Icon::Filter,
+        "Reapply" => Icon::Update,
+        "Clear" | "Clear All" | "Clear Contents" | "Clear Comments and Notes" | "Clear Hyperlinks" | "Clear Validation" => Icon::Eraser,
+        "Clear Formats" | "Clear Rules from Selected Cells" | "Clear Rules from Entire Sheet" => Icon::ClearFormat,
+        "Down" => Icon::FillDown,
+        "Merge & Center" | "Merge Across" | "Merge Cells" | "Unmerge Cells" => Icon::Merge,
+        "Freeze Panes" | "Freeze Top Row" | "Freeze First Column" | "Unfreeze Panes" => Icon::Freeze,
+        "Normal" | "Wide" | "Narrow" | "Custom Margins…" => Icon::Margins,
+        "Portrait" | "Landscape" => Icon::Orient,
+        "Set Print Area" | "Clear Print Area" => Icon::PrintArea,
+        "Insert Page Break" | "Remove Page Break" | "Reset All Page Breaks" => Icon::PageBreak,
+        "New Note" | "Show/Hide Note" | "Show All Notes" => Icon::Note,
+        "Convert to Comments" => Icon::Comment,
+        "Data Validation…" => Icon::Validation,
+        "Automatic" | "Automatic Except for Data Tables" | "Manual" => Icon::Calc,
+        "Flash Fill" => Icon::Sparkle,
+        _ => return None,
+    })
+}
+
 pub(super) fn menu_items(app: &mut SheetApp, ui: &mut Ui, items: &[(&str, &str, serde_json::Value)]) {
     let mut buttons = Vec::new();
     for (label, id, p) in items {
@@ -280,8 +324,8 @@ pub(super) fn menu_items(app: &mut SheetApp, ui: &mut Ui, items: &[(&str, &str, 
             ui.separator();
             continue;
         }
-        let lang = app.ui.language;
-        let response = ui.add(egui::Button::new(lang.tr(label)).frame_when_inactive(false).min_size(vec2(220.0, 22.0)));
+        // Each item with its icon from the shared set, as Excel's menus have (rule M7).
+        let response = crate::grid::menus::menu_row(ui, menu_icon(label), label);
         if let Some(sequence) = keytip_table::item_letter(app.keytips.prefix().unwrap_or_default(), id) {
             keytip(app, ui, sequence, pos2(response.rect.right() - 10.0, response.rect.center().y));
         }
