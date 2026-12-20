@@ -34,7 +34,7 @@ image = { workspace = true }
 skrifa = { workspace = true }
 unicode-bidi = "=0.3.18"
 # The Waraq family's shared icon set: every icon in the app comes from it (`src/icons.rs`).
-waraq-icons = { git = "https://github.com/waraq-apps/waraq-libs", tag = "v1.4.0" }
+waraq-icons = { git = "https://github.com/waraq-apps/waraq-libs", tag = "v1.4.1" }
 # Rasterises the set's SVG drawings; the same version waraq-svg already brings in, no text support.
 resvg = { version = "=0.48.1", default-features = false }
 web-time = { workspace = true }

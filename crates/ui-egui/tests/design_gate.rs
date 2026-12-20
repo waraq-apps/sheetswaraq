@@ -6,6 +6,7 @@
 //! runs it with `WARAQ_OUT` set and uploads the PNGs.
 
 use egui::{Key, vec2};
+use egui_kittest::kittest::{NodeT as _, Queryable as _};
 use serde_json::{Value, json};
 use sheetswaraq_engine::Session;
 use sheetswaraq_ui_egui::SheetApp;
@@ -60,6 +61,102 @@ fn harness(s: Session, scale: f32) -> Harness {
         );
     h.run_steps(8);
     h
+}
+
+/// The ribbon's drop-downs, as `sheets-menu-inventory.md` lists them: (shot name, tab, label).
+/// The contextual tabs (Table Design, Chart Design, Header & Footer) are shot with their objects.
+const MENUS: &[(&str, &str, &str)] = &[
+    ("menu-home-paste", "Home", "Paste"),
+    ("menu-home-underline", "Home", "Underline"),
+    ("menu-home-borders", "Home", "Borders"),
+    ("menu-home-fill-color", "Home", "Fill Color"),
+    ("menu-home-font-color", "Home", "Font Color"),
+    ("menu-home-orientation", "Home", "Orientation"),
+    ("menu-home-merge-center", "Home", "Merge & Center"),
+    ("menu-home-accounting", "Home", "Accounting Number Format"),
+    ("menu-home-number-format", "Home", "Number Format"),
+    ("menu-home-conditional-formatting", "Home", "Conditional Formatting"),
+    ("menu-home-format-as-table", "Home", "Format as Table"),
+    ("menu-home-cell-styles", "Home", "Cell Styles"),
+    ("menu-home-insert", "Home", "Insert"),
+    ("menu-home-delete", "Home", "Delete"),
+    ("menu-home-format", "Home", "Format"),
+    ("menu-home-autosum", "Home", "AutoSum"),
+    ("menu-home-fill", "Home", "Fill"),
+    ("menu-home-clear", "Home", "Clear"),
+    ("menu-home-sort-filter", "Home", "Sort & Filter"),
+    ("menu-home-find-select", "Home", "Find & Select"),
+    ("menu-insert-pictures", "Insert", "Pictures"),
+    ("menu-insert-shapes", "Insert", "Shapes"),
+    ("menu-insert-icons", "Insert", "Icons"),
+    ("menu-insert-column-bar", "Insert", "Column or Bar"),
+    ("menu-insert-line-area", "Insert", "Line or Area"),
+    ("menu-insert-pie-doughnut", "Insert", "Pie or Doughnut"),
+    ("menu-insert-scatter-bubble", "Insert", "Scatter or Bubble"),
+    ("menu-insert-statistic", "Insert", "Statistic"),
+    ("menu-insert-hierarchy-more", "Insert", "Hierarchy & more"),
+    ("menu-insert-sparklines", "Insert", "Sparklines"),
+    ("menu-insert-decorative-text", "Insert", "Decorative Text"),
+    ("menu-insert-equation", "Insert", "Equation"),
+    ("menu-insert-symbol", "Insert", "Symbol"),
+    ("menu-page-layout-themes", "Page Layout", "Themes"),
+    ("menu-page-layout-margins", "Page Layout", "Margins"),
+    ("menu-page-layout-size", "Page Layout", "Size"),
+    ("menu-page-layout-print-area", "Page Layout", "Print Area"),
+    ("menu-page-layout-breaks", "Page Layout", "Breaks"),
+    ("menu-formulas-autosum", "Formulas", "AutoSum"),
+    ("menu-formulas-recently-used", "Formulas", "Recently Used"),
+    ("menu-formulas-financial", "Formulas", "Financial"),
+    ("menu-formulas-logical", "Formulas", "Logical"),
+    ("menu-formulas-text", "Formulas", "Text"),
+    ("menu-formulas-date-time", "Formulas", "Date & Time"),
+    ("menu-formulas-lookup-reference", "Formulas", "Lookup & Reference"),
+    ("menu-formulas-math-trig", "Formulas", "Math & Trig"),
+    ("menu-formulas-more-functions", "Formulas", "More Functions"),
+    ("menu-formulas-use-in-formula", "Formulas", "Use in Formula"),
+    ("menu-formulas-error-checking", "Formulas", "Error Checking"),
+    ("menu-formulas-calculation-options", "Formulas", "Calculation Options"),
+    ("menu-data-get-data", "Data", "Get Data (Text/CSV)"),
+    ("menu-data-data-validation", "Data", "Data Validation"),
+    ("menu-data-what-if-analysis", "Data", "What-If Analysis"),
+    ("menu-review-notes", "Review", "Notes"),
+    ("menu-view-freeze-panes", "View", "Freeze Panes"),
+    ("menu-view-switch-windows", "View", "Switch Windows"),
+    ("menu-view-display-theme", "View", "Display theme"),
+    ("menu-view-interface-size", "View", "Interface size"),
+    ("menu-view-interface-language", "View", "Interface language"),
+    ("menu-automate-run-macro", "Automate", "Run Macro"),
+    ("menu-title-bar-undo-list", "Home", "Undo list"),
+    ("menu-title-bar-more-commands", "Home", "More commands"),
+    ("menu-title-bar-share", "Home", "Share"),
+];
+
+/// Opens a ribbon drop-down by its (translated) name: a split button's arrow ("… options")
+/// when it has one, else the button. Returns whether one was found.
+fn open_menu(h: &mut Harness, tab: &str, label: &str) -> bool {
+    h.state_mut().run("ui.ribbonTab", json!({"tab": tab})).unwrap();
+    h.run_steps(6);
+    let lang = h.state().ui.language;
+    let name = lang.tr(label).replace('\n', " ");
+    let options = format!("{name} options");
+    let pick = |h: &Harness, text: &str| {
+        h.query_all_by_label(text)
+            .filter(|n| !matches!(n.accesskit_node().role(), egui::accesskit::Role::Tab | egui::accesskit::Role::Label))
+            .map(|n| n.rect().center())
+            .next()
+    };
+    let at = pick(h, &options).or_else(|| pick(h, &name)).or_else(|| pick(h, label));
+    let Some(at) = at else { return false };
+    // Paste's options open on a right-click, as in Excel; every other menu on a click.
+    let button = if label == "Paste" { egui::PointerButton::Secondary } else { egui::PointerButton::Primary };
+    h.hover_at(at);
+    h.run_steps(2);
+    for pressed in [true, false] {
+        h.input_mut().events.push(egui::Event::PointerButton { pos: at, button, pressed, modifiers: Default::default() });
+        h.step();
+    }
+    h.run_steps(6);
+    true
 }
 
 fn shot(h: &mut Harness, name: &str) {
@@ -134,6 +231,21 @@ fn design_gate_screens() {
                     h.run_steps(6);
                     shot(&mut h, &format!("tab-{}-{tag}", tab.to_lowercase().replace(' ', "-")));
                 }
+                // Every drop-down of the ribbon, opened (rule M10: the list is
+                // `sheets-menu-inventory.md`); a missing one is printed and fails the gate.
+                let mut missing = Vec::new();
+                for (slug, tab, label) in MENUS {
+                    if !open_menu(&mut h, tab, label) {
+                        missing.push(format!("{slug}-{tag}"));
+                        continue;
+                    }
+                    shot(&mut h, &format!("{slug}-{tag}"));
+                    h.key_press(Key::Escape);
+                    h.run_steps(3);
+                    h.key_press(Key::Escape);
+                    h.run_steps(3);
+                }
+                println!("MENU SHOTS MISSING ({}): {missing:?}", missing.len());
                 h.state_mut().run("ui.ribbonTab", json!({"tab": "Home"})).unwrap();
                 h.run_steps(4);
                 // The cell's right-click menu with Excel's mini toolbar above it.

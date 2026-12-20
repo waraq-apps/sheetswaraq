@@ -302,6 +302,10 @@ fn draw_shape(pg: &mut Page, wb: &Workbook, shp: &sheetswaraq_model::Shape, b: &
                 pg.polygon(&[turn([x + w, y + h]), p(0.4), p(-0.4)], Some(c), None);
             }
         }
+        kind if kind.outline().is_some() => {
+            let pts: Vec<[f32; 2]> = kind.outline().unwrap_or_default().iter().map(|q| turn([x + q[0] * w, y + q[1] * h])).collect();
+            pg.polygon(&pts, fill, line);
+        }
         _ => {
             let pts = [[x, y], [x + w, y], [x + w, y + h], [x, y + h]].map(turn);
             pg.polygon(&pts, fill, line);

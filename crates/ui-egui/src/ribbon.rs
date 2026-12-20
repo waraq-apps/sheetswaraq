@@ -161,6 +161,14 @@ pub fn show(app: &mut SheetApp, ui: &mut Ui) {
                     ui.ctx().data_mut(|d| d.insert_temp(start_id, true));
                     area = area.horizontal_scroll_offset((known.unwrap_or(0.0) - inner.width()).max(0.0));
                 }
+                // Excel's collapsing: the tab is drawn at the smallest collapse level at which its
+                // groups fit, from the widths measured at each level (in this language).
+                let lang = format!("{:?}", app.ui.language);
+                let level_id = egui::Id::new(("ribbon_level", tab.as_str(), lang.as_str()));
+                let widths_id = egui::Id::new(("ribbon_level_widths", tab.as_str(), lang.as_str()));
+                let level: u8 = ui.ctx().data(|d| d.get_temp(level_id)).unwrap_or(0);
+                let mut widths: [f32; 4] = ui.ctx().data(|d| d.get_temp(widths_id)).unwrap_or_default();
+                crate::widgets::set_density(ui.ctx(), level);
                 let scroll = area.show(ui, |ui| {
                     let groups = |ui: &mut Ui| {
                         ui.spacing_mut().item_spacing = vec2(2.0, 2.0);
@@ -195,10 +203,29 @@ pub fn show(app: &mut SheetApp, ui: &mut Ui) {
                             .rect
                             .width();
                         ui.ctx().data_mut(|d| d.insert_temp(width_id, used.ceil()));
+                        used
                     } else {
-                        ui.horizontal(groups);
+                        ui.horizontal(groups).response.rect.width()
                     }
                 });
+                crate::widgets::set_density(ui.ctx(), 0);
+                let measured = scroll.inner;
+                let room = scroll.inner_rect.width();
+                widths[usize::from(level)] = measured;
+                let next = if measured > room + 0.5 && level < 3 {
+                    level + 1
+                } else if level > 0 && widths[usize::from(level - 1)] > 0.0 && widths[usize::from(level - 1)] <= room {
+                    level - 1
+                } else {
+                    level
+                };
+                ui.ctx().data_mut(|d| {
+                    d.insert_temp(widths_id, widths);
+                    d.insert_temp(level_id, next);
+                });
+                if next != level {
+                    ui.ctx().request_repaint();
+                }
                 scroll_arrows(ui, &t, tab.as_str(), scroll);
             });
         }).inner});
@@ -243,7 +270,7 @@ impl RibbonOverflow {
 
 /// When the tab's groups are wider than the card, arrows at its edges scroll them (horizontal wheel or
 /// trackpad input over the card still does too).
-fn scroll_arrows(ui: &mut Ui, t: &Tokens, tab: &str, scroll: egui::scroll_area::ScrollAreaOutput<()>) {
+fn scroll_arrows<R>(ui: &mut Ui, t: &Tokens, tab: &str, scroll: egui::scroll_area::ScrollAreaOutput<R>) {
     let inner = scroll.inner_rect;
     let max = (scroll.content_size.x - inner.width()).max(0.0);
     let overflow = RibbonOverflow {

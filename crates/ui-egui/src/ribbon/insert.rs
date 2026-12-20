@@ -20,8 +20,9 @@ pub(super) fn insert(app: &mut SheetApp, ui: &mut Ui) {
     anchor_keytip(app, ui, &pic, &["insert.picture"]);
     pic.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, ui.is_enabled(), "Pictures"));
     egui::Popup::menu(&pic).show(|ui| {
-        for (label, placement) in [("Place in Cell", "cell"), ("Place over Cells", "overCells")] {
-            if ui.button(label).clicked() {
+        // Icons until the set has Excel's own place-in-cell / place-over-cells drawings.
+        for (label, placement, icon) in [("Place in Cell", "cell", Icon::Table), ("Place over Cells", "overCells", Icon::Picture)] {
+            if crate::grid::menus::menu_row(ui, Some(icon), label).clicked() {
                 app.open_dialog("insertPicture", json!({"placement": placement}));
                 ui.close();
             }
@@ -29,21 +30,7 @@ pub(super) fn insert(app: &mut SheetApp, ui: &mut Ui) {
     });
     let shapes = big_button(ui, Icon::Shapes, "Shapes", "Shapes", true);
     anchor_keytip(app, ui, &shapes, &["insert.shape"]);
-    egui::Popup::menu(&shapes).show(|ui| {
-        for (label, kind) in [
-            ("Rectangle", "rectangle"),
-            ("Rounded Rectangle", "roundedRectangle"),
-            ("Oval", "ellipse"),
-            ("Triangle", "triangle"),
-            ("Line", "line"),
-            ("Arrow", "arrow"),
-            ("Text Box", "textBox"),
-        ] {
-            if ui.button(label).clicked() {
-                act(app, "insert.shape", json!({"kind": kind}));
-            }
-        }
-    });
+    egui::Popup::menu(&shapes).show(|ui| shapes_gallery(app, ui));
     let icn = big_button(ui, Icon::Theme, "Icons", "Insert an icon", true);
     anchor_keytip(app, ui, &icn, &["insert.icons"]);
     egui::Popup::menu(&icn).show(|ui| {
@@ -268,7 +255,7 @@ pub(super) fn insert(app: &mut SheetApp, ui: &mut Ui) {
 
 pub(super) fn draw(app: &mut SheetApp, ui: &mut Ui) {
     let tool = app.session.draw_tool.clone();
-    let __k = big_button(ui, Icon::Shapes, "Select\nObjects", "Select and move ink and shapes", false);
+    let __k = big_button(ui, Icon::Lasso, "Select\nObjects", "Select and move ink and shapes", false);
     control_keytip(app, ui, &__k, "draw.lasso");
     if __k.clicked() {
         act(app, "draw.lasso", json!({}));
@@ -276,7 +263,8 @@ pub(super) fn draw(app: &mut SheetApp, ui: &mut Ui) {
     sep(ui);
     for (label, color) in [("Pen\nBlue", "#1F5FC9"), ("Pen\nBlack", "#000000"), ("Pen\nRed", "#D13B2F"), ("Highlighter", "#F2E33A")] {
         let on = tool == "pen" && app.session.draw_color.eq_ignore_ascii_case(color);
-        let r = big_button(ui, Icon::Pen, label, "Draw with ink", false);
+        let icon = if label == "Highlighter" { Icon::Highlighter } else { Icon::Ink(egui::Color32::from_hex(color).unwrap_or(egui::Color32::BLACK)) };
+        let r = big_button(ui, icon, label, "Draw with ink", false);
         if on {
             ui.painter().rect_stroke(r.rect, 5.0, Stroke::new(2.0, Tokens::get(ui.ctx()).accent), StrokeKind::Inside);
         }
@@ -293,9 +281,104 @@ pub(super) fn draw(app: &mut SheetApp, ui: &mut Ui) {
         act(app, "draw.eraser", json!({}));
     }
     sep(ui);
-    let __k = big_button(ui, Icon::Shapes, "Ink to\nShape", "Convert the last ink stroke to a shape", false);
+    let __k = big_button(ui, Icon::InkToShape, "Ink to\nShape", "Convert the last ink stroke to a shape", false);
     control_keytip(app, ui, &__k, "draw.inkToShape");
     if __k.clicked() {
         act(app, "draw.inkToShape", json!({}));
+    }
+}
+
+/// Excel's Shapes gallery: the shapes themselves, drawn as they will appear, in sections.
+pub(super) const SHAPE_SECTIONS: &[(&str, &[(&str, &str)])] = &[
+    ("Lines", &[("Line", "line"), ("Arrow", "arrow")]),
+    ("Rectangles", &[("Rectangle", "rectangle"), ("Rounded Rectangle", "roundedRectangle")]),
+    (
+        "Basic Shapes",
+        &[
+            ("Text Box", "textBox"),
+            ("Oval", "ellipse"),
+            ("Triangle", "triangle"),
+            ("Right Triangle", "rightTriangle"),
+            ("Parallelogram", "parallelogram"),
+            ("Trapezoid", "trapezoid"),
+            ("Diamond", "diamond"),
+            ("Pentagon", "pentagon"),
+            ("Hexagon", "hexagon"),
+            ("Octagon", "octagon"),
+            ("Cross", "plus"),
+        ],
+    ),
+    (
+        "Block Arrows",
+        &[("Arrow: Right", "rightArrow"), ("Arrow: Left", "leftArrow"), ("Arrow: Up", "upArrow"), ("Arrow: Down", "downArrow"), ("Chevron", "chevron")],
+    ),
+    ("Stars and Banners", &[("Star: 5 Points", "star5")]),
+];
+
+fn shapes_gallery(app: &mut SheetApp, ui: &mut Ui) {
+    let t = Tokens::get(ui.ctx());
+    let lang = app.ui.language;
+    ui.set_width(250.0);
+    for (title, items) in SHAPE_SECTIONS {
+        ui.label(egui::RichText::new(lang.tr(title)).strong().small());
+        crate::rtl::scope(ui, |ui| {
+            ui.horizontal_wrapped(|ui| {
+                ui.spacing_mut().item_spacing = vec2(2.0, 2.0);
+                for (name, key) in *items {
+                    let label = lang.tr(name);
+                    let (rect, resp) = ui.allocate_exact_size(vec2(26.0, 26.0), egui::Sense::click());
+                    resp.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, true, label));
+                    if resp.hovered() {
+                        ui.painter().rect_filled(rect, 3.0, t.hover);
+                    }
+                    paint_shape_thumb(ui.painter(), rect.shrink(5.0), key, t.text);
+                    let resp = resp.on_hover_cursor(egui::CursorIcon::PointingHand).on_hover_text(label);
+                    if resp.clicked() {
+                        act(app, "insert.shape", json!({"kind": key}));
+                        ui.close();
+                    }
+                }
+            });
+        });
+        ui.add_space(4.0);
+    }
+}
+
+/// A shape as the gallery shows it: its outline in the text colour, unfilled.
+fn paint_shape_thumb(p: &egui::Painter, r: egui::Rect, key: &str, ink: egui::Color32) {
+    use sheetswaraq_engine::model::ShapeKind;
+    let stroke = Stroke::new(1.3, ink);
+    match key {
+        "line" => {
+            p.line_segment([r.left_top(), r.right_bottom()], stroke);
+        }
+        "arrow" => {
+            p.line_segment([r.left_top(), r.right_bottom()], stroke);
+            let d = (r.right_bottom() - r.left_top()).normalized();
+            let n = vec2(-d.y, d.x);
+            let tip = r.right_bottom();
+            p.add(egui::epaint::PathShape::convex_polygon(vec![tip, tip - d * 5.0 + n * 3.0, tip - d * 5.0 - n * 3.0], ink, Stroke::NONE));
+        }
+        "rectangle" => {
+            p.rect_stroke(r, 0.0, stroke, StrokeKind::Inside);
+        }
+        "roundedRectangle" => {
+            p.rect_stroke(r, 4.0, stroke, StrokeKind::Inside);
+        }
+        "textBox" => {
+            p.rect_stroke(r, 0.0, stroke, StrokeKind::Inside);
+            p.text(r.center(), egui::Align2::CENTER_CENTER, "A", crate::theme::ui_font(10.0), ink);
+        }
+        "ellipse" => {
+            p.add(egui::Shape::ellipse_stroke(r.center(), r.size() / 2.0, stroke));
+        }
+        "triangle" => {
+            p.add(egui::epaint::PathShape::closed_line(vec![egui::pos2(r.center().x, r.top()), r.right_bottom(), r.left_bottom()], stroke));
+        }
+        other => {
+            if let Some(kind) = ShapeKind::from_key(other) {
+                crate::chartview::paint_outline_shape(p, r, kind, egui::Color32::TRANSPARENT, stroke);
+            }
+        }
     }
 }

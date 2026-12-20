@@ -202,6 +202,42 @@ pub enum Icon {
     Grow,
     /// Decrease Font Size: a small A with a down mark.
     Shrink,
+    /// Select Objects: a lasso.
+    Lasso,
+    /// Ink to Shape.
+    InkToShape,
+    /// A pen of the Draw tab, shown in its ink colour.
+    Ink(Color32),
+    /// Highlighter.
+    Highlighter,
+    /// Check Accessibility.
+    Accessibility,
+    /// Allow Edit Ranges: an open lock.
+    Unlock,
+    /// Action Journal: a clock with a back arrow.
+    History,
+    /// Agent Control: a sparkle.
+    Sparkle,
+    /// New Macro (and Rename): a pencil on a page.
+    EditMacro,
+    /// Insert Sheet Rows.
+    InsertAbove,
+    /// Insert Sheet Columns.
+    InsertLeft,
+    /// Row Height.
+    RowHeight,
+    /// AutoFit.
+    Autofit,
+    /// Replace.
+    Replace,
+    /// Clear Formats.
+    ClearFormat,
+    /// Hide.
+    EyeOff,
+    /// Unhide.
+    Eye,
+    /// Light mode: a sun (the theme button while the interface is dark).
+    LightMode,
 }
 
 
@@ -364,6 +400,24 @@ pub fn shared_id(icon: Icon) -> &'static str {
         Icon::StopSquare => "square",
         Icon::Grow => "grow",
         Icon::Shrink => "shrink",
+        Icon::Lasso => "lasso",
+        Icon::InkToShape => "ink_to_shape",
+        Icon::Ink(_) => "pencil",
+        Icon::Highlighter => "highlighter_pen",
+        Icon::Accessibility => "accessibility",
+        Icon::Unlock => "unlock",
+        Icon::History => "history",
+        Icon::Sparkle => "sparkle",
+        Icon::EditMacro => "edit",
+        Icon::InsertAbove => "insert_above",
+        Icon::InsertLeft => "insert_left",
+        Icon::RowHeight => "row_height",
+        Icon::Autofit => "autofit",
+        Icon::Replace => "replace",
+        Icon::ClearFormat => "clear_format",
+        Icon::EyeOff => "eye_off",
+        Icon::Eye => "eye",
+        Icon::LightMode => "light_mode",
     }
 }
 
@@ -379,6 +433,9 @@ fn follows_reading_direction(icon: Icon) -> bool {
 enum Look {
     Colour,
     Mask,
+    /// White, with the drawing's detail kept as shades of white: for a coloured ground such as
+    /// the green File pages, where the coloured drawings would lose contrast.
+    White,
 }
 
 /// The pictures made so far: (id, pixels, dark, mirrored, look) -> texture.
@@ -393,10 +450,22 @@ fn raster(id: &str, size: u16, px: u32, dark: bool, mirrored: bool, look: Look) 
     let scale = px as f32 / tree.size().width().max(1.0);
     resvg::render(&tree, resvg::tiny_skia::Transform::from_scale(scale, scale), &mut pixmap.as_mut());
     let mut image = ColorImage::from_rgba_premultiplied([px as usize, px as usize], pixmap.data());
-    if look == Look::Mask {
-        for p in &mut image.pixels {
-            *p = Color32::from_white_alpha(p.a());
+    match look {
+        Look::Mask => {
+            for p in &mut image.pixels {
+                *p = Color32::from_white_alpha(p.a());
+            }
         }
+        Look::White => {
+            for p in &mut image.pixels {
+                let a = f32::from(p.a());
+                if a > 0.0 {
+                    let lum = (0.299 * f32::from(p.r()) + 0.587 * f32::from(p.g()) + 0.114 * f32::from(p.b())) / a;
+                    *p = Color32::from_white_alpha((a * (0.35 + 0.65 * lum.clamp(0.0, 1.0))).round() as u8);
+                }
+            }
+        }
+        Look::Colour => {}
     }
     Some(image)
 }
@@ -431,10 +500,18 @@ fn paint_shared(p: &Painter, rect: Rect, icon: Icon, c: Color32, look: Look) {
     let t = Tokens::get(ctx);
     let (dark, tint) = match look {
         Look::Mask => (false, c),
+        Look::White => (true, Color32::WHITE),
+        // A pen shows its ink colour; black ink would vanish on the dark ribbon.
+        Look::Colour if matches!(icon, Icon::Ink(_)) => {
+            let Icon::Ink(ink) = icon else { unreachable!() };
+            let ink = if t.dark && ink.r().max(ink.g()).max(ink.b()) < 60 { t.text } else { ink };
+            (false, if c == t.text_disabled { ink.gamma_multiply(0.4) } else { ink })
+        }
         // A disabled command passes the disabled text colour; a coloured picture shows it by fading.
         Look::Colour if c == t.text_disabled => (t.dark, Color32::from_white_alpha(102)),
         Look::Colour => (on_dark(c), Color32::WHITE),
     };
+    let look = if matches!(icon, Icon::Ink(_)) && look == Look::Colour { Look::Mask } else { look };
     if let Some(texture) = texture(ctx, shared_id(icon), side, dark, mirrored, look) {
         p.image(texture.id(), square, Rect::from_min_max(pos2(0.0, 0.0), pos2(1.0, 1.0)), tint);
     }
@@ -450,6 +527,11 @@ pub fn paint(p: &Painter, rect: Rect, icon: Icon, c: Color32) {
 /// asks for is already in the drawing.
 pub fn paint_accent(p: &Painter, rect: Rect, icon: Icon, c: Color32, _accent: Option<Color32>) {
     paint_shared(p, rect, icon, c, Look::Colour);
+}
+
+/// Draws `icon` in white on a coloured ground (the green File pages' side bar).
+pub fn paint_on_accent(p: &Painter, rect: Rect, icon: Icon) {
+    paint_shared(p, rect, icon, Color32::WHITE, Look::White);
 }
 
 /// Draws `icon` on the sheet as a one-colour shape in `c` (a check box's tick, a filter button,

@@ -133,7 +133,7 @@ pub(super) fn insert_shape(s: &mut Session, p: &Json) -> Result<Json> {
         "line" => ShapeKind::Line,
         "arrow" => ShapeKind::Arrow,
         "textBox" => ShapeKind::TextBox,
-        _ => ShapeKind::Rectangle,
+        other => ShapeKind::from_key(other).unwrap_or(ShapeKind::Rectangle),
     };
     let d = s.doc()?;
     let id = d.wb.next_object_id();

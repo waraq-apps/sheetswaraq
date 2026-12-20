@@ -934,6 +934,103 @@ pub enum ShapeKind {
     /// An equation: `Shape::text` holds its LaTeX source, `Shape::line` its ink colour
     /// (`Color::Auto` for the sheet's text colour) and `Shape::math` its cached layout.
     Equation,
+    // Excel's outline shapes ("preset geometry"), each drawn from [`ShapeKind::outline`].
+    Diamond,
+    Pentagon,
+    Hexagon,
+    Octagon,
+    RightTriangle,
+    Parallelogram,
+    Trapezoid,
+    Plus,
+    Star5,
+    Chevron,
+    RightArrowBlock,
+    LeftArrowBlock,
+    UpArrowBlock,
+    DownArrowBlock,
+}
+
+/// The outline shapes: kind, the `insert.shape` key, the DrawingML preset name, and the outline
+/// as points in the unit square (x right, y down).
+const OUTLINES: &[(ShapeKind, &str, &str, &[[f32; 2]])] = &[
+    (ShapeKind::Diamond, "diamond", "diamond", &[[0.5, 0.0], [1.0, 0.5], [0.5, 1.0], [0.0, 0.5]]),
+    (ShapeKind::Pentagon, "pentagon", "pentagon", &[[0.5, 0.0], [1.0, 0.38], [0.81, 1.0], [0.19, 1.0], [0.0, 0.38]]),
+    (ShapeKind::Hexagon, "hexagon", "hexagon", &[[0.25, 0.0], [0.75, 0.0], [1.0, 0.5], [0.75, 1.0], [0.25, 1.0], [0.0, 0.5]]),
+    (
+        ShapeKind::Octagon,
+        "octagon",
+        "octagon",
+        &[[0.29, 0.0], [0.71, 0.0], [1.0, 0.29], [1.0, 0.71], [0.71, 1.0], [0.29, 1.0], [0.0, 0.71], [0.0, 0.29]],
+    ),
+    (ShapeKind::RightTriangle, "rightTriangle", "rtTriangle", &[[0.0, 0.0], [1.0, 1.0], [0.0, 1.0]]),
+    (ShapeKind::Parallelogram, "parallelogram", "parallelogram", &[[0.25, 0.0], [1.0, 0.0], [0.75, 1.0], [0.0, 1.0]]),
+    (ShapeKind::Trapezoid, "trapezoid", "trapezoid", &[[0.25, 0.0], [0.75, 0.0], [1.0, 1.0], [0.0, 1.0]]),
+    (
+        ShapeKind::Plus,
+        "plus",
+        "plus",
+        &[
+            [0.25, 0.0], [0.75, 0.0], [0.75, 0.25], [1.0, 0.25], [1.0, 0.75], [0.75, 0.75],
+            [0.75, 1.0], [0.25, 1.0], [0.25, 0.75], [0.0, 0.75], [0.0, 0.25], [0.25, 0.25],
+        ],
+    ),
+    (
+        ShapeKind::Star5,
+        "star5",
+        "star5",
+        &[
+            [0.5, 0.0], [0.612, 0.346], [0.976, 0.345], [0.681, 0.559], [0.794, 0.905],
+            [0.5, 0.69], [0.206, 0.905], [0.319, 0.559], [0.024, 0.345], [0.388, 0.346],
+        ],
+    ),
+    (ShapeKind::Chevron, "chevron", "chevron", &[[0.0, 0.0], [0.7, 0.0], [1.0, 0.5], [0.7, 1.0], [0.0, 1.0], [0.3, 0.5]]),
+    (
+        ShapeKind::RightArrowBlock,
+        "rightArrow",
+        "rightArrow",
+        &[[0.0, 0.25], [0.6, 0.25], [0.6, 0.0], [1.0, 0.5], [0.6, 1.0], [0.6, 0.75], [0.0, 0.75]],
+    ),
+    (
+        ShapeKind::LeftArrowBlock,
+        "leftArrow",
+        "leftArrow",
+        &[[1.0, 0.25], [0.4, 0.25], [0.4, 0.0], [0.0, 0.5], [0.4, 1.0], [0.4, 0.75], [1.0, 0.75]],
+    ),
+    (
+        ShapeKind::UpArrowBlock,
+        "upArrow",
+        "upArrow",
+        &[[0.25, 1.0], [0.25, 0.4], [0.0, 0.4], [0.5, 0.0], [1.0, 0.4], [0.75, 0.4], [0.75, 1.0]],
+    ),
+    (
+        ShapeKind::DownArrowBlock,
+        "downArrow",
+        "downArrow",
+        &[[0.25, 0.0], [0.75, 0.0], [0.75, 0.6], [1.0, 0.6], [0.5, 1.0], [0.0, 0.6], [0.25, 0.6]],
+    ),
+];
+
+impl ShapeKind {
+    /// An outline shape's outline, as points in the unit square (x right, y down).
+    pub fn outline(self) -> Option<&'static [[f32; 2]]> {
+        OUTLINES.iter().find(|(k, ..)| *k == self).map(|(.., pts)| *pts)
+    }
+
+    /// An outline shape's DrawingML preset name (`a:prstGeom/@prst`).
+    pub fn preset(self) -> Option<&'static str> {
+        OUTLINES.iter().find(|(k, ..)| *k == self).map(|(_, _, prst, _)| *prst)
+    }
+
+    /// The outline shape a DrawingML preset name stands for.
+    pub fn from_preset(prst: &str) -> Option<ShapeKind> {
+        OUTLINES.iter().find(|(_, _, p, _)| *p == prst).map(|(k, ..)| *k)
+    }
+
+    /// The outline shape an `insert.shape` key names.
+    pub fn from_key(key: &str) -> Option<ShapeKind> {
+        OUTLINES.iter().find(|(_, k, ..)| *k == key).map(|(k, ..)| *k)
+    }
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]

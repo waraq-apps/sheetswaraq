@@ -377,6 +377,20 @@ pub(crate) fn paint_objects(app: &SheetApp, p: &Painter, geo: &Geo, wb: &Arc<Wor
                 crate::equation::paint_shape(p, r, sp, wb, geo.z);
                 label = false;
             }
+            ShapeKind::Diamond
+            | ShapeKind::Pentagon
+            | ShapeKind::Hexagon
+            | ShapeKind::Octagon
+            | ShapeKind::RightTriangle
+            | ShapeKind::Parallelogram
+            | ShapeKind::Trapezoid
+            | ShapeKind::Plus
+            | ShapeKind::Star5
+            | ShapeKind::Chevron
+            | ShapeKind::RightArrowBlock
+            | ShapeKind::LeftArrowBlock
+            | ShapeKind::UpArrowBlock
+            | ShapeKind::DownArrowBlock => paint_outline_shape(p, r, sp.kind, fill, Stroke::new(1.0, line)),
             ShapeKind::Line | ShapeKind::Arrow => {
                 p.line_segment([r.left_top(), r.right_bottom()], Stroke::new(2.0, line));
                 if sp.kind == ShapeKind::Arrow {
@@ -818,5 +832,80 @@ pub(crate) mod tests {
             out.textures_delta.clear();
         }
         assert!(checked);
+    }
+}
+
+/// Paints one of Excel's outline shapes (a diamond, a star, a block arrow…) in `r`: the outline
+/// filled (concave ones too, by ear clipping) and stroked. Also draws the Shapes gallery.
+pub(crate) fn paint_outline_shape(p: &Painter, r: Rect, kind: ShapeKind, fill: Color32, stroke: Stroke) {
+    let Some(unit) = kind.outline() else { return };
+    let pts: Vec<Pos2> = unit.iter().map(|q| pos2(r.left() + q[0] * r.width(), r.top() + q[1] * r.height())).collect();
+    if fill.a() > 0 {
+        let mut mesh = egui::epaint::Mesh::default();
+        for q in &pts {
+            mesh.colored_vertex(*q, fill);
+        }
+        for [a, b, c] in ear_clip(&pts) {
+            mesh.add_triangle(a, b, c);
+        }
+        p.add(egui::Shape::mesh(mesh));
+    }
+    if stroke.color.a() > 0 && stroke.width > 0.0 {
+        p.add(PathShape::closed_line(pts, stroke));
+    }
+}
+
+/// Triangles covering a simple polygon (ear clipping), as vertex indices.
+fn ear_clip(pts: &[Pos2]) -> Vec<[u32; 3]> {
+    let cross = |a: Pos2, b: Pos2, c: Pos2| (b.x - a.x) * (c.y - a.y) - (b.y - a.y) * (c.x - a.x);
+    let area: f32 = (0..pts.len()).map(|i| cross(Pos2::ZERO, pts[i], pts[(i + 1) % pts.len()])).sum();
+    let turn = if area >= 0.0 { 1.0 } else { -1.0 };
+    let mut left: Vec<usize> = (0..pts.len()).collect();
+    let mut out = Vec::new();
+    let mut guard = 0;
+    while left.len() > 3 && guard < 10_000 {
+        guard += 1;
+        let n = left.len();
+        let mut clipped = false;
+        for i in 0..n {
+            let (ia, ib, ic) = (left[(i + n - 1) % n], left[i], left[(i + 1) % n]);
+            let (a, b, c) = (pts[ia], pts[ib], pts[ic]);
+            if cross(a, b, c) * turn <= 0.0 {
+                continue;
+            }
+            let inside = left.iter().any(|&j| {
+                j != ia && j != ib && j != ic && {
+                    let q = pts[j];
+                    cross(a, b, q) * turn > 0.0 && cross(b, c, q) * turn > 0.0 && cross(c, a, q) * turn > 0.0
+                }
+            });
+            if !inside {
+                out.push([ia as u32, ib as u32, ic as u32]);
+                left.remove(i);
+                clipped = true;
+                break;
+            }
+        }
+        if !clipped {
+            break;
+        }
+    }
+    if left.len() == 3 {
+        out.push([left[0] as u32, left[1] as u32, left[2] as u32]);
+    }
+    out
+}
+
+#[cfg(test)]
+mod outline_tests {
+    use super::*;
+
+    #[test]
+    fn every_outline_shape_is_fully_triangulated() {
+        for kind in [ShapeKind::Star5, ShapeKind::Plus, ShapeKind::RightArrowBlock, ShapeKind::Chevron, ShapeKind::Diamond, ShapeKind::DownArrowBlock] {
+            let unit = kind.outline().unwrap();
+            let pts: Vec<Pos2> = unit.iter().map(|q| pos2(q[0] * 100.0, q[1] * 100.0)).collect();
+            assert_eq!(ear_clip(&pts).len(), pts.len() - 2, "{kind:?}");
+        }
     }
 }
