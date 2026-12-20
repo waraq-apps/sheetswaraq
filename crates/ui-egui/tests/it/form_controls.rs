@@ -604,7 +604,7 @@ fn insert_tab() -> Harness {
             },
             app,
         );
-    h.run_steps(4);
+    h.run_steps(40);
     h
 }
 

@@ -20,7 +20,7 @@ fn harness() -> egui_kittest::Harness<'static, SheetApp> {
         },
         crate::common::app(session),
     );
-    h.run_steps(6);
+    h.run_steps(40);
     h
 }
 
