@@ -112,12 +112,12 @@ pub(super) fn home(app: &mut SheetApp, ui: &mut Ui) {
         ui.horizontal(|ui| {
             font_combo(app, ui, &st, 150.0);
             size_combo(app, ui, &st, egui::Id::unique("sheetswaraq.font_size_box"));
-            let __k = icon_button(ui, Icon::Plus, t.text, "Increase Font Size", vec2(22.0, 23.0));
+            let __k = icon_button(ui, Icon::Grow, t.text, "Increase Font Size", vec2(22.0, 23.0));
             control_keytip(app, ui, &__k, "home.increaseFontSize");
             if __k.clicked() {
                 act(app, "home.increaseFontSize", json!({}));
             }
-            let __k = icon_button(ui, Icon::Minus, t.text, "Decrease Font Size", vec2(22.0, 23.0));
+            let __k = icon_button(ui, Icon::Shrink, t.text, "Decrease Font Size", vec2(22.0, 23.0));
             control_keytip(app, ui, &__k, "home.decreaseFontSize");
             if __k.clicked() {
                 act(app, "home.decreaseFontSize", json!({}));
@@ -975,15 +975,13 @@ fn submenu_arrow(ui: &Ui, row: &egui::Response) {
 }
 
 /// The face and menu drawing of a Draw Borders tool.
-fn tool_icon(p: &egui::Painter, r: egui::Rect, tool: &str, ink: egui::Color32, faint: egui::Color32) {
-    match tool {
-        "erase" => icons::paint(p, r, Icon::Eraser, ink),
-        _ => {
-            let preset = if tool == "grid" { "all" } else { "outside" };
-            crate::border_preview::preset_icon(p, r.shrink(2.0), preset, faint, faint);
-            p.line_segment([r.left_bottom() + egui::vec2(4.0, -4.0), r.right_top() + egui::vec2(1.0, -1.0)], egui::Stroke::new(2.0, ink));
-        }
-    }
+fn tool_icon(p: &egui::Painter, r: egui::Rect, tool: &str, ink: egui::Color32, _faint: egui::Color32) {
+    let icon = match tool {
+        "erase" => Icon::Eraser,
+        "grid" => Icon::BorderAll,
+        _ => Icon::Pen,
+    };
+    icons::paint(p, r, icon, ink);
 }
 
 /// Excel's mini toolbar, shown with the cell's right-click menu: font, size, grow and shrink,
@@ -998,7 +996,7 @@ pub(crate) fn mini_toolbar(app: &mut SheetApp, ui: &mut Ui) {
         ui.horizontal(|ui| {
             font_combo(app, ui, &st, 112.0);
             size_combo(app, ui, &st, egui::Id::unique("sheetswaraq.mini_size_box"));
-            for (icon, tip, id) in [(Icon::Plus, "Increase Font Size", "home.increaseFontSize"), (Icon::Minus, "Decrease Font Size", "home.decreaseFontSize")] {
+            for (icon, tip, id) in [(Icon::Grow, "Increase Font Size", "home.increaseFontSize"), (Icon::Shrink, "Decrease Font Size", "home.decreaseFontSize")] {
                 let b = icon_button(ui, icon, t.text, tip, small);
                 b.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, true, tip));
                 if b.clicked() {
