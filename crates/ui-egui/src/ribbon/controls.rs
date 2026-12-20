@@ -1,6 +1,7 @@
 use super::{Rect, Sense, SheetApp, Stroke, StrokeKind, Style, Tokens, Ui, keytip_table, pos2, theme, vec2};
 
 pub(super) fn sep(ui: &mut Ui) {
+    crate::widgets::next_group(ui.ctx());
     let t = Tokens::get(ui.ctx());
     let (r, _) = ui.allocate_exact_size(vec2(13.0, 72.0), Sense::hover());
     ui.painter().line_segment([pos2(r.center().x, r.top() + 6.0), pos2(r.center().x, r.bottom() - 6.0)], Stroke::new(1.0, t.separator));
@@ -273,6 +274,24 @@ fn combo_popup(
     result
 }
 
+/// A submenu entry with its icon, as Excel's menus have (rule M7).
+pub(super) fn icon_menu<R>(ui: &mut Ui, icon: crate::icons::Icon, label: &str, add: impl FnOnce(&mut Ui) -> R) {
+    let text = crate::i18n::current(ui.ctx()).tr(label).to_owned();
+    match crate::icons::image(ui.ctx(), icon, 16.0) {
+        Some(image) => {
+            ui.menu_button((image, text), add);
+        }
+        None => {
+            ui.menu_button(text, add);
+        }
+    }
+}
+
+/// A menu entry with its icon (rule M7); clicked like a button.
+pub(super) fn icon_item(ui: &mut Ui, icon: crate::icons::Icon, label: &str) -> egui::Response {
+    crate::grid::menus::menu_row(ui, Some(icon), label)
+}
+
 /// The icon a ribbon menu item shows, from the shared set; `None` until the set has one.
 pub(super) fn menu_icon(label: &str) -> Option<crate::icons::Icon> {
     use crate::icons::Icon;
@@ -311,6 +330,8 @@ pub(super) fn menu_icon(label: &str) -> Option<crate::icons::Icon> {
         "New Note" | "Show/Hide Note" | "Show All Notes" => Icon::Note,
         "Convert to Comments" => Icon::Comment,
         "Data Validation…" => Icon::Validation,
+        "Circle Invalid Data" => Icon::HighlightFields,
+        "Top 10 Items" | "Top 10%" | "Bottom 10 Items" | "Bottom 10%" | "Above Average" | "Below Average" => Icon::SortDesc,
         "Automatic" | "Automatic Except for Data Tables" | "Manual" => Icon::Calc,
         "Flash Fill" => Icon::Sparkle,
         _ => return None,

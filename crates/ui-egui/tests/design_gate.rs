@@ -68,7 +68,7 @@ fn harness(s: Session, scale: f32) -> Harness {
 const MENUS: &[(&str, &str, &str)] = &[
     ("menu-home-paste", "Home", "Paste"),
     ("menu-home-underline", "Home", "Underline"),
-    ("menu-home-borders", "Home", "Borders"),
+    ("menu-home-borders", "Home", "Border presets"),
     ("menu-home-fill-color", "Home", "Fill Color"),
     ("menu-home-font-color", "Home", "Font Color"),
     ("menu-home-orientation", "Home", "Orientation"),
@@ -116,7 +116,7 @@ const MENUS: &[(&str, &str, &str)] = &[
     ("menu-formulas-use-in-formula", "Formulas", "Use in Formula"),
     ("menu-formulas-error-checking", "Formulas", "Error Checking"),
     ("menu-formulas-calculation-options", "Formulas", "Calculation Options"),
-    ("menu-data-get-data", "Data", "Get Data (Text/CSV)"),
+    ("menu-data-get-data", "Data", "Get Data\n(Text/CSV)"),
     ("menu-data-data-validation", "Data", "Data Validation"),
     ("menu-data-what-if-analysis", "Data", "What-If Analysis"),
     ("menu-review-notes", "Review", "Notes"),
@@ -125,7 +125,7 @@ const MENUS: &[(&str, &str, &str)] = &[
     ("menu-view-display-theme", "View", "Display theme"),
     ("menu-view-interface-size", "View", "Interface size"),
     ("menu-view-interface-language", "View", "Interface language"),
-    ("menu-automate-run-macro", "Automate", "Run Macro"),
+    ("menu-automate-run-macro", "Automate", "Run\nMacro"),
     ("menu-title-bar-undo-list", "Home", "Undo list"),
     ("menu-title-bar-more-commands", "Home", "More commands"),
     ("menu-title-bar-share", "Home", "Share"),
@@ -228,7 +228,7 @@ fn design_gate_screens() {
                 // Every ribbon tab, to see each icon of the shared set in place.
                 for tab in ["Home", "Insert", "Draw", "Page Layout", "Formulas", "Data", "Review", "View", "Automate"] {
                     h.state_mut().run("ui.ribbonTab", json!({"tab": tab})).unwrap();
-                    h.run_steps(6);
+                    h.run_steps(40);
                     shot(&mut h, &format!("tab-{}-{tag}", tab.to_lowercase().replace(' ', "-")));
                 }
                 // Every drop-down of the ribbon, opened (rule M10: the list is
@@ -246,6 +246,22 @@ fn design_gate_screens() {
                     h.run_steps(3);
                 }
                 println!("MENU SHOTS MISSING ({}): {missing:?}", missing.len());
+                // The dialogs with number fields (rule D5): margins, indent and orientation, font size,
+                // row height and column width.
+                for (shot_name, dialog, params) in [
+                    ("dialog-page-setup-margins", "pageSetup", json!({"tab": "Margins"})),
+                    ("dialog-page-setup-page", "pageSetup", json!({"tab": "Page"})),
+                    ("dialog-format-cells-alignment", "formatCells", json!({"tab": "Alignment"})),
+                    ("dialog-format-cells-font", "formatCells", json!({"tab": "Font"})),
+                    ("dialog-row-height", "rowHeight", json!({})),
+                    ("dialog-column-width", "columnWidth", json!({})),
+                ] {
+                    h.state_mut().open_dialog(dialog, params);
+                    h.run_steps(8);
+                    shot(&mut h, &format!("{shot_name}-{tag}"));
+                    h.key_press(Key::Escape);
+                    h.run_steps(4);
+                }
                 h.state_mut().run("ui.ribbonTab", json!({"tab": "Home"})).unwrap();
                 h.run_steps(4);
                 // The cell's right-click menu with Excel's mini toolbar above it.

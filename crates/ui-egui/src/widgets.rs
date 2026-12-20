@@ -199,6 +199,42 @@ pub fn density(ctx: &egui::Context) -> u8 {
     ctx.data(|d| d.get_temp(egui::Id::new(DENSITY))).unwrap_or(0)
 }
 
+/// Starts drawing a ribbon tab collapsed `step` steps, Excel's way: one group at a time from the
+/// tab's end (the right in English, the left in Arabic), each round one level further. `groups` is
+/// how many groups the tab had last frame.
+pub fn begin_groups(ctx: &egui::Context, step: usize, groups: usize) {
+    ctx.data_mut(|d| d.insert_temp(egui::Id::new("sheetswaraq.ribbon_groups_plan"), (step, groups.max(1), 0usize)));
+    set_density(ctx, group_level(step, groups.max(1), 0));
+}
+
+/// Moves on to the tab's next group (the ribbon's separator calls it).
+pub fn next_group(ctx: &egui::Context) {
+    let plan: Option<(usize, usize, usize)> = ctx.data(|d| d.get_temp(egui::Id::new("sheetswaraq.ribbon_groups_plan")));
+    if let Some((step, groups, at)) = plan {
+        ctx.data_mut(|d| d.insert_temp(egui::Id::new("sheetswaraq.ribbon_groups_plan"), (step, groups, at + 1)));
+        set_density(ctx, group_level(step, groups, at + 1));
+    }
+}
+
+/// Ends the tab: what is drawn after it is not collapsed.
+pub fn end_groups(ctx: &egui::Context) {
+    ctx.data_mut(|d| d.remove_temp::<(usize, usize, usize)>(egui::Id::new("sheetswaraq.ribbon_groups_plan")));
+    set_density(ctx, 0);
+}
+
+/// How many groups the tab being drawn has had so far.
+pub fn groups_drawn(ctx: &egui::Context) -> usize {
+    ctx.data(|d| d.get_temp::<(usize, usize, usize)>(egui::Id::new("sheetswaraq.ribbon_groups_plan"))).map_or(1, |(_, _, at)| at + 1)
+}
+
+/// The collapse level of group `g` (0 = first drawn) of `groups` after `step` steps.
+pub fn group_level(step: usize, groups: usize, g: usize) -> u8 {
+    let rounds = step / groups;
+    let extra = step % groups;
+    let level = rounds + usize::from(g >= groups - extra && extra > 0);
+    level.min(3) as u8
+}
+
 /// Sets the ribbon's collapse level for what is drawn next (see [`density`]).
 pub fn set_density(ctx: &egui::Context, level: u8) {
     ctx.data_mut(|d| d.insert_temp(egui::Id::new(DENSITY), level));
@@ -400,6 +436,11 @@ pub(crate) fn split_button_painted(ui: &mut Ui, tip: &str, face: impl FnOnce(&eg
     face(ui.painter(), main);
     icons::paint(ui.painter(), Rect::from_center_size(arrow.center(), vec2(10.0, 10.0)), Icon::Chevron, t.text_dim);
     point_at(ui, &a, tip);
+    // Named like the big split buttons: the face by its command, the arrow "… options".
+    let enabled = ui.is_enabled();
+    let name = tr(ui, tip).to_owned();
+    m.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, enabled, &name));
+    a.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, enabled, format!("{name} options")));
     (m.on_hover_text(tip_text(ui, tip)).clicked(), a)
 }
 

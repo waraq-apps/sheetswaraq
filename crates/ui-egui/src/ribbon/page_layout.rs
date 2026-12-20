@@ -49,36 +49,7 @@ pub(super) fn page_layout(app: &mut SheetApp, ui: &mut Ui) {
     let s = big_button(ui, Icon::Paper, "Size", "Paper Size", true);
     control_keytip(app, ui, &s, "pageLayout.size");
     egui::Popup::menu(&s).show(|ui| {
-        // B4/B5/B6 are the JIS sizes Japanese Excel uses; the ISO ones stay selectable by name.
-        for p in [
-            "Letter",
-            "Legal",
-            "Tabloid",
-            "Executive",
-            "A0",
-            "A1",
-            "A2",
-            "A3",
-            "A4",
-            "A5",
-            "A6",
-            "B4",
-            "B5",
-            "B6",
-            "Japanese Postcard",
-            "Japanese Double Postcard",
-            "Japanese Envelope #3",
-            "Japanese Envelope #4",
-            "Japanese Envelope Kaku #2",
-            "Japanese Envelope Kaku #3",
-            "B4 (ISO)",
-            "B5 (ISO)",
-            "B6 (ISO)",
-        ] {
-            if ui.button(p).clicked() {
-                act(app, "pageLayout.size", json!({"paper": p}));
-            }
-        }
+        paper_sizes(app, ui);
     });
     let pa = big_button(ui, Icon::PrintArea, "Print\nArea", "Print Area", true);
     anchor_keytip(app, ui, &pa, &["pageLayout.printArea"]);
@@ -160,4 +131,70 @@ pub(super) fn page_layout(app: &mut SheetApp, ui: &mut Ui) {
     if r.clicked() {
         act(app, "view.rightToLeft", json!({"on": !rtl}));
     }
+}
+
+/// Page Layout › Size as Excel shows it: each paper with its page (or envelope) picture, its name and
+/// its size in grey below, in the interface language and reading direction (rule M7). B4/B5/B6 are
+/// the JIS sizes Japanese Excel uses; the ISO ones stay selectable by name.
+const PAPER_SIZES: &[(&str, f32, f32)] = &[
+    ("Letter", 21.59, 27.94),
+    ("Legal", 21.59, 35.56),
+    ("Tabloid", 27.94, 43.18),
+    ("Executive", 18.41, 26.67),
+    ("A0", 84.1, 118.9),
+    ("A1", 59.4, 84.1),
+    ("A2", 42.0, 59.4),
+    ("A3", 29.7, 42.0),
+    ("A4", 21.0, 29.7),
+    ("A5", 14.8, 21.0),
+    ("A6", 10.5, 14.8),
+    ("B4", 25.7, 36.4),
+    ("B5", 18.2, 25.7),
+    ("B6", 12.8, 18.2),
+    ("Japanese Postcard", 10.0, 14.8),
+    ("Japanese Double Postcard", 20.0, 14.8),
+    ("Japanese Envelope #3", 12.0, 23.5),
+    ("Japanese Envelope #4", 9.0, 20.5),
+    ("Japanese Envelope Kaku #2", 24.0, 33.2),
+    ("Japanese Envelope Kaku #3", 21.6, 27.7),
+    ("B4 (ISO)", 25.0, 35.3),
+    ("B5 (ISO)", 17.6, 25.0),
+    ("B6 (ISO)", 12.5, 17.6),
+];
+
+/// A length in centimetres as Excel writes it: no padded zeros ("21 cm", "29.7 cm").
+fn cm(v: f32) -> String {
+    let s = format!("{v:.2}");
+    s.trim_end_matches('0').trim_end_matches('.').to_owned()
+}
+
+fn paper_sizes(app: &mut SheetApp, ui: &mut Ui) {
+    let lang = crate::i18n::current(ui.ctx());
+    let t = Tokens::get(ui.ctx());
+    let rtl = crate::rtl::on(ui.ctx());
+    let unit = lang.tr("cm");
+    egui::ScrollArea::vertical().max_height(460.0).show(ui, |ui| {
+        for &(paper, w, h) in PAPER_SIZES {
+            let name = lang.tr(paper);
+            let size = format!("{} {unit} × {} {unit}", cm(w), cm(h));
+            let (rect, row) = ui.allocate_exact_size(egui::vec2(250.0, 40.0), egui::Sense::click());
+            if row.hovered() {
+                ui.painter().rect_filled(rect, 3.0, t.hover);
+            }
+            let icon = if paper.contains("Envelope") { Icon::Envelope } else { Icon::Paper };
+            let (icon_x, text_x, align) = if rtl {
+                (rect.right() - 20.0, rect.right() - 42.0, egui::Align2::RIGHT_CENTER)
+            } else {
+                (rect.left() + 20.0, rect.left() + 42.0, egui::Align2::LEFT_CENTER)
+            };
+            crate::icons::paint(ui.painter(), egui::Rect::from_center_size(egui::pos2(icon_x, rect.center().y), egui::vec2(24.0, 24.0)), icon, t.text);
+            ui.painter().text(egui::pos2(text_x, rect.top() + 12.0), align, name, crate::theme::ui_font(12.5), t.text);
+            ui.painter().text(egui::pos2(text_x, rect.top() + 28.0), align, &size, crate::theme::ui_font(11.0), t.text_dim);
+            row.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, true, name));
+            if row.on_hover_cursor(egui::CursorIcon::PointingHand).clicked() {
+                act(app, "pageLayout.size", json!({"paper": paper}));
+                ui.close();
+            }
+        }
+    });
 }
