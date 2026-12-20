@@ -110,8 +110,8 @@ pub(super) fn home(app: &mut SheetApp, ui: &mut Ui) {
     // Font
     crate::rtl::vertical(ui, |ui| {
         ui.horizontal(|ui| {
-            font_combo(app, ui, &st);
-            size_combo(app, ui, &st);
+            font_combo(app, ui, &st, 150.0);
+            size_combo(app, ui, &st, egui::Id::unique("sheetswaraq.font_size_box"));
             let __k = icon_button(ui, Icon::Plus, t.text, "Increase Font Size", vec2(22.0, 23.0));
             control_keytip(app, ui, &__k, "home.increaseFontSize");
             if __k.clicked() {
@@ -540,10 +540,10 @@ pub(super) fn home(app: &mut SheetApp, ui: &mut Ui) {
     });
 }
 
-fn font_combo(app: &mut SheetApp, ui: &mut Ui, st: &Style) {
+fn font_combo(app: &mut SheetApp, ui: &mut Ui, st: &Style, width: f32) {
     let name = st.font.name.clone();
     // The trailing grow atom left-aligns the existing label inside the button.
-    let resp = ui.add_sized([150.0, 24.0], egui::Button::new(egui::RichText::new(&name).font(theme::ui_font(12.5))).right_text(()));
+    let resp = ui.add_sized([width, 24.0], egui::Button::new(egui::RichText::new(&name).font(theme::ui_font(12.5))).right_text(()));
     control_keytip(app, ui, &resp, "home.fontName");
     let forced = invoke(app, "home.fontName");
     let items: Vec<(&str, String)> = FONTS.iter().map(|f| (*f, f.to_string())).collect();
@@ -574,11 +574,10 @@ pub const FONTS: &[&str] = &[
 
 /// Excel's size box: type a size and press Enter to apply exactly that number (the command refuses
 /// sizes outside 1 to 409), Escape or clicking away reverts; the arrow opens the standard sizes.
-fn size_combo(app: &mut SheetApp, ui: &mut Ui, st: &Style) {
+fn size_combo(app: &mut SheetApp, ui: &mut Ui, st: &Style, field: egui::Id) {
     let t = Tokens::get(ui.ctx());
     let size = st.font.size;
     let current = if size.fract() == 0.0 { format!("{}", size as i32) } else { format!("{size}") };
-    let field = egui::Id::unique("sheetswaraq.font_size_box");
     let draft = field.with("draft");
     let mut text = ui.data_mut(|d| d.get_temp::<String>(draft)).unwrap_or_else(|| current.clone());
     // One frame like the Font name box beside it (same fill, border, height and corners), with the
@@ -985,4 +984,95 @@ fn tool_icon(p: &egui::Painter, r: egui::Rect, tool: &str, ink: egui::Color32, f
             p.line_segment([r.left_bottom() + egui::vec2(4.0, -4.0), r.right_top() + egui::vec2(1.0, -1.0)], egui::Stroke::new(2.0, ink));
         }
     }
+}
+
+/// Excel's mini toolbar, shown with the cell's right-click menu: font, size, grow and shrink,
+/// accounting, percent, comma and the format painter on the first row; bold, italic, center,
+/// fill, font colour, borders, decimals and merge on the second. Each runs the Home command.
+pub(crate) fn mini_toolbar(app: &mut SheetApp, ui: &mut Ui) {
+    let t = Tokens::get(ui.ctx());
+    let st = active_style(app);
+    let small = vec2(24.0, 23.0);
+    crate::rtl::vertical(ui, |ui| {
+        ui.spacing_mut().item_spacing = vec2(2.0, 3.0);
+        ui.horizontal(|ui| {
+            font_combo(app, ui, &st, 112.0);
+            size_combo(app, ui, &st, egui::Id::unique("sheetswaraq.mini_size_box"));
+            for (icon, tip, id) in [(Icon::Plus, "Increase Font Size", "home.increaseFontSize"), (Icon::Minus, "Decrease Font Size", "home.decreaseFontSize")] {
+                let b = icon_button(ui, icon, t.text, tip, small);
+                b.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, true, tip));
+                if b.clicked() {
+                    act(app, id, json!({}));
+                }
+            }
+            let (c, _) = split_button(ui, Icon::Currency, None, "Accounting Number Format");
+            if c {
+                act(app, "home.accounting", json!({}));
+            }
+            for (icon, tip, id) in [(Icon::Percent, "Percent Style", "home.percent"), (Icon::Comma, "Comma Style", "home.comma")] {
+                let b = icon_button(ui, icon, t.text, tip, small);
+                b.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, true, tip));
+                if b.clicked() {
+                    act(app, id, json!({}));
+                }
+            }
+            let fp = toggle_button(ui, Icon::Brush, app.session.format_painter.is_some(), "Format Painter");
+            if fp.clicked() {
+                act(app, "edit.formatPainter", json!({}));
+            }
+        });
+        ui.horizontal(|ui| {
+            for (icon, on, tip, id) in [
+                (Icon::Bold, st.font.bold, "Bold", "home.bold"),
+                (Icon::Italic, st.font.italic, "Italic", "home.italic"),
+                (Icon::AlignCenter, st.align.h == HAlign::Center, "Center", "home.alignCenter"),
+            ] {
+                if toggle_button(ui, icon, on, tip).clicked() {
+                    act(app, id, json!({}));
+                }
+            }
+            let fill = app.grid.last_fill.clone();
+            let fill_c = sheetswaraq_engine::model::Color::from_hex(&fill).and_then(|c| c.resolve(&Default::default())).map(theme::color32);
+            let (f, fa) = split_button(ui, Icon::Fill, fill_c, "Fill Color");
+            if f {
+                act(app, "home.fillColor", json!({"color": fill}));
+            }
+            egui::Popup::menu(&fa).close_behavior(egui::PopupCloseBehavior::CloseOnClickOutside).show(|ui| {
+                if let Some(c) = color_palette(ui, &theme_colors(app), "No Fill") {
+                    if c != "none" {
+                        app.grid.last_fill = c.clone();
+                    }
+                    act(app, "home.fillColor", json!({"color": c}));
+                    ui.close();
+                }
+            });
+            let fc = app.grid.last_font_color.clone();
+            let fc_c = sheetswaraq_engine::model::Color::from_hex(&fc).and_then(|c| c.resolve(&Default::default())).map(theme::color32);
+            let (c, ca) = split_button(ui, Icon::FontColor, fc_c, "Font Color");
+            if c {
+                act(app, "home.fontColor", json!({"color": fc}));
+            }
+            egui::Popup::menu(&ca).close_behavior(egui::PopupCloseBehavior::CloseOnClickOutside).show(|ui| {
+                if let Some(c) = color_palette(ui, &theme_colors(app), "Automatic") {
+                    if c != "none" {
+                        app.grid.last_font_color = c.clone();
+                    }
+                    act(app, "home.fontColor", json!({"color": if c == "none" { "auto".to_string() } else { c }}));
+                    ui.close();
+                }
+            });
+            borders_button(app, ui);
+            for (icon, tip, id) in [
+                (Icon::DecInc, "Increase Decimal", "home.increaseDecimal"),
+                (Icon::DecDec, "Decrease Decimal", "home.decreaseDecimal"),
+                (Icon::Merge, "Merge & Center", "home.mergeCenter"),
+            ] {
+                let b = icon_button(ui, icon, t.text, tip, small);
+                b.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, true, tip));
+                if b.clicked() {
+                    act(app, id, json!({}));
+                }
+            }
+        });
+    });
 }

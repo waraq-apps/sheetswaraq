@@ -33,6 +33,7 @@ use controls::{act, keytip};
 use data::data;
 use formulas::formulas;
 pub use home::FONTS;
+pub(crate) use home::mini_toolbar;
 use home::home;
 use insert::{draw, insert};
 use page_layout::page_layout;

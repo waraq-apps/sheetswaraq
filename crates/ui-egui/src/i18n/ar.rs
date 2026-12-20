@@ -6,6 +6,8 @@ pub(super) fn translate(text: &str) -> Option<&'static str> {
         "Diagram" => "رسم تخطيطي",
         "Decorative Text" => "نص زخرفي",
         "Paste" => "لصق",
+        "Search the menus" => "البحث في القوائم",
+        "Paste Options:" => "خيارات اللصق:",
         "Paste Values" => "لصق القيم",
         "Paste Formulas" => "لصق الصيغ",
         "Paste Formatting" => "لصق التنسيق",

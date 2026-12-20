@@ -115,7 +115,7 @@ pub fn title_bar(app: &mut SheetApp, ui: &mut Ui) {
                     ("Sort A to Z", "data.sortAscending"),
                     ("Calculate Now", "formulas.calculateNow"),
                 ] {
-                    if ui.button(label).clicked() {
+                    if ui.button(crate::i18n::current(ui.ctx()).tr(label)).clicked() {
                         app.run_or_alert(id, json!({}));
                     }
                 }

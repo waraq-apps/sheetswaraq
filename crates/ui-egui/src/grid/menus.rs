@@ -1,6 +1,7 @@
 use super::editor::popup_dismissed;
 use super::geo::Geo;
 use super::tables::filter_table_range;
+use crate::icons::Icon;
 use super::{Arc, Drag, FillTag, RangeRef, Rect, Sense, Sheet, SheetApp, Stroke, Tokens, col_to_letters, json, pos2, vec2};
 
 /// Draws the filter-header popup: sort, search/select-all, apply/clear, a lazily installed table autofilter, new-open search focus and dismissal.
@@ -118,13 +119,119 @@ pub(super) fn filter_menu(app: &mut SheetApp, ui: &mut egui::Ui, geo: &Geo, was_
     }
 }
 
-/// Draws and dispatches the cell context menu, including Show Details when offered, clipboard and insert/format actions; closes on Esc or an outside press.
+/// Excel's Paste Options row on the cell menu: what each icon pastes, its tip, and its face (an
+/// icon, or the "123" of Paste Values until the icon set has that picture).
+const PASTE_OPTIONS: [(&str, &str, Option<Icon>); 6] = [
+    ("Paste", "all", Some(Icon::Paste)),
+    ("Paste Values", "values", None),
+    ("Paste Formulas", "formulas", Some(Icon::Fx)),
+    ("Transpose", "transpose", Some(Icon::Orient)),
+    ("Paste Formatting", "formats", Some(Icon::Brush)),
+    ("Paste Link", "link", Some(Icon::Link)),
+];
+
+/// The picture beside each cell menu item, as Excel draws one (None leaves the column empty).
+fn menu_icon(id: &str) -> Option<Icon> {
+    Some(match id {
+        "edit.cut" => Icon::Cut,
+        "edit.copy" => Icon::Copy,
+        "edit.copyMarkdown" => Icon::Table,
+        "edit.paste" | "ui:pasteSpecial" | "ui:pasteData" => Icon::Paste,
+        "ui:insertCells" | "ui:insertPaste" => Icon::Insert,
+        "ui:deleteCells" => Icon::Delete,
+        "edit.clearContents" | "edit.clearHyperlinks" => Icon::Eraser,
+        "ui:filterValue" => Icon::Filter,
+        "data.sortAscending" => Icon::SortAsc,
+        "data.sortDescending" => Icon::SortDesc,
+        "pivot.showDetails" => Icon::PivotTable,
+        "ui:newComment" => Icon::Comment,
+        "ui:newNote" => Icon::Note,
+        "ui:formatCells" => Icon::Format,
+        "ui:pickList" => Icon::Validation,
+        "ui:defineName" => Icon::Name,
+        "ui:insertLink" | "ui:openLink" => Icon::Link,
+        _ => return None,
+    })
+}
+
+/// One row of the cell menu: the icon column at the start edge, then the label, as in Excel.
+fn menu_row(ui: &mut egui::Ui, icon: Option<Icon>, label: &str) -> egui::Response {
+    let lang = crate::i18n::current(ui.ctx());
+    let shown = lang.tr(label);
+    let row = ui.add(egui::Button::new("").frame_when_inactive(false).min_size(vec2(236.0, 24.0)));
+    row.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, true, shown.to_string()));
+    let t = Tokens::get(ui.ctx());
+    let rtl = crate::rtl::on(ui.ctx());
+    let y = row.rect.center().y;
+    let (icon_x, text_x, align) = if rtl {
+        (row.rect.right() - 16.0, row.rect.right() - 36.0, egui::Align2::RIGHT_CENTER)
+    } else {
+        (row.rect.left() + 16.0, row.rect.left() + 36.0, egui::Align2::LEFT_CENTER)
+    };
+    if let Some(icon) = icon {
+        crate::icons::paint(ui.painter(), Rect::from_center_size(pos2(icon_x, y), vec2(16.0, 16.0)), icon, t.text);
+    }
+    ui.painter().text(pos2(text_x, y), align, shown, crate::theme::ui_font(12.5), t.text);
+    row.on_hover_cursor(egui::CursorIcon::PointingHand)
+}
+
+/// One button of the Paste Options row.
+fn paste_face(ui: &mut egui::Ui, face: Option<Icon>, tip: &str) -> egui::Response {
+    let lang = crate::i18n::current(ui.ctx());
+    let (rect, resp) = ui.allocate_exact_size(vec2(30.0, 28.0), Sense::click());
+    let t = Tokens::get(ui.ctx());
+    if resp.hovered() {
+        ui.painter().rect_filled(rect, 3.0, t.hover);
+    }
+    match face {
+        Some(icon) => crate::icons::paint(ui.painter(), Rect::from_center_size(rect.center(), vec2(20.0, 20.0)), icon, t.text),
+        None => {
+            crate::icons::paint(ui.painter(), Rect::from_center_size(rect.center(), vec2(20.0, 20.0)), Icon::Paste, t.text);
+            let badge = Rect::from_min_size(pos2(rect.center().x - 1.0, rect.center().y + 1.0), vec2(14.0, 10.0));
+            ui.painter().rect_filled(badge, 1.0, t.window);
+            ui.painter().text(badge.center(), egui::Align2::CENTER_CENTER, "123", crate::theme::ui_bold(7.5), t.accent);
+        }
+    }
+    resp.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, true, lang.tr(tip).to_string()));
+    resp.on_hover_text(lang.tr(tip)).on_hover_cursor(egui::CursorIcon::PointingHand)
+}
+
+/// Draws and dispatches the cell context menu as Excel 365 does: the mini toolbar above it, a
+/// search box, an icon column, the Paste Options as icons, then clipboard, insert and format
+/// actions (Show Details when offered); closes on Esc or an outside press.
 pub(super) fn context_menu(app: &mut SheetApp, ui: &mut egui::Ui) {
     let Some(at) = app.grid.context_menu else { return };
     let mut close = false;
+    let opened_now = app.grid.context_menu_frame == ui.ctx().cumulative_frame_nr();
+    let search_id = egui::Id::unique("cell_context_search");
+    if opened_now {
+        ui.data_mut(|d| d.remove::<String>(search_id));
+    }
+    // The mini toolbar: a command run from it closes both, as a menu item does.
+    let before = (app.session.active().map(|d| d.revision), app.session.format_painter.is_some());
+    let bar = egui::Area::new(egui::Id::unique("cell_mini_toolbar"))
+        .fixed_pos(at - vec2(0.0, 6.0))
+        .pivot(egui::Align2::LEFT_BOTTOM)
+        .order(egui::Order::Foreground)
+        .show(ui.ctx(), |ui| {
+            crate::rtl::scope(ui, |ui| {
+                egui::Frame::popup(ui.style()).inner_margin(egui::Margin::same(6)).show(ui, |ui| crate::ribbon::mini_toolbar(app, ui));
+            })
+        });
+    if (app.session.active().map(|d| d.revision), app.session.format_painter.is_some()) != before {
+        close = true;
+    }
     let resp = egui::Area::new(egui::Id::unique("cell_context")).fixed_pos(at).order(egui::Order::Foreground).show(ui.ctx(), |ui| {crate::rtl::scope(ui, |ui| {
         egui::Frame::popup(ui.style()).show(ui, |ui| {
-            ui.set_min_width(200.0);
+            ui.set_min_width(236.0);
+            ui.spacing_mut().item_spacing.y = 0.0;
+            let lang = crate::i18n::current(ui.ctx());
+            // Excel 365's "Search the menus" box at the top.
+            let mut query = ui.data_mut(|d| d.get_temp::<String>(search_id)).unwrap_or_default();
+            ui.add(egui::TextEdit::singleline(&mut query).id(search_id.with("field")).hint_text(lang.tr("Search the menus")).desired_width(224.0).margin(vec2(6.0, 4.0)));
+            ui.data_mut(|d| d.insert_temp(search_id, query.clone()));
+            let query = query.trim().to_lowercase();
+            ui.add_space(4.0);
             let insert_copied = insert_copied_item(app);
             // On a cell with a link Excel offers to edit, open or remove it (#2120).
             let link =
@@ -132,9 +239,9 @@ pub(super) fn context_menu(app: &mut SheetApp, ui: &mut egui::Ui) {
             let mut items: Vec<(&str, &str)> = vec![
                 ("Cut", "edit.cut"),
                 ("Copy", "edit.copy"),
-                ("Copy as Markdown Table", "edit.copyMarkdown"),
                 ("Paste", "edit.paste"),
                 ("Paste Special…", "ui:pasteSpecial"),
+                ("Copy as Markdown Table", "edit.copyMarkdown"),
                 ("Paste Data…", "ui:pasteData"),
                 ("-", ""),
                 ("Insert…", "ui:insertCells"),
@@ -172,73 +279,118 @@ pub(super) fn context_menu(app: &mut SheetApp, ui: &mut egui::Ui) {
                 items.insert(i + 1, ("-", ""));
                 items.insert(i + 2, ("Show Details", "pivot.showDetails"));
             }
-            let lang = crate::i18n::current(ui.ctx());
+            let mut picked: Option<(&str, serde_json::Value)> = None;
             for (label, id) in items {
                 if label == "-" {
-                    ui.separator();
+                    if query.is_empty() {
+                        ui.separator();
+                    }
                     continue;
                 }
-                if ui.add(egui::Button::new(lang.tr(label)).frame_when_inactive(false).min_size(vec2(190.0, 20.0))).clicked() {
-                    close = true;
-                    match id {
-                        "ui:pasteSpecial" => app.open_dialog("pasteSpecial", json!({})),
-                        "ui:pasteData" => {
-                            // Where Paste pastes: the selection's top-left cell.
-                            let at = app.session.active().map(|d| d.selection.current().start.a1());
-                            app.open_dialog("fromClipboard", json!({"at": at}));
-                        }
-                        "ui:insertPaste" => app.open_dialog("insertPaste", json!({})),
-                        "ui:insertCells" => app.open_dialog("insertCells", json!({})),
-                        "ui:deleteCells" => app.open_dialog("deleteCells", json!({})),
-                        "ui:formatCells" => app.open_dialog("formatCells", json!({})),
-                        "ui:newComment" => app.open_dialog("comment", json!({"threaded": true})),
-                        "ui:newNote" => app.open_dialog("comment", json!({"threaded": false})),
-                        "ui:defineName" => app.open_dialog("defineName", json!({})),
-                        "ui:insertLink" => app.open_dialog("insertLink", json!({})),
-                        "ui:openLink" => {
-                            if let Some(target) = &link {
-                                super::interact::follow_link(app, target);
-                            }
-                        }
-                        "ui:pickList" => app.open_dialog("pickList", json!({})),
-                        "ui:filterValue" => {
-                            if let Some(d) = app.session.active() {
-                                let a = d.selection.active;
-                                let col = col_to_letters(a.col);
-                                let params =
-                                    d.wb.active()
-                                        .map(|sh| sheetswaraq_engine::cmd::data::filter_by_cell_params(&d.wb, sh, a, &col))
-                                        .unwrap_or_else(|| json!({"column": col, "values": [], "blanks": true}));
-                                let has = d.wb.active().is_some_and(|sh| sh.autofilter.is_some());
-                                if !has {
-                                    let _ = app.run("data.filter", json!({}));
+                if id == "edit.paste" {
+                    // Paste Options: one icon per way to paste, as in Excel; while searching,
+                    // the ones whose name matches are rows like the rest.
+                    if query.is_empty() {
+                        let t = Tokens::get(ui.ctx());
+                        ui.add_space(2.0);
+                        ui.with_layout(crate::rtl::start(ui.ctx(), egui::Align::Center), |ui| {
+                            ui.add_space(30.0);
+                            ui.label(egui::RichText::new(lang.tr("Paste Options:")).font(crate::theme::ui_bold(12.0)).color(t.text_dim));
+                        });
+                        ui.with_layout(crate::rtl::start(ui.ctx(), egui::Align::Center), |ui| {
+                            ui.add_space(30.0);
+                            ui.spacing_mut().item_spacing.x = 2.0;
+                            for (tip, what, face) in PASTE_OPTIONS {
+                                if paste_face(ui, face, tip).clicked() {
+                                    picked = Some(("paste", json!(what)));
                                 }
-                                app.run_or_alert("data.filterBy", params);
+                            }
+                        });
+                        ui.add_space(2.0);
+                    } else {
+                        for (tip, what, face) in PASTE_OPTIONS {
+                            if lang.tr(tip).to_lowercase().contains(&query) && menu_row(ui, face.or(Some(Icon::Paste)), tip).clicked() {
+                                picked = Some(("paste", json!(what)));
                             }
                         }
-                        "edit.copy" | "edit.cut" | "edit.copyMarkdown" => {
-                            app.copy_to_clipboard(ui.ctx(), id);
-                        }
-                        "edit.paste" => app.paste_from_clipboard(),
-                        other => app.run_or_alert(other, json!({})),
+                    }
+                    continue;
+                }
+                if !query.is_empty() && !lang.tr(label).to_lowercase().contains(&query) {
+                    continue;
+                }
+                if menu_row(ui, menu_icon(id), label).clicked() {
+                    picked = Some((id, json!(null)));
+                }
+            }
+            let Some((id, what)) = picked else { return };
+            close = true;
+            match id {
+                "paste" => match what.as_str() {
+                    Some("all") | None => app.paste_from_clipboard(),
+                    Some("transpose") => app.run_or_alert("edit.pasteSpecial", json!({"what": "all", "transpose": true})),
+                    Some("link") => app.run_or_alert("edit.pasteSpecial", json!({"what": "all", "link": true})),
+                    Some(w) => app.run_or_alert("edit.pasteSpecial", json!({"what": w})),
+                },
+                "ui:pasteSpecial" => app.open_dialog("pasteSpecial", json!({})),
+                "ui:pasteData" => {
+                    // Where Paste pastes: the selection's top-left cell.
+                    let at = app.session.active().map(|d| d.selection.current().start.a1());
+                    app.open_dialog("fromClipboard", json!({"at": at}));
+                }
+                "ui:insertPaste" => app.open_dialog("insertPaste", json!({})),
+                "ui:insertCells" => app.open_dialog("insertCells", json!({})),
+                "ui:deleteCells" => app.open_dialog("deleteCells", json!({})),
+                "ui:formatCells" => app.open_dialog("formatCells", json!({})),
+                "ui:newComment" => app.open_dialog("comment", json!({"threaded": true})),
+                "ui:newNote" => app.open_dialog("comment", json!({"threaded": false})),
+                "ui:defineName" => app.open_dialog("defineName", json!({})),
+                "ui:insertLink" => app.open_dialog("insertLink", json!({})),
+                "ui:openLink" => {
+                    if let Some(target) = &link {
+                        super::interact::follow_link(app, target);
                     }
                 }
+                "ui:pickList" => app.open_dialog("pickList", json!({})),
+                "ui:filterValue" => {
+                    if let Some(d) = app.session.active() {
+                        let a = d.selection.active;
+                        let col = col_to_letters(a.col);
+                        let params =
+                            d.wb.active()
+                                .map(|sh| sheetswaraq_engine::cmd::data::filter_by_cell_params(&d.wb, sh, a, &col))
+                                .unwrap_or_else(|| json!({"column": col, "values": [], "blanks": true}));
+                        let has = d.wb.active().is_some_and(|sh| sh.autofilter.is_some());
+                        if !has {
+                            let _ = app.run("data.filter", json!({}));
+                        }
+                        app.run_or_alert("data.filterBy", params);
+                    }
+                }
+                "edit.copy" | "edit.cut" | "edit.copyMarkdown" => {
+                    app.copy_to_clipboard(ui.ctx(), id);
+                }
+                other => app.run_or_alert(other, json!({})),
             }
         });
     }).inner});
     // A quick right-click presses and releases in one frame, and the menu's corner snaps to the
     // nearest physical pixel, which can put the pointer just outside it: that press opened the
-    // menu, so it doesn't count as a click elsewhere.
-    let opened_now = app.grid.context_menu_frame == ui.ctx().cumulative_frame_nr();
+    // menu, so it doesn't count as a click elsewhere. A press in the mini toolbar, or in one of
+    // its dropdowns (font list, colours, borders), is not outside either.
+    let inside = |p: egui::Pos2| resp.response.rect.contains(p) || bar.response.rect.contains(p);
     if close
         || crate::framework::escape_pressed(ui.ctx())
         || (!opened_now
+            && !egui::Popup::is_any_open(ui.ctx())
             && ui.input(|i| i.pointer.any_pressed())
             && !resp.response.contains_pointer()
             && !resp.response.hovered()
-            && ui.input(|i| i.pointer.interact_pos()).is_some_and(|p| !resp.response.rect.contains(p)))
+            && !bar.response.contains_pointer()
+            && ui.input(|i| i.pointer.interact_pos()).is_some_and(|p| !inside(p)))
     {
         app.grid.context_menu = None;
+        ui.data_mut(|d| d.remove::<String>(search_id));
     }
 }
 

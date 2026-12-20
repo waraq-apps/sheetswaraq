@@ -404,12 +404,44 @@ fn tile(ui: &mut Ui, label: &str, sample: Option<&'static str>) -> egui::Respons
     let edge = if resp.hovered() { Stroke::new(2.0, t.accent) } else { Stroke::new(1.0, t.ribbon_border) };
     let inner = thumb.shrink(8.0);
     let (rows, cols) = (8, 5);
-    let (rh, cw) = (inner.height() / rows as f32, inner.width() / cols as f32);
+    let rh = inner.height() / rows as f32;
     let preview = sample.and_then(preview);
     let rtl = preview.as_ref().map_or(crate::rtl::on(ui.ctx()), |p| p.rtl);
-    // Column `c` of the sheet, mirrored when the sheet is.
-    let column = |c: usize| if rtl { inner.right() - (c + 1) as f32 * cw } else { inner.left() + c as f32 * cw };
     let p = ui.painter();
+    let wide = |t: &str, size: f32| p.layout_no_wrap(t.to_string(), theme::ui_font(size), l.text).size().x;
+    let cell_text = |v: &str| -> String { v.chars().take(18).collect() };
+    fn is_alone(row: &[String]) -> bool {
+        row.iter().filter(|v| !v.is_empty()).count() == 1
+    }
+    // As Excel's AutoFit would: each column as wide as its longest word, so every word shows
+    // whole. Too wide for the picture, the text shrinks to fit (not below 5.5 pt); only then is
+    // a long word cut with «…».
+    const BASE: f32 = 7.5;
+    let mut need = [12.0_f32; 5];
+    if let Some(preview) = &preview {
+        for row in preview.rows.iter().filter(|r| !is_alone(r)) {
+            for (c, value) in row.iter().enumerate().take(cols).filter(|(_, v)| !v.is_empty()) {
+                need[c] = need[c].max(wide(&cell_text(value), BASE) + 5.0);
+            }
+        }
+    }
+    let total: f32 = need.iter().sum();
+    let (size, widths): (f32, Vec<f32>) = if total <= inner.width() {
+        let extra = (inner.width() - total) / cols as f32;
+        (BASE, need.iter().map(|w| w + extra).collect())
+    } else {
+        let k = inner.width() / total;
+        ((BASE * k).max(5.5), need.iter().map(|w| w * k).collect())
+    };
+    // Column `c`'s left edge and width, mirrored when the sheet is.
+    let mut edges = vec![0.0_f32];
+    for w in &widths {
+        edges.push(edges.last().copied().unwrap_or(0.0) + w);
+    }
+    let column = |c: usize| {
+        let (a, b) = (edges[c.min(cols)], edges[(c + 1).min(cols)]);
+        if rtl { (inner.right() - b, b - a) } else { (inner.left() + a, b - a) }
+    };
     if let Some(preview) = &preview {
         // The header is the first row that fills at least three columns.
         let header = preview.rows.iter().position(|r| r.iter().filter(|v| !v.is_empty()).count() >= 3);
@@ -417,23 +449,19 @@ fn tile(ui: &mut Ui, label: &str, sample: Option<&'static str>) -> egui::Respons
             p.rect_filled(Rect::from_min_size(pos2(inner.left(), inner.top() + h as f32 * rh), vec2(inner.width(), rh)), 0.0, l.accent_soft);
         }
         for (r, row) in preview.rows.iter().enumerate() {
-            for (c, value) in row.iter().enumerate().filter(|(_, v)| !v.is_empty()) {
-                let cell = Rect::from_min_size(pos2(column(c), inner.top() + r as f32 * rh), vec2(cw, rh));
+            let alone = is_alone(row);
+            for (c, value) in row.iter().enumerate().take(cols).filter(|(_, v)| !v.is_empty()) {
+                let (cx, cw) = column(c);
+                let cell = Rect::from_min_size(pos2(cx, inner.top() + r as f32 * rh), vec2(cw, rh));
                 // A title (alone in its row) may run over its neighbours; other cells keep to their own.
-                let alone = row.iter().filter(|v| !v.is_empty()).count() == 1;
                 let clip = if alone { inner } else { cell.shrink(1.0) };
                 let (x, align) = if rtl { (cell.right() - 2.0, Align2::RIGHT_CENTER) } else { (cell.left() + 2.0, Align2::LEFT_CENTER) };
-                let mut text: String = value.chars().take(if alone { 40 } else { 18 }).collect();
-                // A word that does not fit its cell shrinks a little, then is cut with «…»; never a speck.
-                let mut size = if alone { 9.5 } else { 7.5 };
-                let wide = |t: &str, size: f32| p.layout_no_wrap(t.to_string(), theme::ui_font(size), l.text).size().x;
-                while !alone && size > 6.0 && wide(&text, size) > cw - 4.0 {
-                    size -= 0.5;
-                }
-                while !alone && text.chars().count() > 2 && wide(&text, size) > cw - 4.0 {
+                let mut text: String = if alone { value.chars().take(40).collect() } else { cell_text(value) };
+                let size = if alone { 9.5 } else { size };
+                while !alone && text.chars().count() > 2 && wide(&text, size) > cw - 3.0 {
                     text.pop();
                     text = text.trim_end().to_string();
-                    if wide(&format!("{text}…"), size) <= cw - 4.0 {
+                    if wide(&format!("{text}…"), size) <= cw - 3.0 {
                         text.push('…');
                         break;
                     }
@@ -446,8 +474,8 @@ fn tile(ui: &mut Ui, label: &str, sample: Option<&'static str>) -> egui::Respons
         let y = inner.top() + r as f32 * rh;
         p.line_segment([pos2(inner.left(), y), pos2(inner.right(), y)], Stroke::new(1.0, l.gridline));
     }
-    for c in 0..=cols {
-        let x = inner.left() + c as f32 * cw;
+    for e in &edges {
+        let x = if rtl { inner.right() - e } else { inner.left() + e };
         p.line_segment([pos2(x, inner.top()), pos2(x, inner.bottom())], Stroke::new(1.0, l.gridline));
     }
     p.rect_stroke(thumb, 4.0, edge, StrokeKind::Inside);
