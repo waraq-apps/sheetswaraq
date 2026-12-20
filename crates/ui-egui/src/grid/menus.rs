@@ -225,10 +225,10 @@ pub(super) fn context_menu(app: &mut SheetApp, ui: &mut egui::Ui) {
         egui::Frame::popup(ui.style()).show(ui, |ui| {
             ui.set_min_width(236.0);
             ui.spacing_mut().item_spacing.y = 0.0;
-            let lang = crate::i18n::current(ui.ctx());
+            let words = crate::i18n::current(ui.ctx());
             // Excel 365's "Search the menus" box at the top.
             let mut query = ui.data_mut(|d| d.get_temp::<String>(search_id)).unwrap_or_default();
-            ui.add(egui::TextEdit::singleline(&mut query).id(search_id.with("field")).hint_text(lang.tr("Search the menus")).desired_width(224.0).margin(vec2(6.0, 4.0)));
+            ui.add(egui::TextEdit::singleline(&mut query).id(search_id.with("field")).hint_text(words.tr("Search the menus")).desired_width(224.0).margin(vec2(6.0, 4.0)));
             ui.data_mut(|d| d.insert_temp(search_id, query.clone()));
             let query = query.trim().to_lowercase();
             ui.add_space(4.0);
@@ -279,6 +279,7 @@ pub(super) fn context_menu(app: &mut SheetApp, ui: &mut egui::Ui) {
                 items.insert(i + 1, ("-", ""));
                 items.insert(i + 2, ("Show Details", "pivot.showDetails"));
             }
+            let lang = words;
             let mut picked: Option<(&str, serde_json::Value)> = None;
             for (label, id) in items {
                 if label == "-" {
@@ -293,11 +294,11 @@ pub(super) fn context_menu(app: &mut SheetApp, ui: &mut egui::Ui) {
                     if query.is_empty() {
                         let t = Tokens::get(ui.ctx());
                         ui.add_space(2.0);
-                        ui.with_layout(crate::rtl::start(ui.ctx(), egui::Align::Center), |ui| {
+                        ui.horizontal(|ui| {
                             ui.add_space(30.0);
                             ui.label(egui::RichText::new(lang.tr("Paste Options:")).font(crate::theme::ui_bold(12.0)).color(t.text_dim));
                         });
-                        ui.with_layout(crate::rtl::start(ui.ctx(), egui::Align::Center), |ui| {
+                        ui.horizontal(|ui| {
                             ui.add_space(30.0);
                             ui.spacing_mut().item_spacing.x = 2.0;
                             for (tip, what, face) in PASTE_OPTIONS {
