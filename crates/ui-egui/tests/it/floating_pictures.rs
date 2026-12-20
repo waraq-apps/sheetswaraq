@@ -22,7 +22,14 @@ fn picture_textures(h: &egui_kittest::Harness<'static, SheetApp>) -> Vec<Texture
         .shapes
         .iter()
         .filter_map(|shape| match &shape.shape {
-            Shape::Mesh(mesh) if mesh.texture_id != TextureId::default() => Some(mesh.texture_id),
+            // Interface icons are pictures too (at most 32 points); only the sheet's count here.
+            Shape::Mesh(mesh) if mesh.texture_id != TextureId::default() => {
+                let mut r = egui::Rect::NOTHING;
+                for v in &mesh.vertices {
+                    r.extend_with(v.pos);
+                }
+                (r.width() > 40.0 || r.height() > 40.0).then_some(mesh.texture_id)
+            }
             _ => None,
         })
         .collect()
