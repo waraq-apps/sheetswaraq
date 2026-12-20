@@ -6,7 +6,7 @@
 //! runs it with `WARAQ_OUT` set and uploads the PNGs.
 
 use egui::{Key, vec2};
-use egui_kittest::kittest::Queryable;
+use egui_kittest::kittest::{NodeT as _, Queryable as _};
 use serde_json::{Value, json};
 use sheetswaraq_engine::Session;
 use sheetswaraq_ui_egui::SheetApp;
