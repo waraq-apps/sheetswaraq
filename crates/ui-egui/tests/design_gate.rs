@@ -128,6 +128,14 @@ fn design_gate_screens() {
                 shot(&mut h, &format!("save-prompt-{tag}"));
                 h.key_press(Key::Escape);
                 h.run_steps(4);
+                // Every ribbon tab, to see each icon of the shared set in place.
+                for tab in ["Home", "Insert", "Draw", "Page Layout", "Formulas", "Data", "Review", "View", "Automate"] {
+                    h.state_mut().run("ui.ribbonTab", json!({"tab": tab})).unwrap();
+                    h.run_steps(6);
+                    shot(&mut h, &format!("tab-{}-{tag}", tab.to_lowercase().replace(' ', "-")));
+                }
+                h.state_mut().run("ui.ribbonTab", json!({"tab": "Home"})).unwrap();
+                h.run_steps(4);
                 // The cell's right-click menu with Excel's mini toolbar above it.
                 if let Some(grid) = h.state().grid.rect {
                     let x = if arabic { grid.right() - 420.0 } else { grid.left() + 260.0 };

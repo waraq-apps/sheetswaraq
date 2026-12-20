@@ -409,30 +409,51 @@ fn tile(ui: &mut Ui, label: &str, sample: Option<&'static str>) -> egui::Respons
     let rtl = preview.as_ref().map_or(crate::rtl::on(ui.ctx()), |p| p.rtl);
     let p = ui.painter();
     let wide = |t: &str, size: f32| p.layout_no_wrap(t.to_string(), theme::ui_font(size), l.text).size().x;
-    let cell_text = |v: &str| -> String { v.chars().take(18).collect() };
+    // At most 18 characters, in whole words (a single longer word stays whole).
+    let cell_text = |v: &str| -> String {
+        let mut out = String::new();
+        for word in v.split_whitespace() {
+            if !out.is_empty() && out.chars().count() + 1 + word.chars().count() > 18 {
+                break;
+            }
+            if !out.is_empty() {
+                out.push(' ');
+            }
+            out.push_str(word);
+        }
+        out
+    };
     fn is_alone(row: &[String]) -> bool {
         row.iter().filter(|v| !v.is_empty()).count() == 1
     }
-    // As Excel's AutoFit would: each column as wide as its longest word, so every word shows
-    // whole. Too wide for the picture, the text shrinks to fit (not below 5.5 pt); only then is
-    // a long word cut with «…».
+    // As Excel's AutoFit would: each column as wide as its widest value, so every word shows
+    // whole. A value too long for the picture shows its first words only, never part of a word,
+    // and the columns that do not fit are left out of the picture rather than shrunk to specks.
     const BASE: f32 = 7.5;
-    let mut need = [12.0_f32; 5];
-    if let Some(preview) = &preview {
-        for row in preview.rows.iter().filter(|r| !is_alone(r)) {
-            for (c, value) in row.iter().enumerate().take(cols).filter(|(_, v)| !v.is_empty()) {
-                need[c] = need[c].max(wide(&cell_text(value), BASE) + 5.0);
+    let first_word = |v: &str| -> String { v.split_whitespace().next().unwrap_or_default().to_string() };
+    let needs = |size: f32| -> Vec<f32> {
+        let mut need = vec![14.0_f32; cols];
+        if let Some(preview) = &preview {
+            for row in preview.rows.iter().filter(|r| !is_alone(r)) {
+                for (c, value) in row.iter().enumerate().take(cols).filter(|(_, v)| !v.is_empty()) {
+                    let whole = wide(&cell_text(value), size);
+                    let least = wide(&first_word(value), size);
+                    need[c] = need[c].max(if whole <= 64.0 { whole } else { least } + 5.0);
+                }
             }
         }
-    }
-    let total: f32 = need.iter().sum();
-    let (size, widths): (f32, Vec<f32>) = if total <= inner.width() {
-        let extra = (inner.width() - total) / cols as f32;
-        (BASE, need.iter().map(|w| w + extra).collect())
-    } else {
-        let k = inner.width() / total;
-        ((BASE * k).max(5.5), need.iter().map(|w| w * k).collect())
+        need
     };
+    let fit = |need: &[f32]| need.iter().scan(0.0, |sum, w| { *sum += w; Some(*sum) }).take_while(|sum| *sum <= inner.width()).count();
+    let (size, need) = {
+        let at_base = needs(BASE);
+        if fit(&at_base) >= cols.min(4) { (BASE, at_base) } else { (6.5, needs(6.5)) }
+    };
+    let shown = fit(&need).max(1);
+    let total: f32 = need[..shown].iter().sum();
+    let extra = (inner.width() - total).max(0.0) / shown as f32;
+    let widths: Vec<f32> = need[..shown].iter().map(|w| w + extra).collect();
+    let cols = shown;
     // Column `c`'s left edge and width, mirrored when the sheet is.
     let mut edges = vec![0.0_f32];
     for w in &widths {
@@ -458,13 +479,9 @@ fn tile(ui: &mut Ui, label: &str, sample: Option<&'static str>) -> egui::Respons
                 let (x, align) = if rtl { (cell.right() - 2.0, Align2::RIGHT_CENTER) } else { (cell.left() + 2.0, Align2::LEFT_CENTER) };
                 let mut text: String = if alone { value.chars().take(40).collect() } else { cell_text(value) };
                 let size = if alone { 9.5 } else { size };
-                while !alone && text.chars().count() > 2 && wide(&text, size) > cw - 3.0 {
-                    text.pop();
-                    text = text.trim_end().to_string();
-                    if wide(&format!("{text}…"), size) <= cw - 3.0 {
-                        text.push('…');
-                        break;
-                    }
+                // Whole words only: drop the last word until the rest fits.
+                while !alone && text.contains(' ') && wide(&text, size) > cw - 3.0 {
+                    text = text.rsplit_once(' ').map(|(head, _)| head.trim_end().to_string()).unwrap_or_default();
                 }
                 p.with_clip_rect(clip.intersect(p.clip_rect())).text(pos2(x, cell.center().y), align, text, theme::ui_font(size), l.text);
             }

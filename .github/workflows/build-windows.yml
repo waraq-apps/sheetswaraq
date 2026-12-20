@@ -7,7 +7,7 @@ name: Build Windows (SheetsWaraq)
 on:
   workflow_dispatch:
   push:
-    branches: [main]
+    branches: [main, icons-0214]
     paths-ignore: ["README.md", "Cargo.lock"]
 
 concurrency:
