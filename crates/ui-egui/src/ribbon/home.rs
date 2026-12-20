@@ -798,7 +798,7 @@ mod cf_menu_tests {
         let mut session = sheetswaraq_engine::Session::new();
         session.new_workbook();
         let app = SheetApp::new(session, Default::default());
-        let mut h = egui_kittest::Harness::builder().with_size(vec2(900.0, 800.0)).build_ui_state(
+        let mut h = egui_kittest::Harness::builder().with_context_setup(crate::framework::install_headless).with_size(vec2(900.0, 800.0)).build_ui_state(
             |ui, app: &mut SheetApp| {
                 cf_menu(app, ui);
                 crate::dialogs::show(app, ui.ctx());
@@ -821,7 +821,7 @@ mod cf_menu_tests {
         session.new_workbook();
         let mut app = SheetApp::new(session, Default::default());
         app.run("app.language.set", serde_json::json!({"language": "es"})).unwrap();
-        let mut h = egui_kittest::Harness::builder().with_size(vec2(900.0, 800.0)).build_ui_state(|ui, app: &mut SheetApp| cf_menu(app, ui), app);
+        let mut h = egui_kittest::Harness::builder().with_context_setup(crate::framework::install_headless).with_size(vec2(900.0, 800.0)).build_ui_state(|ui, app: &mut SheetApp| cf_menu(app, ui), app);
         h.run_steps(2);
         h.get_by_label("Color Scales").click();
         h.run_steps(2);
