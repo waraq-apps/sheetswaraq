@@ -207,23 +207,38 @@ pub(super) fn context_menu(app: &mut SheetApp, ui: &mut egui::Ui) {
     if opened_now {
         ui.data_mut(|d| d.remove::<String>(search_id));
     }
+    // Where the menu and the mini toolbar go: the menu opens at the pointer (to its left in
+    // Arabic) and rises when the screen has no room below; the toolbar sits just above the menu,
+    // or under it when the menu reaches the top of the screen. Sizes are last frame's.
+    let screen = ui.ctx().content_rect();
+    let rtl = crate::rtl::on(ui.ctx());
+    let size_id = egui::Id::unique("cell_context_sizes");
+    let (menu_size, bar_size) = ui.data(|d| d.get_temp::<(egui::Vec2, egui::Vec2)>(size_id)).unwrap_or((vec2(250.0, 540.0), vec2(380.0, 70.0)));
+    let menu_top = at.y.min(screen.bottom() - menu_size.y - 2.0).max(screen.top() + 2.0);
+    let menu_x = if rtl { (at.x - menu_size.x).max(screen.left() + 2.0) } else { at.x.min(screen.right() - menu_size.x - 2.0) };
+    let bar_x = if rtl { (at.x - bar_size.x).max(screen.left() + 2.0) } else { at.x.min(screen.right() - bar_size.x - 2.0) };
+    let bar_y = if menu_top - 6.0 - bar_size.y >= screen.top() { menu_top - 6.0 - bar_size.y } else { menu_top + menu_size.y + 6.0 };
     // The mini toolbar: a command run from it closes both, as a menu item does.
     let before = (app.session.active().map(|d| d.revision), app.session.format_painter.is_some());
     let bar = egui::Area::new(egui::Id::unique("cell_mini_toolbar"))
-        .fixed_pos(at - vec2(0.0, 6.0))
-        .pivot(egui::Align2::LEFT_BOTTOM)
+        .fixed_pos(pos2(bar_x, bar_y))
+        .constrain(false)
         .order(egui::Order::Foreground)
         .show(ui.ctx(), |ui| {
             crate::rtl::scope(ui, |ui| {
-                egui::Frame::popup(ui.style()).inner_margin(egui::Margin::same(6)).show(ui, |ui| crate::ribbon::mini_toolbar(app, ui));
+                egui::Frame::popup(ui.style()).inner_margin(egui::Margin::same(6)).show(ui, |ui| {
+                    ui.set_max_width(400.0);
+                    crate::ribbon::mini_toolbar(app, ui)
+                });
             })
         });
     if (app.session.active().map(|d| d.revision), app.session.format_painter.is_some()) != before {
         close = true;
     }
-    let resp = egui::Area::new(egui::Id::unique("cell_context")).fixed_pos(at).order(egui::Order::Foreground).show(ui.ctx(), |ui| {crate::rtl::scope(ui, |ui| {
+    let resp = egui::Area::new(egui::Id::unique("cell_context")).fixed_pos(pos2(menu_x, menu_top)).constrain(false).order(egui::Order::Foreground).show(ui.ctx(), |ui| {crate::rtl::scope(ui, |ui| {
         egui::Frame::popup(ui.style()).show(ui, |ui| {
             ui.set_min_width(236.0);
+            ui.set_max_width(236.0);
             ui.spacing_mut().item_spacing.y = 0.0;
             let words = crate::i18n::current(ui.ctx());
             // Excel 365's "Search the menus" box at the top.
@@ -379,6 +394,7 @@ pub(super) fn context_menu(app: &mut SheetApp, ui: &mut egui::Ui) {
     // nearest physical pixel, which can put the pointer just outside it: that press opened the
     // menu, so it doesn't count as a click elsewhere. A press in the mini toolbar, or in one of
     // its dropdowns (font list, colours, borders), is not outside either.
+    ui.data_mut(|d| d.insert_temp(size_id, (resp.response.rect.size(), bar.response.rect.size())));
     let inside = |p: egui::Pos2| resp.response.rect.contains(p) || bar.response.rect.contains(p);
     if close
         || crate::framework::escape_pressed(ui.ctx())
