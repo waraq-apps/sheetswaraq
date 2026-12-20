@@ -722,7 +722,7 @@ pub(super) fn form_fields(app: &SheetApp, ui: &mut egui::Ui, d: &mut Dialog) {
                         // confirms the old value, because a number field only commits when it loses focus.
                         // Page Setup's margins step by 0.1 inch with ▲▼, as Excel's do; other boxes
                         // (row height, column width…) are plain number boxes in Excel too.
-                        let r = if matches!(*key, "left" | "right" | "top" | "bottom" | "header" | "footer") {
+                        let r = if matches!(key, "left" | "right" | "top" | "bottom" | "header" | "footer") {
                             crate::widgets::spin_field(ui, &mut n, 0.0..=100.0, 0.1, 2)
                         } else {
                             ui.style_mut().drag_value_text_style = egui::TextStyle::Body;

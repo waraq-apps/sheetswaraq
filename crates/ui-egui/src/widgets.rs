@@ -184,6 +184,7 @@ pub fn spin_field(ui: &mut Ui, value: &mut f64, range: std::ops::RangeInclusive<
             })
             .inner
         })
+        .inner
     })
     .inner
 }
