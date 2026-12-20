@@ -477,7 +477,9 @@ fn tile(ui: &mut Ui, label: &str, sample: Option<&'static str>) -> egui::Respons
                 // A title (alone in its row) may run over its neighbours; other cells keep to their own.
                 let clip = if alone { inner } else { cell.shrink(1.0) };
                 let (x, align) = if rtl { (cell.right() - 2.0, Align2::RIGHT_CENTER) } else { (cell.left() + 2.0, Align2::LEFT_CENTER) };
-                let mut text: String = if alone { value.chars().take(40).collect() } else { cell_text(value) };
+                // The picture's small UI font draws an em dash as two short ones: a plain dash reads better.
+                let value = value.replace('\u{2014}', "-");
+                let mut text: String = if alone { value.chars().take(40).collect() } else { cell_text(&value) };
                 let size = if alone { 9.5 } else { size };
                 // Whole words only: drop the last word until the rest fits.
                 while !alone && text.contains(' ') && wide(&text, size) > cw - 3.0 {
@@ -491,9 +493,20 @@ fn tile(ui: &mut Ui, label: &str, sample: Option<&'static str>) -> egui::Respons
         let y = inner.top() + r as f32 * rh;
         p.line_segment([pos2(inner.left(), y), pos2(inner.right(), y)], Stroke::new(1.0, l.gridline));
     }
-    for e in &edges {
+    // A title runs over the empty cells beside it, and as in Excel no gridline crosses it: the
+    // inner column lines skip the rows that hold one.
+    let title_rows: Vec<usize> =
+        preview.as_ref().map(|pv| pv.rows.iter().enumerate().filter(|(_, r)| is_alone(r)).map(|(i, _)| i).collect()).unwrap_or_default();
+    for (i, e) in edges.iter().enumerate() {
         let x = if rtl { inner.right() - e } else { inner.left() + e };
-        p.line_segment([pos2(x, inner.top()), pos2(x, inner.bottom())], Stroke::new(1.0, l.gridline));
+        let outer = i == 0 || i == edges.len() - 1;
+        for r in 0..rows {
+            if !outer && title_rows.contains(&r) {
+                continue;
+            }
+            let y = inner.top() + r as f32 * rh;
+            p.line_segment([pos2(x, y), pos2(x, y + rh)], Stroke::new(1.0, l.gridline));
+        }
     }
     p.rect_stroke(thumb, 4.0, edge, StrokeKind::Inside);
     let galley = p.layout(label.to_string(), theme::ui_font(13.0), t.text, rect.width());
