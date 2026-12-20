@@ -61,7 +61,7 @@ fn the_ribbon_button_opens_the_editor_and_typing_inserts_an_equation() {
     let mut h = harness(blank());
     h.state_mut().run("ui.ribbonTab", json!({"tab": "Insert"})).unwrap();
     // The ribbon collapses a level a frame until the tab fits the window.
-    h.run_steps(12);
+    h.run_steps(40);
     h.get_by_label("Equation").click();
     h.run_steps(3);
     assert_eq!(dialog_latex(&h).as_deref(), Some(""), "a new, empty equation");
@@ -168,7 +168,7 @@ fn the_gallery_inserts_its_examples() {
     let mut h = harness(blank());
     h.state_mut().run("ui.ribbonTab", json!({"tab": "Insert"})).unwrap();
     // The ribbon collapses a level a frame until the tab fits the window.
-    h.run_steps(12);
+    h.run_steps(40);
     h.get_by_label("Equation options").click();
     h.run_steps(3);
     assert!(h.query_by_label("Insert New Equation...").is_some());
@@ -192,7 +192,7 @@ fn reopening_after_escape_focuses_the_source_again() {
     let mut h = harness(blank());
     h.state_mut().run("ui.ribbonTab", json!({"tab": "Insert"})).unwrap();
     // The ribbon collapses a level a frame until the tab fits the window.
-    h.run_steps(12);
+    h.run_steps(40);
     for round in 0..2 {
         h.get_by_label("Equation").click();
         h.run_steps(3);

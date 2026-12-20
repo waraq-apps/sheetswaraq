@@ -167,13 +167,15 @@ pub fn show(app: &mut SheetApp, ui: &mut Ui) {
                 let level_id = egui::Id::new(("ribbon_level", tab.as_str(), lang.as_str()));
                 let widths_id = egui::Id::new(("ribbon_level_widths", tab.as_str(), lang.as_str()));
                 let settled_id = egui::Id::new(("ribbon_level_settled", tab.as_str(), lang.as_str()));
-                let level: u8 = ui.ctx().data(|d| d.get_temp(level_id)).unwrap_or(0);
-                // Each level's width and the room it was measured against.
-                let mut widths: [(f32, f32); 4] = ui.ctx().data(|d| d.get_temp(widths_id)).unwrap_or_default();
+                let groups_id = egui::Id::new(("ribbon_groups", tab.as_str(), lang.as_str()));
+                let level: usize = ui.ctx().data(|d| d.get_temp(level_id)).unwrap_or(0);
+                let groups: usize = ui.ctx().data(|d| d.get_temp(groups_id)).unwrap_or(1);
+                // Each step's width and the room it was measured against.
+                let mut widths: Vec<(f32, f32)> = ui.ctx().data(|d| d.get_temp(widths_id)).unwrap_or_default();
                 // A level is only measured once it was drawn the frame before too: the first frame at
                 // a new level still carries sizes egui remembers from the previous one.
-                let settled = ui.ctx().data(|d| d.get_temp::<u8>(settled_id)) == Some(level);
-                crate::widgets::set_density(ui.ctx(), level);
+                let settled = ui.ctx().data(|d| d.get_temp::<usize>(settled_id)) == Some(level);
+                crate::widgets::begin_groups(ui.ctx(), level, groups);
                 let scroll = area.show(ui, |ui| {
                     let groups = |ui: &mut Ui| {
                         ui.spacing_mut().item_spacing = vec2(2.0, 2.0);
@@ -213,15 +215,23 @@ pub fn show(app: &mut SheetApp, ui: &mut Ui) {
                         ui.horizontal(groups).response.rect.width()
                     }
                 });
-                crate::widgets::set_density(ui.ctx(), 0);
+                let drawn = crate::widgets::groups_drawn(ui.ctx());
+                crate::widgets::end_groups(ui.ctx());
                 let measured = scroll.inner;
                 let room = scroll.inner_rect.width();
-                let next = next_level(level, settled, measured, room, &mut widths);
+                // A tab whose groups changed (a contextual group came or went) is measured afresh.
+                let settled = settled && drawn == groups;
+                if drawn != groups {
+                    widths.clear();
+                }
+                let next = next_level(level.min(3 * drawn), settled, measured, room, &mut widths, 3 * drawn);
                 ui.ctx().data_mut(|d| {
                     d.insert_temp(widths_id, widths);
                     d.insert_temp(level_id, next);
                     d.insert_temp(settled_id, level);
-                    d.insert_temp(egui::Id::new("ribbon_level_now"), (next, widths[usize::from(next.saturating_sub(1))].0, room));
+                    d.insert_temp(groups_id, drawn);
+                    let looser = next.checked_sub(1).and_then(|i| widths.get(i)).map_or(0.0, |w| w.0);
+                    d.insert_temp(egui::Id::new("ribbon_level_now"), (next, looser, room));
                 });
                 if next != level {
                     ui.ctx().request_repaint();
@@ -231,21 +241,25 @@ pub fn show(app: &mut SheetApp, ui: &mut Ui) {
         }).inner});
 }
 
-/// Excel's collapse order, one level a frame: a level is left for a tighter one only when its groups,
-/// measured once settled, are wider than the room; a looser level is tried again whenever it was
-/// measured fitting, never measured, or measured against less room than there is now (the window
-/// grew, or the first frames had not laid the window out yet). A looser level that is tried and
-/// overflows is remembered against the current room, so the ribbon does not flicker between them.
-pub(crate) fn next_level(level: u8, settled: bool, measured: f32, room: f32, widths: &mut [(f32, f32); 4]) -> u8 {
+/// Excel's collapse order, one step a settled frame (a step collapses one more group one level, from
+/// the tab's end; see [`crate::widgets::group_level`]): a step is left for a tighter one only when the
+/// groups, measured once settled, are wider than the room; a looser step is tried again whenever it was
+/// measured fitting, never measured, or measured against less room than there is now (the window grew,
+/// or the first frames had not laid the window out yet). A looser step that is tried and overflows is
+/// remembered against the current room, so the ribbon does not flicker between them.
+pub(crate) fn next_level(level: usize, settled: bool, measured: f32, room: f32, widths: &mut Vec<(f32, f32)>, max: usize) -> usize {
     if !settled {
         return level;
     }
-    widths[usize::from(level)] = (measured, room);
+    if widths.len() <= level {
+        widths.resize(level + 1, (0.0, 0.0));
+    }
+    widths[level] = (measured, room);
     if measured > room + 0.5 {
-        return (level + 1).min(3);
+        return (level + 1).min(max);
     }
     if level > 0 {
-        let (lower, against) = widths[usize::from(level - 1)];
+        let (lower, against) = widths[level - 1];
         if lower <= 0.0 || lower <= room + 0.5 || against + 1.0 < room {
             return level - 1;
         }
@@ -253,41 +267,52 @@ pub(crate) fn next_level(level: u8, settled: bool, measured: f32, room: f32, wid
     level
 }
 
-/// The ribbon's collapse level for tests: (level, the looser level's measured width, the room).
-pub fn collapse_level(ctx: &egui::Context) -> (u8, f32, f32) {
+/// The ribbon's collapse step for tests: (step, the looser step's measured width, the room).
+pub fn collapse_level(ctx: &egui::Context) -> (usize, f32, f32) {
     ctx.data(|d| d.get_temp(egui::Id::new("ribbon_level_now"))).unwrap_or_default()
 }
 
 #[cfg(test)]
 mod collapse_tests {
     use super::next_level;
+    use crate::widgets::group_level;
 
     #[test]
     fn a_tab_that_fits_never_collapses() {
-        let mut w = [(0.0, 0.0); 4];
-        assert_eq!(next_level(0, true, 900.0, 1300.0, &mut w), 0);
+        let mut w = Vec::new();
+        assert_eq!(next_level(0, true, 900.0, 1300.0, &mut w, 12), 0);
     }
 
     #[test]
-    fn collapses_one_level_at_a_time_and_comes_back_when_the_room_grows() {
-        let mut w = [(0.0, 0.0); 4];
-        // Overflowing at a small room: one level up per settled frame.
-        assert_eq!(next_level(0, true, 1200.0, 700.0, &mut w), 1);
-        assert_eq!(next_level(1, false, 1000.0, 700.0, &mut w), 1, "not measured until settled");
-        assert_eq!(next_level(1, true, 1000.0, 700.0, &mut w), 2);
-        assert_eq!(next_level(2, true, 600.0, 700.0, &mut w), 2, "fits; the looser level did not");
-        // The window grows: the looser levels are tried again and kept, down to none.
-        assert_eq!(next_level(2, true, 600.0, 1300.0, &mut w), 1);
-        assert_eq!(next_level(1, true, 1000.0, 1300.0, &mut w), 0);
-        assert_eq!(next_level(0, true, 1200.0, 1300.0, &mut w), 0);
+    fn collapses_one_step_at_a_time_and_comes_back_when_the_room_grows() {
+        let mut w = Vec::new();
+        assert_eq!(next_level(0, true, 1200.0, 700.0, &mut w, 12), 1);
+        assert_eq!(next_level(1, false, 1000.0, 700.0, &mut w, 12), 1, "not measured until settled");
+        assert_eq!(next_level(1, true, 1000.0, 700.0, &mut w, 12), 2);
+        assert_eq!(next_level(2, true, 600.0, 700.0, &mut w, 12), 2, "fits; the looser step did not");
+        assert_eq!(next_level(2, true, 600.0, 1300.0, &mut w, 12), 1);
+        assert_eq!(next_level(1, true, 1000.0, 1300.0, &mut w, 12), 0);
+        assert_eq!(next_level(0, true, 1200.0, 1300.0, &mut w, 12), 0);
     }
 
     #[test]
-    fn a_tried_looser_level_that_overflows_is_not_tried_again_at_the_same_room() {
-        let mut w = [(0.0, 0.0); 4];
-        assert_eq!(next_level(0, true, 1200.0, 1000.0, &mut w), 1);
-        assert_eq!(next_level(1, true, 900.0, 1000.0, &mut w), 1);
-        assert_eq!(next_level(1, true, 900.0, 1000.0, &mut w), 1);
+    fn a_tried_looser_step_that_overflows_is_not_tried_again_at_the_same_room() {
+        let mut w = Vec::new();
+        assert_eq!(next_level(0, true, 1200.0, 1000.0, &mut w, 12), 1);
+        assert_eq!(next_level(1, true, 900.0, 1000.0, &mut w, 12), 1);
+        assert_eq!(next_level(1, true, 900.0, 1000.0, &mut w, 12), 1);
+    }
+
+    #[test]
+    fn groups_collapse_from_the_tab_end_one_at_a_time() {
+        // Four groups: the last one first, then the one before it; a second round goes further.
+        let levels = |step| (0..4).map(|g| group_level(step, 4, g)).collect::<Vec<_>>();
+        assert_eq!(levels(0), [0, 0, 0, 0]);
+        assert_eq!(levels(1), [0, 0, 0, 1]);
+        assert_eq!(levels(2), [0, 0, 1, 1]);
+        assert_eq!(levels(4), [1, 1, 1, 1]);
+        assert_eq!(levels(5), [1, 1, 1, 2]);
+        assert_eq!(levels(12), [3, 3, 3, 3]);
     }
 }
 

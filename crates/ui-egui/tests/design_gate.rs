@@ -228,7 +228,7 @@ fn design_gate_screens() {
                 // Every ribbon tab, to see each icon of the shared set in place.
                 for tab in ["Home", "Insert", "Draw", "Page Layout", "Formulas", "Data", "Review", "View", "Automate"] {
                     h.state_mut().run("ui.ribbonTab", json!({"tab": tab})).unwrap();
-                    h.run_steps(6);
+                    h.run_steps(40);
                     shot(&mut h, &format!("tab-{}-{tag}", tab.to_lowercase().replace(' ', "-")));
                 }
                 // Every drop-down of the ribbon, opened (rule M10: the list is
