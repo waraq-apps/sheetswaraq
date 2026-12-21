@@ -24,7 +24,7 @@ fn the_arabic_share_menu_has_no_english_items() {
     let menu = h.ctx.memory(|m| m.area_rect(layer.id)).expect("the Share menu's area");
     let mut items = 0;
     for node in h.get_all_by_role(egui::accesskit::Role::Button).filter(|n| menu.contains_rect(n.rect())) {
-        let label = node.label().unwrap_or_default();
+        let label = node.accesskit_node().label().unwrap_or_default();
         items += 1;
         assert!(english_words(&label).is_empty(), "Share menu item in English: {label}");
     }
