@@ -23,5 +23,5 @@ fn one_close_request_asks_about_unsaved_changes_on_the_next_pass() {
     assert_eq!(h.state().dialog.as_ref().map(|d| d.name()), Some("saveChanges"), "the question is open after one request");
     assert!(ctx.has_requested_repaint(), "the close asks for the pass that draws the question");
     h.run_steps(1);
-    assert!(h.query_by_label_contains("Save").is_some(), "the question is on screen after one pass");
+    assert!(h.query_by_label("Don't Save").is_some(), "the question is on screen after one pass");
 }

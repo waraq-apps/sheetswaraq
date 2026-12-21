@@ -5,6 +5,7 @@ use egui_kittest::kittest::{NodeT as _, Queryable as _};
 use sheetswaraq_ui_egui::i18n::Language;
 use serde_json::json;
 
+
 /// Latin words a menu item may keep in Arabic: file formats, which are names, not English.
 const KEPT: &[&str] = &["PDF", "CSV", "xlsx", "html"];
 
@@ -17,16 +18,17 @@ fn the_arabic_share_menu_has_no_english_items() {
     let mut h = crate::support::blank_harness(4);
     h.state_mut().run("app.language.set", json!({"language": "ar"})).unwrap();
     h.run_steps(4);
+    let labels = |h: &egui_kittest::Harness<'static, sheetswaraq_ui_egui::SheetApp>| -> std::collections::BTreeSet<String> {
+        h.get_all_by_role(egui::accesskit::Role::Button).filter_map(|n| n.accesskit_node().label().map(|l| l.to_string())).collect()
+    };
+    // The menu's items are the buttons it adds: the ribbon under the popup stays out of it.
+    let before = labels(&h);
     h.get_by_label(Language::Ar.tr("Share")).click();
     h.run_steps(4);
-    let first = h.get_by_label(Language::Ar.tr("Export as PDF…")).rect();
-    let layer = h.ctx.layer_id_at(first.center()).expect("the Share menu's layer");
-    let menu = h.ctx.memory(|m| m.area_rect(layer.id)).expect("the Share menu's area");
     let mut items = 0;
-    for node in h.get_all_by_role(egui::accesskit::Role::Button).filter(|n| menu.contains_rect(n.rect())) {
-        let label = node.accesskit_node().label().unwrap_or_default();
+    for label in labels(&h).difference(&before) {
         items += 1;
-        assert!(english_words(&label).is_empty(), "Share menu item in English: {label}");
+        assert!(english_words(label).is_empty(), "Share menu item in English: {label}");
     }
     assert!(items >= 4, "the Share menu showed {items} items");
     assert!(h.query_by_label("حفظ نسخة كمصنّف (\u{200e}.xlsx)…").is_some());
