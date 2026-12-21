@@ -344,6 +344,9 @@ pub(super) fn translate(text: &str) -> Option<&'static str> {
         "No workbook is open." => "Es ist keine Arbeitsmappe geöffnet.",
         "Save as type" => "Dateityp",
         "Workbook (*.xlsx)" => "Arbeitsmappe (*.xlsx)",
+        "This workbook has a PivotTable with a Distinct Count value field. In the .xlsx file it is stored as a plain Count plus a marker that only SheetsWaraq reads, so refreshing it in another spreadsheet app turns it into a plain count." => {
+            "Diese Arbeitsmappe enthält eine PivotTable mit einem Wertfeld „Distinkte Anzahl“. In der .xlsx-Datei wird sie als normale Anzahl mit einer Markierung gespeichert, die nur SheetsWaraq liest; Aktualisieren in einer anderen Tabellenkalkulation macht daraus eine normale Anzahl."
+        }
         "CSV UTF-8 (Comma delimited) (*.csv)" => "CSV UTF-8 (durch Trennzeichen getrennt) (*.csv)",
         "Web Page (*.html)" => "Webseite (*.html)",
         "PDF (*.pdf)" => "PDF-Datei (*.pdf)",

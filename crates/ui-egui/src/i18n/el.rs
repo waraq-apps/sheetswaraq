@@ -308,6 +308,9 @@ pub(super) fn translate(text: &str) -> Option<&'static str> {
         "No workbook is open." => "Δεν υπάρχει ανοιχτό βιβλίο εργασίας.",
         "Save as type" => "Τύπος αρχείου",
         "Workbook (*.xlsx)" => "Βιβλίο εργασίας (*.xlsx)",
+        "This workbook has a PivotTable with a Distinct Count value field. In the .xlsx file it is stored as a plain Count plus a marker that only SheetsWaraq reads, so refreshing it in another spreadsheet app turns it into a plain count." => {
+            "Αυτό το βιβλίο εργασίας έχει μια συγκεντρωτική λίστα με πεδίο τιμών «Πλήθος διακριτών». Στο αρχείο .xlsx αποθηκεύεται ως απλό Πλήθος μαζί με έναν δείκτη που διαβάζει μόνο το SheetsWaraq, οπότε η Ανανέωση σε άλλη εφαρμογή υπολογιστικών φύλλων το μετατρέπει σε απλό πλήθος."
+        }
         "CSV UTF-8 (Comma delimited) (*.csv)" => "CSV UTF-8 (οριοθέτηση με κόμματα) (*.csv)",
         "Web Page (*.html)" => "Ιστοσελίδα (*.html)",
         "PDF (*.pdf)" => "PDF (*.pdf)",

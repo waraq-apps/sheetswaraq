@@ -5,6 +5,7 @@ pub(super) fn translate(text: &str) -> Option<&'static str> {
         "Growth Trend" => "اتجاه النمو",
         "Diagram" => "رسم تخطيطي",
         "Decorative Text" => "نص زخرفي",
+        "Format Decorative Text" => "تنسيق النص الزخرفي",
         "Paste" => "لصق",
         "Search the menus" => "البحث في القوائم",
         "Paste Options:" => "خيارات اللصق:",

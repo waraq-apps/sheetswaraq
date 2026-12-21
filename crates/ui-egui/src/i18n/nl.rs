@@ -411,6 +411,9 @@ pub(super) fn translate(text: &str) -> Option<&'static str> {
         "No workbook is open." => "Er is geen werkmap geopend.",
         "Save as type" => "Opslaan als type",
         "Workbook (*.xlsx)" => "Werkmap (*.xlsx)",
+        "This workbook has a PivotTable with a Distinct Count value field. In the .xlsx file it is stored as a plain Count plus a marker that only SheetsWaraq reads, so refreshing it in another spreadsheet app turns it into a plain count." => {
+            "Deze werkmap bevat een draaitabel met een waardeveld ‘Uniek aantal’. In het .xlsx-bestand wordt het opgeslagen als een gewoon Aantal met een markering die alleen SheetsWaraq leest; Vernieuwen in een ander spreadsheetprogramma maakt er een gewoon aantal van."
+        }
         "CSV UTF-8 (Comma delimited) (*.csv)" => "CSV UTF-8 (door komma's gescheiden) (*.csv)",
         "Web Page (*.html)" => "Webpagina (*.html)",
         "PDF (*.pdf)" => "PDF (*.pdf)",

@@ -408,6 +408,9 @@ pub(super) fn translate(text: &str) -> Option<&'static str> {
         "No workbook is open." => "Niciun registru nu este deschis.",
         "Save as type" => "Tip fișier",
         "Workbook (*.xlsx)" => "Registru de lucru (*.xlsx)",
+        "This workbook has a PivotTable with a Distinct Count value field. In the .xlsx file it is stored as a plain Count plus a marker that only SheetsWaraq reads, so refreshing it in another spreadsheet app turns it into a plain count." => {
+            "Acest registru de lucru conține un tabel pivot cu un câmp de valori „Numărare distinctă”. În fișierul .xlsx este salvat ca o Numărare simplă, împreună cu un marcaj pe care îl citește doar SheetsWaraq, așa că Reîmprospătare în altă aplicație de foi de calcul îl transformă într-o numărare simplă."
+        }
         "CSV UTF-8 (Comma delimited) (*.csv)" => "CSV UTF-8 (delimitat prin virgulă) (*.csv)",
         "Web Page (*.html)" => "Pagină web (*.html)",
         "PDF (*.pdf)" => "PDF (*.pdf)",

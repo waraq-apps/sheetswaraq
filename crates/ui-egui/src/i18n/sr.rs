@@ -417,6 +417,9 @@ pub(super) fn translate(text: &str) -> Option<&'static str> {
         "No workbook is open." => "Nijedna radna sveska nije otvorena.",
         "Save as type" => "Sačuvaj kao tip",
         "Workbook (*.xlsx)" => "Radna sveska (*.xlsx)",
+        "This workbook has a PivotTable with a Distinct Count value field. In the .xlsx file it is stored as a plain Count plus a marker that only SheetsWaraq reads, so refreshing it in another spreadsheet app turns it into a plain count." => {
+            "Ova radna sveska ima zaokretnu tabelu sa poljem vrednosti „Broj različitih“. U .xlsx datoteci čuva se kao običan Broj uz oznaku koju čita samo SheetsWaraq, pa ga Osveži u drugoj aplikaciji za tabele pretvara u običan broj."
+        }
         "CSV UTF-8 (Comma delimited) (*.csv)" => "CSV UTF-8 (odvojeno zapetama) (*.csv)",
         "Web Page (*.html)" => "Veb stranica (*.html)",
         "PDF (*.pdf)" => "PDF (*.pdf)",

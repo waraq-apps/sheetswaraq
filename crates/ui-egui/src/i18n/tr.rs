@@ -320,6 +320,9 @@ pub(super) fn translate(text: &str) -> Option<&'static str> {
         "No workbook is open." => "Açık çalışma kitabı yok.",
         "Save as type" => "Kayıt türü",
         "Workbook (*.xlsx)" => "Çalışma Kitabı (*.xlsx)",
+        "This workbook has a PivotTable with a Distinct Count value field. In the .xlsx file it is stored as a plain Count plus a marker that only SheetsWaraq reads, so refreshing it in another spreadsheet app turns it into a plain count." => {
+            "Bu çalışma kitabında değer alanı “Benzersiz Sayı” olan bir PivotTable var. .xlsx dosyasında düz bir Sayı olarak ve yalnızca SheetsWaraq'in okuduğu bir işaretle saklanır; bu yüzden başka bir elektronik tablo uygulamasında Yenile onu düz bir sayıya dönüştürür."
+        }
         "CSV UTF-8 (Comma delimited) (*.csv)" => "CSV UTF-8 (Virgülle ayrılmış) (*.csv)",
         "Web Page (*.html)" => "Web Sayfası (*.html)",
         "PDF (*.pdf)" => "PDF Belgesi (*.pdf)",

@@ -411,6 +411,10 @@ pub(super) const CORE: &[(&str, &str)] = &[
     ("No workbook is open.", "ブックが開かれていません。"),
     ("Save as type", "ファイルの種類"),
     ("Workbook (*.xlsx)", "ブック (*.xlsx)"),
+    (
+        "This workbook has a PivotTable with a Distinct Count value field. In the .xlsx file it is stored as a plain Count plus a marker that only SheetsWaraq reads, so refreshing it in another spreadsheet app turns it into a plain count.",
+        "このブックには、値フィールドが「重複を除いた個数」のピボットテーブルがあります。.xlsx ファイルでは通常の個数と SheetsWaraq だけが読み取るマーカーとして保存されるため、別の表計算アプリで更新すると通常の個数に戻ります。",
+    ),
     ("CSV UTF-8 (Comma delimited) (*.csv)", "CSV UTF-8 (コンマ区切り) (*.csv)"),
     ("Web Page (*.html)", "Web ページ (*.html)"),
     ("PDF (*.pdf)", "PDF ファイル (*.pdf)"),

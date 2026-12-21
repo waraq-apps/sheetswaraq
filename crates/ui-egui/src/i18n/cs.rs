@@ -327,6 +327,9 @@ pub(super) fn translate(text: &str) -> Option<&'static str> {
         "No workbook is open." => "Není otevřený žádný sešit.",
         "Save as type" => "Typ souboru",
         "Workbook (*.xlsx)" => "Sešit (*.xlsx)",
+        "This workbook has a PivotTable with a Distinct Count value field. In the .xlsx file it is stored as a plain Count plus a marker that only SheetsWaraq reads, so refreshing it in another spreadsheet app turns it into a plain count." => {
+            "Tento sešit obsahuje kontingenční tabulku s hodnotovým polem „Počet různých“. V souboru .xlsx se ukládá jako obyčejný Počet spolu se značkou, kterou čte jen SheetsWaraq, takže Aktualizovat v jiné tabulkové aplikaci z něj udělá obyčejný počet."
+        }
         "CSV UTF-8 (Comma delimited) (*.csv)" => "CSV UTF-8 (oddělený čárkami) (*.csv)",
         "Web Page (*.html)" => "Webová stránka (*.html)",
         "PDF (*.pdf)" => "Soubor PDF (*.pdf)",

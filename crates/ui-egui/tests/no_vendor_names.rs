@@ -10,8 +10,8 @@ use std::path::{Path, PathBuf};
 
 /// Names that must not reach the screen, in English and Arabic spellings.
 const NAMES: &[&str] = &[
-    "Excel", "Microsoft", "Google", "PowerPoint", "Outlook", "OneDrive",
-    "إكسل", "اكسل", "إكسيل", "اكسيل", "مايكروسوفت", "ميكروسوفت", "جوجل", "غوغل", "قوقل", "باوربوينت", "باور بوينت", "أوتلوك",
+    "Excel", "Microsoft", "Google", "PowerPoint", "Outlook", "OneDrive", "WordArt", "SmartArt",
+    "إكسل", "اكسل", "إكسيل", "اكسيل", "مايكروسوفت", "ميكروسوفت", "جوجل", "غوغل", "قوقل", "باوربوينت", "باور بوينت", "أوتلوك", "وورد آرت",
 ];
 
 /// Literals that hold a vendor name but are never shown: file-format tokens and a system folder.
