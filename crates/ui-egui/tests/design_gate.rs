@@ -287,6 +287,38 @@ fn design_gate_screens() {
                     h.key_press(Key::Escape);
                     h.run_steps(4);
                 }
+                // Flash Fill: names in G, the first letter typed beside the first; typing the second
+                // shows the rest of the column in grey, Enter fills it and offers its options button.
+                let names: &[&str] = if arabic { &["عارف", "حنان", "محمد", "سلمان", "حنان"] } else { &["aaref", "hanan", "mohammed", "salman", "hanan"] };
+                let rows: Vec<serde_json::Value> = names.iter().map(|n| json!([n])).collect();
+                h.state_mut().session.execute("range.setValues", json!({"range": "G1", "values": rows})).unwrap();
+                h.state_mut().session.execute("cell.set", json!({"cell": "H1", "input": if arabic { "ع" } else { "a" }})).unwrap();
+                h.state_mut().session.execute("selection.set", json!({"cell": "H2"})).unwrap();
+                h.run_steps(4);
+                h.input_mut().events.push(egui::Event::Text(if arabic { "ح" } else { "h" }.into()));
+                h.run_steps(6);
+                println!("FLASH PREVIEW {tag}: {:?}", h.state().editor.as_ref().and_then(|e| e.flash.as_ref()).map(Vec::len));
+                shot(&mut h, &format!("flash-fill-preview-{tag}"));
+                h.key_press(Key::Enter);
+                h.run_steps(6);
+                let options = sheetswaraq_ui_egui::i18n::current(&h.ctx).tr("Flash Fill Options").to_owned();
+                if let Some(button) = h.query_by_label(&options) {
+                    button.click();
+                    h.run_steps(6);
+                }
+                shot(&mut h, &format!("flash-fill-options-{tag}"));
+                h.key_press(Key::Escape);
+                h.run_steps(4);
+                // Alt+Down on a plain cell: Pick From Drop-down List, the column's entries.
+                h.state_mut().session.execute("selection.set", json!({"cell": "G6"})).unwrap();
+                h.run_steps(2);
+                for pressed in [true, false] {
+                    h.input_mut().events.push(egui::Event::Key { key: Key::ArrowDown, physical_key: Some(Key::ArrowDown), pressed, repeat: false, modifiers: egui::Modifiers::ALT });
+                }
+                h.run_steps(6);
+                shot(&mut h, &format!("pick-list-{tag}"));
+                h.key_press(Key::Escape);
+                h.run_steps(4);
                 // The main tool panel: the grid under the ribbon with the advisor open.
                 h.state_mut().toggle_advisor();
                 h.run_steps(6);
