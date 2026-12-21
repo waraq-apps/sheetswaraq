@@ -531,9 +531,10 @@ fn insert_column_or_bar_menu_inserts_a_hundred_percent_stacked_bar() {
     }
     h.run_steps(2);
     for label in ["Clustered Column", "Stacked Column", "100% Stacked Column", "Clustered Bar", "Stacked Bar", "100% Stacked Bar"] {
-        assert!(h.query_by_role_and_label(egui::accesskit::Role::Button, label).is_some(), "the menu lists {label}");
+        // Gallery tiles are list items, found by their names.
+        assert!(h.query_by_label(label).is_some(), "the menu lists {label}");
     }
-    h.get_by_role_and_label(egui::accesskit::Role::Button, "100% Stacked Bar").click();
+    h.get_by_label("100% Stacked Bar").click();
     h.run_steps(2);
     let kinds: Vec<_> = h.state().session.active().unwrap().wb.active().unwrap().charts.iter().map(|c| c.kind).collect();
     assert_eq!(kinds, [sheetswaraq_engine::model::ChartKind::BarStacked100]);
@@ -555,7 +556,7 @@ fn insert_line_or_area_menu_inserts_hundred_percent_stacked_lines() {
             h.run_steps(2);
         }
         h.run_steps(2);
-        h.get_by_role_and_label(egui::accesskit::Role::Button, label).click();
+        h.get_by_label(label).click();
         h.run_steps(2);
     }
     let kinds: Vec<_> = h.state().session.active().unwrap().wb.active().unwrap().charts.iter().map(|c| c.kind).collect();

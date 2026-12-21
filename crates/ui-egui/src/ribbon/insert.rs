@@ -65,42 +65,20 @@ pub(super) fn insert(app: &mut SheetApp, ui: &mut Ui) {
                     Icon::ChartBar,
                     "Column or Bar",
                     "insert.chart.column",
-                    vec![
-                        ("Clustered Column", "column", ""),
-                        ("Stacked Column", "column", "stacked"),
-                        ("100% Stacked Column", "column", "stacked100"),
-                        ("Clustered Bar", "bar", ""),
-                        ("Stacked Bar", "bar", "stacked"),
-                        ("100% Stacked Bar", "bar", "stacked100"),
-                    ],
+                    crate::chart_thumbs::COLUMN_BAR,
                 ),
                 (
                     Icon::ChartLine,
                     "Line or Area",
                     "insert.chart.line",
-                    vec![
-                        ("Line", "line", ""),
-                        ("Line with Markers", "line", "markers"),
-                        ("Stacked Line", "line", "stacked"),
-                        ("100% Stacked Line", "line", "stacked100"),
-                        ("100% Stacked Line with Markers", "line", "stacked100Markers"),
-                        ("Area", "area", ""),
-                        ("Stacked Area", "area", "stacked"),
-                        ("100% Stacked Area", "area", "stacked100"),
-                    ],
+                    crate::chart_thumbs::LINE_AREA,
                 ),
-                (Icon::ChartPie, "Pie or Doughnut", "insert.chart.pie", vec![("Pie", "pie", ""), ("Doughnut", "doughnut", "")]),
+                (Icon::ChartPie, "Pie or Doughnut", "insert.chart.pie", crate::chart_thumbs::PIE),
             ] {
                 let r = small_button(ui, icon, "", tip, true);
                 control_keytip(app, ui, &r, cid);
                 let forced_c = invoke(app, cid);
-                egui::Popup::menu(&r).open_memory(popup_command(forced_c, r.clicked())).show(|ui| {
-                    for (label, k, s) in &subs {
-                        if ui.button(*label).clicked() {
-                            act(app, "insert.chart", json!({"type": k, "subtype": s}));
-                        }
-                    }
-                });
+                egui::Popup::menu(&r).open_memory(popup_command(forced_c, r.clicked())).show(|ui| chart_gallery(app, ui, tip, subs));
             }
         });
         ui.horizontal(|ui| {
@@ -109,39 +87,25 @@ pub(super) fn insert(app: &mut SheetApp, ui: &mut Ui) {
                     Icon::ChartScatter,
                     "Scatter or Bubble",
                     "insert.chart.scatter",
-                    vec![("Scatter", "scatter", ""), ("Scatter with Lines", "scatter", "lines"), ("Bubble", "bubble", "")],
+                    crate::chart_thumbs::SCATTER,
                 ),
                 (
                     Icon::Chart,
                     "Statistic",
                     "insert.chart.statistic",
-                    vec![("Histogram", "histogram", ""), ("Pareto", "pareto", ""), ("Box & Whisker", "boxWhisker", "")],
+                    crate::chart_thumbs::STATISTIC,
                 ),
                 (
                     Icon::Theme,
                     "Hierarchy & more",
                     "insert.chart.hierarchy",
-                    vec![
-                        ("Treemap", "treemap", ""),
-                        ("Sunburst", "sunburst", ""),
-                        ("Waterfall", "waterfall", ""),
-                        ("Funnel", "funnel", ""),
-                        ("Radar", "radar", ""),
-                        ("Stock", "stock", ""),
-                        ("Combo", "combo", ""),
-                    ],
+                    crate::chart_thumbs::HIERARCHY,
                 ),
             ] {
                 let r = small_button(ui, icon, "", tip, true);
                 control_keytip(app, ui, &r, cid);
                 let forced_c = invoke(app, cid);
-                egui::Popup::menu(&r).open_memory(popup_command(forced_c, r.clicked())).show(|ui| {
-                    for (label, k, s) in &subs {
-                        if ui.button(*label).clicked() {
-                            act(app, "insert.chart", json!({"type": k, "subtype": s}));
-                        }
-                    }
-                });
+                egui::Popup::menu(&r).open_memory(popup_command(forced_c, r.clicked())).show(|ui| chart_gallery(app, ui, tip, subs));
             }
         });
     });
@@ -313,6 +277,48 @@ pub(super) const SHAPE_SECTIONS: &[(&str, &[(&str, &str)])] = &[
     ),
     ("Stars and Banners", &[("Star: 5 Points", "star5")]),
 ];
+
+/// An Insert › chart menu as Excel has it: sections of thumbnails, each the real chart drawn by the
+/// renderer from a sample sheet, then More Charts…, which opens Insert Chart.
+fn chart_gallery(app: &mut SheetApp, ui: &mut Ui, name: &str, sections: crate::chart_thumbs::Sections) {
+    use waraq_ui::menu::{GalleryEntry, GallerySection, MenuGallery};
+    use waraq_ui::primitives::ContentPainterCx;
+    type Paint = Box<dyn Fn(&ContentPainterCx<'_>, egui::Rect)>;
+    let lang = app.ui.language;
+    let painters: Vec<Vec<Paint>> = sections
+        .iter()
+        .map(|(_, types)| {
+            types
+                .iter()
+                .map(|ty| {
+                    let ty = *ty;
+                    Box::new(move |cx: &ContentPainterCx<'_>, rect: egui::Rect| {
+                        crate::chart_thumbs::paint(&cx.painter, rect, ty);
+                    }) as Paint
+                })
+                .collect()
+        })
+        .collect();
+    let entries: Vec<Vec<GalleryEntry<'_>>> = sections
+        .iter()
+        .zip(&painters)
+        .map(|((_, types), paints)| types.iter().zip(paints).map(|(ty, paint)| GalleryEntry::new(lang.tr(ty.label).to_owned(), paint.as_ref())).collect())
+        .collect();
+    let parts: Vec<GallerySection<'_>> =
+        sections.iter().zip(&entries).map(|((heading, _), row)| GallerySection::new(lang.tr(heading).to_owned(), row.as_slice())).collect();
+    let columns = sections.iter().map(|(_, types)| types.len()).max().unwrap_or(1).max(3);
+    let out = MenuGallery::new(lang.tr(name).to_owned(), &parts).columns(columns).more(lang.tr("More Charts…").to_owned()).show(ui);
+    if let Some((section, entry)) = out.picked
+        && let Some(ty) = sections.get(section).and_then(|(_, types)| types.get(entry))
+    {
+        act(app, "insert.chart", json!({"type": ty.kind, "subtype": ty.subtype}));
+        ui.close();
+    }
+    if out.more {
+        act(app, "insert.recommendedCharts", json!({}));
+        ui.close();
+    }
+}
 
 fn shapes_gallery(app: &mut SheetApp, ui: &mut Ui) {
     let t = Tokens::get(ui.ctx());
