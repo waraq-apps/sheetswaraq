@@ -318,7 +318,7 @@ fn a_python_cell_without_its_code_keeps_its_whole_cached_result_as_values() {
 }
 
 fn long_warning(n: u64) -> String {
-    format!("sheet \"Sheet1\": {n} cell text(s) longer than Excel's limit of 32767 UTF-16 units were read; they were not cut to that length")
+    format!("sheet \"Sheet1\": {n} cell text(s) longer than the cell limit of 32767 UTF-16 units were read; they were not cut to that length")
 }
 
 #[test]
@@ -334,7 +334,7 @@ fn long_text_in_a_python_spill_is_kept_and_warned_about() {
         );
         crate::io::open_bytes("long.xlsx", &excel_shaped(&data, Some(&["[1, 'text']"]))).unwrap()
     };
-    let long = |warnings: &[String]| warnings.iter().filter(|w| w.contains("longer than Excel's")).cloned().collect::<Vec<_>>();
+    let long = |warnings: &[String]| warnings.iter().filter(|w| w.contains("longer than the cell limit")).cloned().collect::<Vec<_>>();
     let (wb, warnings) = book(most);
     assert!(long(&warnings).is_empty(), "{warnings:?}");
     assert_eq!(wb.sheet(0).unwrap().spill.get(&CellRef::parse("A2").unwrap()), Some(&Value::Text("a".repeat(most).into())));
@@ -395,7 +395,7 @@ fn a_long_spilled_text_is_counted_when_read_even_where_a_repeat_replaces_it() {
         );
         let (_, warnings) = crate::io::open_bytes("repeat.xlsx", &excel_shaped(&data, Some(&["[1, 2, 3]"]))).unwrap();
         assert!(warnings.iter().any(|w| w.contains("already read")), "{warnings:?}");
-        warnings.iter().filter(|w| w.contains("longer than Excel's")).cloned().collect::<Vec<_>>()
+        warnings.iter().filter(|w| w.contains("longer than the cell limit")).cloned().collect::<Vec<_>>()
     };
     assert_eq!(count("<c r=\"A2\"><v>9</v></c>"), [long_warning(1)]);
     assert_eq!(count(&long), [long_warning(2)]);

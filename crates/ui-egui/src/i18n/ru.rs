@@ -422,7 +422,7 @@ pub(super) fn translate(text: &str) -> Option<&'static str> {
         "Description" => "Описание",
         "No workbook is open." => "Нет открытых книг.",
         "Save as type" => "Тип файла",
-        "Excel Workbook (*.xlsx)" => "Книга Excel (*.xlsx)",
+        "Workbook (*.xlsx)" => "Книга (*.xlsx)",
         "CSV UTF-8 (Comma delimited) (*.csv)" => "CSV UTF-8 (разделитель — запятая) (*.csv)",
         "Web Page (*.html)" => "Веб-страница (*.html)",
         "PDF (*.pdf)" => "Файл PDF (*.pdf)",
@@ -1074,9 +1074,6 @@ pub(super) fn translate(text: &str) -> Option<&'static str> {
         "Distinct Count" => "Число уникальных",
         "Summarize by Distinct Count" => "Итоги по числу уникальных",
         "A calculated field can't use Distinct Count." => "Вычисляемое поле не может использовать число уникальных.",
-        "This workbook has a PivotTable with a Distinct Count value field. In the .xlsx file it is stored as a plain Count plus a marker that only SheetsWaraq reads, so Excel's Refresh turns it into a plain count." => {
-            "В этой книге есть сводная таблица с полем значений «Число уникальных». В файле .xlsx оно сохраняется как обычное Количество вместе с меткой, которую читает только SheetsWaraq, поэтому команда Обновить в Excel превращает его в обычное количество."
-        }
         "My list has headers" => "Мои данные содержат заголовки",
         "Sort by" => "Сортировать по",
         "Then by" => "Затем по",

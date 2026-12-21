@@ -173,7 +173,9 @@ fn paper_sizes(app: &mut SheetApp, ui: &mut Ui) {
     let t = Tokens::get(ui.ctx());
     let rtl = crate::rtl::on(ui.ctx());
     let unit = lang.tr("cm");
-    egui::ScrollArea::vertical().max_height(460.0).show(ui, |ui| {
+    // Whole rows only (eleven of them), so none shows cut off and faded at the bottom.
+    egui::ScrollArea::vertical().max_height(11.0 * 40.0).show(ui, |ui| {
+        ui.spacing_mut().item_spacing.y = 0.0;
         for &(paper, w, h) in PAPER_SIZES {
             let name = lang.tr(paper);
             let size = format!("{} {unit} × {} {unit}", cm(w), cm(h));
@@ -188,7 +190,7 @@ fn paper_sizes(app: &mut SheetApp, ui: &mut Ui) {
                 (rect.left() + 20.0, rect.left() + 42.0, egui::Align2::LEFT_CENTER)
             };
             crate::icons::paint(ui.painter(), egui::Rect::from_center_size(egui::pos2(icon_x, rect.center().y), egui::vec2(24.0, 24.0)), icon, t.text);
-            ui.painter().text(egui::pos2(text_x, rect.top() + 12.0), align, name, crate::theme::ui_font(12.5), t.text);
+            ui.painter().text(egui::pos2(text_x, rect.top() + 12.0), align, name, crate::theme::ui_bold(12.5), t.text);
             ui.painter().text(egui::pos2(text_x, rect.top() + 28.0), align, &size, crate::theme::ui_font(11.0), t.text_dim);
             row.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, true, name));
             if row.on_hover_cursor(egui::CursorIcon::PointingHand).clicked() {

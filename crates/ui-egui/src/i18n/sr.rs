@@ -416,7 +416,7 @@ pub(super) fn translate(text: &str) -> Option<&'static str> {
         "Description" => "Opis",
         "No workbook is open." => "Nijedna radna sveska nije otvorena.",
         "Save as type" => "Sačuvaj kao tip",
-        "Excel Workbook (*.xlsx)" => "Excel radna sveska (*.xlsx)",
+        "Workbook (*.xlsx)" => "Radna sveska (*.xlsx)",
         "CSV UTF-8 (Comma delimited) (*.csv)" => "CSV UTF-8 (odvojeno zapetama) (*.csv)",
         "Web Page (*.html)" => "Veb stranica (*.html)",
         "PDF (*.pdf)" => "PDF (*.pdf)",
@@ -492,9 +492,6 @@ pub(super) fn translate(text: &str) -> Option<&'static str> {
         "Distinct Count" => "Broj različitih",
         "Summarize by Distinct Count" => "Sažmi po broju različitih",
         "A calculated field can't use Distinct Count." => "Izračunato polje ne može koristiti broj različitih.",
-        "This workbook has a PivotTable with a Distinct Count value field. In the .xlsx file it is stored as a plain Count plus a marker that only SheetsWaraq reads, so Excel's Refresh turns it into a plain count." => {
-            "Ova radna sveska ima zaokretnu tabelu sa poljem vrednosti „Broj različitih“. U .xlsx datoteci čuva se kao običan Broj uz oznaku koju čita samo SheetsWaraq, pa ga Osveži u Excelu pretvara u običan broj."
-        }
         "My list has headers" => "Moji podaci imaju zaglavlja",
         "Sort by" => "Sortiraj po",
         "Then by" => "Zatim po",

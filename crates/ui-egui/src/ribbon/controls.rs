@@ -287,9 +287,15 @@ pub(super) fn icon_menu<R>(ui: &mut Ui, icon: crate::icons::Icon, label: &str, a
     }
 }
 
-/// A menu entry with its icon (rule M7); clicked like a button.
+/// A menu entry with its icon (rule M7), laid out like [`icon_menu`]'s entries beside it so the
+/// icons and texts line up; clicked like a button.
 pub(super) fn icon_item(ui: &mut Ui, icon: crate::icons::Icon, label: &str) -> egui::Response {
-    crate::grid::menus::menu_row(ui, Some(icon), label)
+    let text = crate::i18n::current(ui.ctx()).tr(label).to_owned();
+    let r = match crate::icons::image(ui.ctx(), icon, 16.0) {
+        Some(image) => ui.button((image, text)),
+        None => ui.button(text),
+    };
+    r.on_hover_cursor(egui::CursorIcon::PointingHand)
 }
 
 /// The icon a ribbon menu item shows, from the shared set; `None` until the set has one.

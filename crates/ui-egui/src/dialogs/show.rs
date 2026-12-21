@@ -715,7 +715,8 @@ pub(super) fn form_fields(app: &SheetApp, ui: &mut egui::Ui, d: &mut Dialog) {
                     });
                 }
                 Field::Number { key, label } => {
-                    ui.horizontal(|ui| {
+                    // Label then box from the reading start: mirrored in Arabic.
+                    ui.horizontal(|ui| ui.with_layout(crate::rtl::start(ui.ctx(), egui::Align::Center), |ui| {
                         let label = ui.label(lang.tr(label));
                         let mut n = d.values.get(key).and_then(Json::as_f64).unwrap_or(0.0);
                         // Typed values count straight away: otherwise Enter or OK in the same frame
@@ -726,14 +727,21 @@ pub(super) fn form_fields(app: &SheetApp, ui: &mut egui::Ui, d: &mut Dialog) {
                             crate::widgets::spin_field(ui, &mut n, 0.0..=100.0, 0.1, 2)
                         } else {
                             ui.style_mut().drag_value_text_style = egui::TextStyle::Body;
-                            ui.add(egui::DragValue::new(&mut n).speed(0.5).max_decimals(2).update_while_editing(true))
+                            // Shown as Excel does: 15, not 15.0.
+                            ui.add(
+                                egui::DragValue::new(&mut n)
+                                    .speed(0.5)
+                                    .max_decimals(2)
+                                    .custom_formatter(|v, _| crate::widgets::trim_number(v, 2))
+                                    .update_while_editing(true),
+                            )
                         }
                         .labelled_by(label.id);
                         take_first_focus(d, &r);
                         if r.changed() {
                             d.values.insert(key.into(), json!(n));
                         }
-                    });
+                    }));
                 }
                 Field::Choice { key, label, options } => {
                     crate::rtl::vertical(ui, |ui| {

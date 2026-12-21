@@ -433,10 +433,11 @@ pub fn shared_id(icon: Icon) -> &'static str {
     }
 }
 
-/// Align Left and Align Right name a side of the cell, not the reading start, so they keep their
+/// Align Left and Align Right name a side of the cell, not the reading start, and the left and right
+/// chevrons point where their caller places them (scroll arrows, submenu arrows), so they keep their
 /// drawing in Arabic; every other directional icon mirrors with the interface.
 fn follows_reading_direction(icon: Icon) -> bool {
-    !matches!(icon, Icon::AlignLeft | Icon::AlignRight)
+    !matches!(icon, Icon::AlignLeft | Icon::AlignRight | Icon::Left | Icon::Right)
 }
 
 /// How a picture is painted: in the set's colours, or as a one-colour shape (icons inside the

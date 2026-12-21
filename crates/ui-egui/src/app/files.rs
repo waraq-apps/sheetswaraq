@@ -1,5 +1,8 @@
 use super::{Json, Notice, NoticeKind, OpenWindow, SaveRequest, SheetApp, clean_error, json};
 
+/// A notice action that shows its text in the bar itself rather than opening a dialog: Details.
+pub(crate) const NOTICE_DETAILS: &str = "details:";
+
 impl SheetApp {
     pub fn open_path(&mut self, path: &str) {
         match self.run("file.open", json!({"path": path})) {
@@ -54,13 +57,24 @@ impl SheetApp {
                 "This workbook contains VBA macros. SheetsWaraq keeps them when you save as .xlsm, but does not run them."
             };
             self.notice = Some(Notice { text: text.into(), kind: NoticeKind::Warning, action: Some(("What this means".into(), "macros".into())) });
+        } else if msgs.contains(&sheetswaraq_engine::io::DECRYPTED_NOTICE) {
+            // The decrypted-workbook notice is already a sentence for the user: shown as it is,
+            // with anything else the reader said behind Details.
+            let rest: Vec<&str> = msgs.iter().copied().filter(|m| *m != sheetswaraq_engine::io::DECRYPTED_NOTICE).collect();
+            self.notice = Some(Notice {
+                text: sheetswaraq_engine::io::DECRYPTED_NOTICE.into(),
+                kind: NoticeKind::Info,
+                action: (!rest.is_empty()).then(|| ("Details".into(), format!("{NOTICE_DETAILS}{}", rest.join("\n")))),
+            });
         } else {
-            let text = if msgs.len() == 1 {
-                msgs[0].to_string()
-            } else {
-                format!("{} items in this file were handled differently. First: {}", msgs.len(), msgs[0])
-            };
-            self.notice = Some(Notice { text, kind: NoticeKind::Info, action: None });
+            // One plain sentence in the interface language, as Excel's message bar has; the
+            // reader's own wording (English, technical) only behind Details.
+            let details = msgs.join("\n");
+            self.notice = Some(Notice {
+                text: "Some features from another app aren't supported and won't be saved.".into(),
+                kind: NoticeKind::Info,
+                action: Some(("Details".into(), format!("{NOTICE_DETAILS}{details}"))),
+            });
         }
     }
 

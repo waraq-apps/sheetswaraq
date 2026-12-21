@@ -28,9 +28,9 @@ fn elsewhere_warning(n: u64) -> String {
     format!("sheet \"Data\": {n} cell(s) sat out of column order, or in another row's element, and were placed where their addresses say")
 }
 const CUT: &str = "shared strings: 1 string(s) were being read when the part reached its element limit; each lost, whole, the parts that did not fit within that limit";
-const LONG_TEXT: &str = "sheet \"Data\": 1 cell text(s) longer than Excel's limit of 32767 UTF-16 units were read; they were not cut to that length";
+const LONG_TEXT: &str = "sheet \"Data\": 1 cell text(s) longer than the cell limit of 32767 UTF-16 units were read; they were not cut to that length";
 fn long_warning(n: u64) -> String {
-    format!("sheet \"Data\": {n} cell text(s) longer than Excel's limit of 32767 UTF-16 units were read; they were not cut to that length")
+    format!("sheet \"Data\": {n} cell text(s) longer than the cell limit of 32767 UTF-16 units were read; they were not cut to that length")
 }
 
 /// One row: `cells` cells from A1 on, then `extra` cells addressed A2, valued 1000, 1001 and on.
@@ -111,7 +111,7 @@ fn a_shared_string_keeps_its_runs_whole_past_excels_length_and_drops_only_what_t
     let (wb, rep) = read_sst(sst_with(0, Some(""), most, most, 1));
     assert_eq!(a1(&wb), Value::Text("a".repeat(most).into()));
     assert!(
-        !rep.warnings.iter().any(|w| w.starts_with("shared strings") || w.contains("dropped") || w.contains("longer than Excel's")),
+        !rep.warnings.iter().any(|w| w.starts_with("shared strings") || w.contains("dropped") || w.contains("longer than the cell limit")),
         "{:?}",
         rep.warnings
     );
@@ -144,7 +144,7 @@ fn cell_text_longer_than_excel_allows_is_kept_whole_with_a_warning() {
     // A shared string of exactly the limit: no warning. One character more: kept whole, warned.
     let (wb, rep) = read_sst(plain(most));
     assert_eq!(a1(&wb), Value::Text("a".repeat(most).into()));
-    assert!(!rep.warnings.iter().any(|w| w.contains("longer than Excel's")), "{:?}", rep.warnings);
+    assert!(!rep.warnings.iter().any(|w| w.contains("longer than the cell limit")), "{:?}", rep.warnings);
     let (wb, rep) = read_sst(plain(most + 1));
     assert_eq!(a1(&wb), Value::Text("a".repeat(most + 1).into()));
     assert!(rep.warnings.contains(&LONG_TEXT.to_string()), "{:?}", rep.warnings);
@@ -153,7 +153,7 @@ fn cell_text_longer_than_excel_allows_is_kept_whole_with_a_warning() {
     let in_array = r#"<sheetData><row r="1"><c r="A1"><f t="array" ref="A1:A2">1</f><v>1</v></c></row><row r="2"><c r="A2" t="s"><v>0</v></c></row></sheetData>"#;
     let (wb, rep) = read_xlsx(&minimal(in_array, &[("xl/sharedStrings.xml", &plain(most + 1))], SST_RELS, "")).unwrap();
     assert_eq!(value(&wb, "A2"), Value::Empty);
-    assert!(!rep.warnings.iter().any(|w| w.contains("longer than Excel's")), "{:?}", rep.warnings);
+    assert!(!rep.warnings.iter().any(|w| w.contains("longer than the cell limit")), "{:?}", rep.warnings);
     // A long shared string no cell uses is not warned about; the cells using
     // one are counted, each.
     let two = |cells: &str| {
@@ -165,7 +165,7 @@ fn cell_text_longer_than_excel_allows_is_kept_whole_with_a_warning() {
     };
     let (wb, rep) = two(r#"<c r="A1" t="s"><v>0</v></c>"#);
     assert_eq!(a1(&wb), Value::Text("short".into()));
-    assert!(!rep.warnings.iter().any(|w| w.contains("longer than Excel's")), "{:?}", rep.warnings);
+    assert!(!rep.warnings.iter().any(|w| w.contains("longer than the cell limit")), "{:?}", rep.warnings);
     let (_, rep) = two(r#"<c r="A1" t="s"><v>1</v></c><c r="B1" t="s"><v>1</v></c>"#);
     assert!(rep.warnings.contains(&long_warning(2)), "{:?}", rep.warnings);
     // Inline strings (in `is`, or in `v`) in the sheet itself: the
@@ -185,14 +185,14 @@ fn cell_text_longer_than_excel_allows_is_kept_whole_with_a_warning() {
     for body in in_sheet(most) {
         let (wb, rep) = read_xlsx(&minimal(&body, &[], "", "")).unwrap();
         assert_eq!(a1(&wb), Value::Text("a".repeat(most).into()));
-        assert!(!rep.warnings.iter().any(|w| w.contains("longer than Excel's")), "{:?}", rep.warnings);
+        assert!(!rep.warnings.iter().any(|w| w.contains("longer than the cell limit")), "{:?}", rep.warnings);
     }
     // A formula's cached result is read as it is, but opening a workbook calculates the formulas
     // that parse again, so the cached text isn't kept and isn't counted.
     let formula = format!(r#"<sheetData><row r="1"><c r="A1" t="str"><f>REPT("a",40000)</f><v>{}</v></c></row></sheetData>"#, "a".repeat(most + 1));
     let (wb, rep) = read_xlsx(&minimal(&formula, &[], "", "")).unwrap();
     assert_eq!(a1(&wb), Value::Text("a".repeat(most + 1).into()));
-    assert!(!rep.warnings.iter().any(|w| w.contains("longer than Excel's")), "{:?}", rep.warnings);
+    assert!(!rep.warnings.iter().any(|w| w.contains("longer than the cell limit")), "{:?}", rep.warnings);
     // A formula SheetsWaraq can't parse isn't calculated, so its cached text is kept, and it is
     // counted.
     let unparsed = format!(r#"<sheetData><row r="1"><c r="A1" t="str"><f>1+</f><v>{}</v></c></row></sheetData>"#, "a".repeat(most + 1));
@@ -207,18 +207,18 @@ fn cell_text_longer_than_excel_allows_is_kept_whole_with_a_warning() {
     assert_eq!(a1(&wb), Value::Text("\u{1F600}".repeat(most / 2 + 1).into()));
     assert!(rep.warnings.contains(&LONG_TEXT.to_string()), "{:?}", rep.warnings);
     let (_, rep) = read_xlsx(&minimal(&astral(most / 2), &[], "", "")).unwrap();
-    assert!(!rep.warnings.iter().any(|w| w.contains("longer than Excel's")), "{:?}", rep.warnings);
+    assert!(!rep.warnings.iter().any(|w| w.contains("longer than the cell limit")), "{:?}", rep.warnings);
     // At the limit exactly, nothing is said.
     let body = format!(r#"<sheetData><row r="1"><c r="A1" t="inlineStr"><is><t>{}</t></is></c></row></sheetData>"#, "a".repeat(most));
     let (wb, rep) = read_xlsx(&minimal(&body, &[], "", "")).unwrap();
     assert_eq!(a1(&wb), Value::Text("a".repeat(most).into()));
-    assert!(!rep.warnings.iter().any(|w| w.contains("longer than Excel's")), "{:?}", rep.warnings);
+    assert!(!rep.warnings.iter().any(|w| w.contains("longer than the cell limit")), "{:?}", rep.warnings);
     // A shared string longer than the limit in bytes but not in UTF-16 units: 20,000 `€` are
     // 60,000 bytes and 20,000 units, so the cell using it is not counted.
     let (wb, rep) =
         read_sst(format!(r#"<sst xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><si><t>{}</t></si></sst>"#, "€".repeat(20_000)));
     assert_eq!(a1(&wb), Value::Text("€".repeat(20_000).into()));
-    assert!(!rep.warnings.iter().any(|w| w.contains("longer than Excel's")), "{:?}", rep.warnings);
+    assert!(!rep.warnings.iter().any(|w| w.contains("longer than the cell limit")), "{:?}", rep.warnings);
 }
 
 #[test]
@@ -262,7 +262,7 @@ fn twenty_thousand_copies_of_a_cell_using_a_long_shared_string_are_each_counted(
         assert_eq!(a1(&wb), Value::Text("a".repeat(len).into()));
         assert!(rep.warnings.contains(&repeat_warning(19_999)), "{:?}", rep.warnings);
         assert_eq!(rep.warnings.contains(&long_warning(long)), long > 0, "{:?}", rep.warnings);
-        assert!(long > 0 || !rep.warnings.iter().any(|w| w.contains("longer than Excel's")), "{:?}", rep.warnings);
+        assert!(long > 0 || !rep.warnings.iter().any(|w| w.contains("longer than the cell limit")), "{:?}", rep.warnings);
     }
 }
 

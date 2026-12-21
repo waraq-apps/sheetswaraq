@@ -1600,8 +1600,9 @@ fn plain_open_warning_becomes_an_info_notice() {
     h.state_mut().show_open_warnings(&json!({"warnings": ["links to external workbooks are not supported"]}));
     let n = h.state().notice.clone().unwrap();
     assert_eq!(n.kind, sheetswaraq_ui_egui::NoticeKind::Info);
-    assert!(n.action.is_none());
-    assert!(n.text.contains("external"));
+    // One plain sentence; the reader's own words behind Details.
+    assert_eq!(n.text, "Some features from another app aren't supported and won't be saved.");
+    assert!(n.action.as_ref().is_some_and(|(label, d)| label == "Details" && d.contains("external")), "{:?}", n.action);
     // No warnings → no notice, no panic.
     h.state_mut().show_open_warnings(&json!({"warnings": []}));
     assert!(h.state().notice.is_none());

@@ -2016,7 +2016,7 @@ fn distinct_count_survives_an_xlsx_round_trip_and_a_refresh() {
 fn saving_a_distinct_count_pivot_as_xlsx_says_only_sheetswaraq_reads_it() {
     // #3385: the file stores a plain Count; Excel's Refresh turns it into a count, so the user is told.
     let notices =
-        |s: &mut Session| s.take_ui_requests().iter().filter(|r| matches!(r, crate::UiRequest::Message(m) if m.contains("Distinct Count"))).count();
+        |s: &mut Session| s.take_ui_requests().iter().filter(|r| matches!(r, crate::UiRequest::Notice(m) if m.contains("Distinct Count"))).count();
     let dir = std::env::temp_dir().join(format!("sheetswaraq-distinct-notice-{}", std::process::id()));
     std::fs::create_dir_all(&dir).unwrap();
     let mut s = Session::new();

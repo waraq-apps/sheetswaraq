@@ -319,7 +319,7 @@ pub(super) fn translate(text: &str) -> Option<&'static str> {
         "Description" => "Açıklama",
         "No workbook is open." => "Açık çalışma kitabı yok.",
         "Save as type" => "Kayıt türü",
-        "Excel Workbook (*.xlsx)" => "Excel Çalışma Kitabı (*.xlsx)",
+        "Workbook (*.xlsx)" => "Çalışma Kitabı (*.xlsx)",
         "CSV UTF-8 (Comma delimited) (*.csv)" => "CSV UTF-8 (Virgülle ayrılmış) (*.csv)",
         "Web Page (*.html)" => "Web Sayfası (*.html)",
         "PDF (*.pdf)" => "PDF Belgesi (*.pdf)",
@@ -460,9 +460,6 @@ pub(super) fn translate(text: &str) -> Option<&'static str> {
         "Distinct Count" => "Benzersiz Sayı",
         "Summarize by Distinct Count" => "Benzersiz Sayıya göre özetle",
         "A calculated field can't use Distinct Count." => "Hesaplanmış alan Benzersiz Sayı kullanamaz.",
-        "This workbook has a PivotTable with a Distinct Count value field. In the .xlsx file it is stored as a plain Count plus a marker that only SheetsWaraq reads, so Excel's Refresh turns it into a plain count." => {
-            "Bu çalışma kitabında değer alanı “Benzersiz Sayı” olan bir PivotTable var. .xlsx dosyasında düz bir Sayı olarak ve yalnızca SheetsWaraq'in okuduğu bir işaretle saklanır; bu yüzden Excel'de Yenile onu düz bir sayıya dönüştürür."
-        }
         "My list has headers" => "Verilerimde üst bilgi var",
         "Sort by" => "Sıralama ölçütü",
         "Then by" => "Sonra",

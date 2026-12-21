@@ -894,7 +894,9 @@ fn borders_button(app: &mut SheetApp, ui: &mut Ui) {
                 }
             }
             ui.separator();
-            ui.label(egui::RichText::new(crate::i18n::current(ui.ctx()).tr("Draw Borders")).font(theme::ui_bold(12.0)).color(t.text_dim));
+            crate::rtl::vertical(ui, |ui| {
+                ui.label(egui::RichText::new(crate::i18n::current(ui.ctx()).tr("Draw Borders")).font(theme::ui_bold(12.0)).color(t.text_dim));
+            });
             for (label, tool) in [("Draw Border", "draw"), ("Draw Border Grid", "grid"), ("Erase Border", "erase")] {
                 let item = crate::border_preview::menu_row(ui, label, |p, r| tool_icon(p, r, tool, t.text, t.text_dim));
                 if item.clicked() {

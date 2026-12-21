@@ -230,7 +230,7 @@ fn a_picture_cells_long_fallback_text_is_not_counted() {
     replace(&mut parts, "sheets/data.xml", r#"t="e" vm="2"><v>#VALUE!</v>"#, &format!(r#"t="inlineStr" vm="2"><is><t>{long}</t></is>"#));
     let (wb, report) = read_xlsx(&zip(&parts)).unwrap();
     assert!(wb.sheet(0).unwrap().cell_pictures.contains_key(&at("A1")));
-    assert!(!report.warnings.iter().any(|w| w.contains("longer than Excel's")), "{:?}", report.warnings);
+    assert!(!report.warnings.iter().any(|w| w.contains("longer than the cell limit")), "{:?}", report.warnings);
 }
 
 #[test]
@@ -245,7 +245,7 @@ fn a_plain_cell_repeating_a_picture_cell_leaves_the_picture_saved() {
         let (wb, report) = read_xlsx(&zip(&parts)).unwrap();
         assert!(wb.sheet(0).unwrap().cell_pictures.contains_key(&at("A1")), "{later}");
         assert!(report.warnings.iter().any(|w| w.contains("already read")), "{:?}", report.warnings);
-        let long: Vec<&String> = report.warnings.iter().filter(|w| w.contains("longer than Excel's")).collect();
+        let long: Vec<&String> = report.warnings.iter().filter(|w| w.contains("longer than the cell limit")).collect();
         assert!(long.len() == counted && long.iter().all(|w| w.contains(": 1 cell text(s) ")), "{:?}", report.warnings);
         let saved = read_xlsx(&write_xlsx(&wb).unwrap()).unwrap().0;
         assert!(saved.sheet(0).unwrap().cell_pictures.contains_key(&at("A1")), "{later}");

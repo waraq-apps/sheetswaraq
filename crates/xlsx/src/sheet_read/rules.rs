@@ -177,10 +177,10 @@ pub(super) fn read_x14_cf(cx: &mut Ctx<'_>, e: &El, sheet: &mut Sheet, kept_cell
                                 || (k == "negativeBarColorSameAsPositive" && matches!(v, "1" | "true"))
                         };
                         if db.attrs.iter().any(|(k, v)| !modelled(k, v)) || db.children.iter().any(|k| k.name != "cfvo") {
-                            cx.warn(format!("Excel 2010 conditional format extension \"{ty}\" was partly skipped (only its solid fill is kept)"));
+                            cx.warn(format!("2010 conditional format extension \"{ty}\" was partly skipped (only its solid fill is kept)"));
                         }
                     }
-                    _ => cx.warn(format!("Excel 2010 conditional format extension \"{ty}\" was skipped")),
+                    _ => cx.warn(format!("2010 conditional format extension \"{ty}\" was skipped")),
                 }
                 continue;
             }
@@ -204,7 +204,7 @@ pub(super) fn read_x14_cf(cx: &mut Ctx<'_>, e: &El, sheet: &mut Sheet, kept_cell
                     | "timePeriod"
             );
             if !supported {
-                cx.warn(format!("Excel 2010 conditional format extension \"{ty}\" was skipped"));
+                cx.warn(format!("2010 conditional format extension \"{ty}\" was skipped"));
                 continue;
             }
             let style = Box::new(r.child("dxf").map(|x| crate::styles::read_x14_dxf(x, &cx.palette, &cx.num_fmts)).unwrap_or_default());

@@ -312,9 +312,9 @@ fn services() -> Services {
         pick_open: Some(Box::new(|| {
             rfd::FileDialog::new()
                 .add_filter("Spreadsheets", &["xlsx", "xlsm", "xls", "xlsb", "ods", "csv", "tsv", "txt", "slk", "json"])
-                .add_filter("Excel Workbook", &["xlsx", "xlsm"])
-                .add_filter("Excel 97-2003 Workbook (import)", &["xls"])
-                .add_filter("Excel Binary Workbook (data import)", &["xlsb"])
+                .add_filter("Workbook", &["xlsx", "xlsm"])
+                .add_filter("97-2003 Workbook (import)", &["xls"])
+                .add_filter("Binary Workbook (data import)", &["xlsb"])
                 .add_filter("OpenDocument Spreadsheet (data import)", &["ods"])
                 .add_filter("CSV", &["csv"])
                 .pick_file()
@@ -331,7 +331,7 @@ fn services() -> Services {
             let stem = path.file_stem().and_then(std::ffi::OsStr::to_str).unwrap_or("Book1").to_string();
             // The suggested name's type (an export asks for .pdf, .csv or .html) comes first.
             let types: [(&str, &str); 5] = [
-                ("Excel Workbook (.xlsx)", "xlsx"),
+                (if ARABIC.load(std::sync::atomic::Ordering::Relaxed) { "مصنّف (‎.xlsx)" } else { "Workbook (.xlsx)" }, "xlsx"),
                 ("CSV UTF-8 (.csv)", "csv"),
                 ("Web Page (.html)", "html"),
                 ("PDF (.pdf)", "pdf"),

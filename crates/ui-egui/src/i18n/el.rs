@@ -307,7 +307,7 @@ pub(super) fn translate(text: &str) -> Option<&'static str> {
         "Description" => "Περιγραφή",
         "No workbook is open." => "Δεν υπάρχει ανοιχτό βιβλίο εργασίας.",
         "Save as type" => "Τύπος αρχείου",
-        "Excel Workbook (*.xlsx)" => "Βιβλίο εργασίας Excel (*.xlsx)",
+        "Workbook (*.xlsx)" => "Βιβλίο εργασίας (*.xlsx)",
         "CSV UTF-8 (Comma delimited) (*.csv)" => "CSV UTF-8 (οριοθέτηση με κόμματα) (*.csv)",
         "Web Page (*.html)" => "Ιστοσελίδα (*.html)",
         "PDF (*.pdf)" => "PDF (*.pdf)",
@@ -1042,9 +1042,6 @@ pub(super) fn translate(text: &str) -> Option<&'static str> {
         "Expand dialog" => "Ανάπτυξη παραθύρου διαλόγου",
         "Distinct Count" => "Πλήθος διακριτών",
         "A calculated field can't use Distinct Count." => "Ένα υπολογιζόμενο πεδίο δεν μπορεί να χρησιμοποιήσει πλήθος διακριτών.",
-        "This workbook has a PivotTable with a Distinct Count value field. In the .xlsx file it is stored as a plain Count plus a marker that only SheetsWaraq reads, so Excel's Refresh turns it into a plain count." => {
-            "Αυτό το βιβλίο εργασίας έχει μια συγκεντρωτική λίστα με πεδίο τιμών «Πλήθος διακριτών». Στο αρχείο .xlsx αποθηκεύεται ως απλό Πλήθος μαζί με έναν δείκτη που διαβάζει μόνο το SheetsWaraq, οπότε η Ανανέωση στο Excel το μετατρέπει σε απλό πλήθος."
-        }
         "Numerical Count" => "Αριθμητικό πλήθος",
         "Minimum" => "Ελάχιστο",
         "Maximum" => "Μέγιστο",

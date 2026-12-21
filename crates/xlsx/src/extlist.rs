@@ -148,8 +148,31 @@ fn calc_features(ext: &El) -> Option<String> {
     Some(x)
 }
 
+/// Extensions Excel itself ignores when it does not know them, and whose loss changes nothing a
+/// user sees or Excel needs: another app's private data (Google Sheets keeps its own custom data
+/// beside the workbook) and Office style definitions with nothing using them. They are left out
+/// without a word to the user, as Excel does.
+const BENIGN_PREFIXES: &[&str] = &[
+    // Google Sheets' custom data: GoogleSheetsCustomDataVersion1, …Version2, ….
+    "GOOGLESHEETSCUSTOMDATA",
+    // x14 slicer styles and x15 timeline styles (style definitions only).
+    "{EB79DEF2-80B8-43E5-95BD-54CBDDF9020C}",
+    "{9260A510-F301-46A8-8635-F512D64BE5F5}",
+    // x14 extra differential formats for those styles.
+    "{46F421CA-312F-682F-3DD2-61675219B42D}",
+];
+
+/// Whether a dropped extension needs no word to the user (see [`BENIGN_PREFIXES`]).
+pub(crate) fn is_benign(uri: &str) -> bool {
+    let u = uri.trim().to_ascii_uppercase();
+    BENIGN_PREFIXES.iter().any(|p| u.starts_with(p))
+}
+
 /// Adds `uri` to the dropped list once.
 fn dropped(list: &mut Vec<String>, uri: &str) {
+    if is_benign(uri) {
+        return;
+    }
     let u = if uri.is_empty() { "(no URI)".to_string() } else { uri.to_string() };
     if !list.iter().any(|d| d.eq_ignore_ascii_case(&u)) {
         list.push(u);
@@ -167,7 +190,7 @@ fn warn_dropped(cx: &mut Ctx<'_>, owner: &str, list: &[String]) {
     }
     let n = list.len();
     cx.warn(format!(
-        "{owner}: {n} Excel extension{} SheetsWaraq does not model {} dropped ({named})",
+        "{owner}: {n} extension{} SheetsWaraq does not model {} dropped ({named})",
         if n == 1 { "" } else { "s" },
         if n == 1 { "was" } else { "were" }
     ));

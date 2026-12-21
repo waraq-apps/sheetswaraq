@@ -415,7 +415,7 @@ pub(super) fn translate(text: &str) -> Option<&'static str> {
         "Description" => "Descrição",
         "No workbook is open." => "Nenhuma pasta de trabalho está aberta.",
         "Save as type" => "Tipo",
-        "Excel Workbook (*.xlsx)" => "Pasta de Trabalho do Excel (*.xlsx)",
+        "Workbook (*.xlsx)" => "Pasta de Trabalho (*.xlsx)",
         "CSV UTF-8 (Comma delimited) (*.csv)" => "CSV UTF-8 (Delimitado por vírgulas) (*.csv)",
         "Web Page (*.html)" => "Página da Web (*.html)",
         "PDF (*.pdf)" => "Arquivo PDF (*.pdf)",
@@ -719,9 +719,6 @@ pub(super) fn translate(text: &str) -> Option<&'static str> {
         "Description (optional):" => "Descrição (opcional):",
         "Fits inside the selected cell and moves with its content." => "Ajusta-se dentro da célula selecionada e move-se com o conteúdo dela.",
         "Choose a PNG or JPEG no larger than 16 MB." => "Escolha um PNG ou JPEG de no máximo 16 MB.",
-        "This workbook has a PivotTable with a Distinct Count value field. In the .xlsx file it is stored as a plain Count plus a marker that only SheetsWaraq reads, so Excel's Refresh turns it into a plain count." => {
-            "Esta pasta de trabalho tem uma tabela dinâmica com um campo de valor «Contagem distinta». No arquivo .xlsx ela é salva como uma Contagem comum, com um marcador que só o SheetsWaraq lê; Atualizar no Excel a transforma em contagem comum."
-        }
         "About" => "Sobre",
         "Contributors" => "Colaboradores",
         "Models" => "Modelos",

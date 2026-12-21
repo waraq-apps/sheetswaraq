@@ -16,7 +16,7 @@ mod commands;
 mod editing;
 #[cfg(test)]
 pub(crate) use editing::{DRAFT_CODE_HIDDEN, DRAFT_SHEET_GONE};
-mod files;
+pub(crate) mod files;
 mod fonts;
 mod input;
 mod keys;
