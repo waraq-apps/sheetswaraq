@@ -105,6 +105,9 @@ pub(crate) struct QuadrantPaint<'a> {
     pub(crate) tokens: &'a Tokens,
     /// The row to tint, when "Highlight the active cell's row" is on.
     pub(crate) active_row: Option<u32>,
+    /// Empty cells that show something all the same (Flash Fill's grey suggestion): text from
+    /// the cell beside them stops at their edge, as it does at a filled cell.
+    pub(crate) occupied: &'a [CellRef],
 }
 
 /// Paint a worksheet quadrant, including backgrounds, borders, and text.
@@ -330,7 +333,7 @@ fn paint_cell(q: &QuadrantPaint<'_>, painted: &(CellRef, Rect, Look, Option<CfLo
     let in_merge = |cell| merges.iter().find(|m| m.contains(cell)).copied();
     // Text overflows only into empty cells of its own pane: the frozen and scrolled columns move
     // apart when scrolling (#2544).
-    let empty_ok = |cell: CellRef| geo.same_col_pane(cell.col, c.col) && sh.value_ref(cell).is_none_or(Value::is_empty) && in_merge(cell).is_none();
+    let empty_ok = |cell: CellRef| geo.same_col_pane(cell.col, c.col) && sh.value_ref(cell).is_none_or(Value::is_empty) && in_merge(cell).is_none() && !q.occupied.contains(&cell);
     if paint_cell_decorations(q, c, *rect, lk, cfl.as_ref()) {
         return;
     }

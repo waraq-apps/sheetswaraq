@@ -31,5 +31,5 @@ fn the_arabic_share_menu_has_no_english_items() {
         assert!(english_words(label).is_empty(), "Share menu item in English: {label}");
     }
     assert!(items >= 4, "the Share menu showed {items} items");
-    assert!(h.query_by_label("حفظ نسخة كمصنّف \u{200e}(.xlsx)\u{200e}…").is_some());
+    assert!(h.query_by_label("حفظ نسخة كمصنّف (xlsx)…").is_some());
 }
