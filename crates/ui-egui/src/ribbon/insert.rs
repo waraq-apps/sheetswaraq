@@ -280,10 +280,8 @@ pub(super) const SHAPE_SECTIONS: &[(&str, &[(&str, &str)])] = &[
 
 /// An Insert › chart menu as Excel has it: sections of thumbnails, each the real chart drawn by the
 /// renderer from a sample sheet, then More Charts…, which opens Insert Chart.
-/// The chart galleries' picture side and, around each, the card's frame and the gap between cards.
+/// The chart galleries' picture side (the gallery holds itself to its cards' width).
 const THUMB_SIDE: f32 = 56.0;
-const THUMB_FRAME: f32 = 10.0;
-const THUMB_GAP: f32 = 6.0;
 
 fn chart_gallery(app: &mut SheetApp, ui: &mut Ui, name: &str, sections: crate::chart_thumbs::Sections) {
     use waraq_ui::menu::{GalleryEntry, GallerySection, MenuGallery};
@@ -314,9 +312,6 @@ fn chart_gallery(app: &mut SheetApp, ui: &mut Ui, name: &str, sections: crate::c
     // Small tiles, at most four a row (Pie and Scatter only as wide as their longest section),
     // each named in its tooltip and as its accessible name.
     let columns = sections.iter().map(|(_, types)| types.len()).max().unwrap_or(1).clamp(1, 4);
-    // The grid shares out the width it is given among its columns, and a menu gives it all it has:
-    // hold the menu to the cards' own width so each picture stays at THUMB_SIDE.
-    ui.set_max_width(columns as f32 * (THUMB_SIDE + THUMB_FRAME) + (columns as f32 - 1.0) * THUMB_GAP);
     let out = MenuGallery::new(lang.tr(name).to_owned(), &parts)
         .columns(columns)
         .thumb_side(THUMB_SIDE)
