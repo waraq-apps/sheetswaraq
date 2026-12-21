@@ -776,7 +776,7 @@ fn warn_row_state(cx: &mut Ctx<'_>, name: &str, st: &RowState) {
     }
     if st.long > 0 {
         cx.warn(format!(
-            "sheet \"{name}\": {} cell text(s) longer than Excel's limit of {} UTF-16 units were read; they were not cut to that length",
+            "sheet \"{name}\": {} cell text(s) longer than the cell limit of {} UTF-16 units were read; they were not cut to that length",
             st.long,
             sheetswaraq_core::MAX_CELL_CHARS
         ));

@@ -109,7 +109,7 @@ fn check_cf_formula(cmd: &str, what: &str, formula: &str) -> Result<()> {
         return Err(bad(cmd, format!("the {what} formula is empty")));
     }
     if sheetswaraq_formula::parse(parsed).is_err() {
-        return Err(bad(cmd, format!("invalid {what} formula `{formula}` — it does not parse; Excel would reject the saved file")));
+        return Err(bad(cmd, format!("invalid {what} formula `{formula}` — it does not parse, and the saved file would be rejected")));
     }
     Ok(())
 }

@@ -59,15 +59,15 @@ fn self_contained_extensions_survive_saves_in_source_order() {
     let (wb, report) = read_xlsx(&package()).unwrap();
     let w = report.warnings.iter().find(|w| w.starts_with("the workbook:")).unwrap_or_else(|| panic!("{:?}", report.warnings));
     assert!(
-        w.contains("1 Excel extension ") && w.contains("{FCE2AD5D-F65C-4FA6-A056-5C36A1767C68}") && !w.contains("GOOGLESHEETSCUSTOMDATAVERSION2"),
+        w.contains("1 extension ") && w.contains("{FCE2AD5D-F65C-4FA6-A056-5C36A1767C68}") && !w.contains("GOOGLESHEETSCUSTOMDATAVERSION2"),
         "{w}"
     );
     let s = report.warnings.iter().find(|w| w.starts_with("sheet \"A\":")).unwrap_or_else(|| panic!("{:?}", report.warnings));
-    assert!(s.contains("1 Excel extension ") && s.contains("{F7C9EE02-42E1-4005-9D12-6889AFFD525C}"), "{s}");
+    assert!(s.contains("1 extension ") && s.contains("{F7C9EE02-42E1-4005-9D12-6889AFFD525C}"), "{s}");
     // Twice: what was kept on the first save is read back and kept again.
     let first = write_xlsx(&wb).unwrap();
     let (again, report) = read_xlsx(&first).unwrap();
-    assert!(!report.warnings.iter().any(|w| w.contains("Excel extension")), "{:?}", report.warnings);
+    assert!(!report.warnings.iter().any(|w| w.contains("SheetsWaraq does not model")), "{:?}", report.warnings);
     for saved in [first, write_xlsx(&again).unwrap()] {
         let book = part(&saved, "xl/workbook.xml");
         assert_eq!(ext_lst(&book), format!("<extLst>{X14_WB}{X15_WB}{CALC}{XLWCV}{ARCH_ID}</extLst>"));
@@ -101,7 +101,7 @@ fn a_sheet_with_only_kept_extensions_gets_an_ext_list() {
         ("xl/worksheets/sheet1.xml", sheet.as_bytes()),
     ]);
     let (wb, report) = read_xlsx(&bytes).unwrap();
-    assert!(!report.warnings.iter().any(|w| w.contains("Excel extension")), "{:?}", report.warnings);
+    assert!(!report.warnings.iter().any(|w| w.contains("SheetsWaraq does not model")), "{:?}", report.warnings);
     let saved = write_xlsx(&wb).unwrap();
     assert!(part(&saved, "xl/worksheets/sheet1.xml").ends_with(&format!("<extLst>{PLV}</extLst></worksheet>")));
     // No extension on the workbook: none written.

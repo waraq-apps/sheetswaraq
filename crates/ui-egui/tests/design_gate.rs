@@ -283,7 +283,7 @@ fn design_gate_screens() {
                 h.run_steps(4);
                 // A workbook exported from Google Sheets, opened: no message box and no info bar
                 // (Google's own custom data is left out silently, as Excel does).
-                let google = dir.join(if arabic { "من جداول Google.xlsx" } else { "From Google Sheets.xlsx" });
+                let google = dir.join(if arabic { "مصنّف مُصدَّر.xlsx" } else { "Exported workbook.xlsx" });
                 let rows: &[&[&str]] = if arabic {
                     &[&["المدينة", "المبلغ"], &["الرياض", "1200"], &["جدة", "450"], &["الدمام", "3100"]]
                 } else {

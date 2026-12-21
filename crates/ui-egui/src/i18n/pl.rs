@@ -400,7 +400,7 @@ pub(super) fn translate(text: &str) -> Option<&'static str> {
         "Description" => "Opis",
         "No workbook is open." => "Żaden skoroszyt nie jest otwarty.",
         "Save as type" => "Zapisz jako typ",
-        "Excel Workbook (*.xlsx)" => "Skoroszyt programu Excel (*.xlsx)",
+        "Workbook (*.xlsx)" => "Skoroszyt (*.xlsx)",
         "CSV UTF-8 (Comma delimited) (*.csv)" => "CSV UTF-8 (rozdzielany przecinkami) (*.csv)",
         "Web Page (*.html)" => "Strona sieci Web (*.html)",
         "PDF (*.pdf)" => "PDF (*.pdf)",
@@ -1036,9 +1036,6 @@ pub(super) fn translate(text: &str) -> Option<&'static str> {
         "Expand dialog" => "Rozwiń okno dialogowe",
         "Distinct Count" => "Licznik unikatowych",
         "A calculated field can't use Distinct Count." => "Pole obliczeniowe nie może używać licznika unikatowych.",
-        "This workbook has a PivotTable with a Distinct Count value field. In the .xlsx file it is stored as a plain Count plus a marker that only SheetsWaraq reads, so Excel's Refresh turns it into a plain count." => {
-            "Ten skoroszyt zawiera tabelę przestawną z polem wartości „Licznik unikatowych”. W pliku .xlsx jest ona zapisana jako zwykły Licznik wraz ze znacznikiem, który odczytuje tylko SheetsWaraq, więc Odśwież w programie Excel zamienia ją w zwykły licznik."
-        }
         "Numerical Count" => "Liczba wartości liczbowych",
         "Minimum" => "Minimum",
         "Maximum" => "Maksimum",

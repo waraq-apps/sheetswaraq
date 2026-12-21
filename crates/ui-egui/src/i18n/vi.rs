@@ -410,7 +410,7 @@ pub(super) fn translate(text: &str) -> Option<&'static str> {
         "Description" => "Mô tả",
         "No workbook is open." => "Chưa mở sổ làm việc nào.",
         "Save as type" => "Lưu dưới dạng",
-        "Excel Workbook (*.xlsx)" => "Sổ làm việc Excel (*.xlsx)",
+        "Workbook (*.xlsx)" => "Sổ làm việc (*.xlsx)",
         "CSV UTF-8 (Comma delimited) (*.csv)" => "CSV UTF-8 (Phân cách bằng dấu phẩy) (*.csv)",
         "Web Page (*.html)" => "Trang web (*.html)",
         "PDF (*.pdf)" => "PDF (*.pdf)",
@@ -779,9 +779,6 @@ pub(super) fn translate(text: &str) -> Option<&'static str> {
         "Distinct Count" => "Đếm riêng biệt",
         "Summarize by Distinct Count" => "Tóm tắt theo Đếm riêng biệt",
         "A calculated field can't use Distinct Count." => "Trường tính toán không thể dùng Đếm riêng biệt.",
-        "This workbook has a PivotTable with a Distinct Count value field. In the .xlsx file it is stored as a plain Count plus a marker that only SheetsWaraq reads, so Excel's Refresh turns it into a plain count." => {
-            "Sổ làm việc này có PivotTable với trường giá trị “Đếm riêng biệt”. Trong tệp .xlsx, trường này được lưu dưới dạng Đếm thông thường cùng một dấu hiệu mà chỉ SheetsWaraq đọc, nên Làm mới trong Excel sẽ biến nó thành đếm thông thường."
-        }
         "Sort by" => "Sắp xếp theo",
         "Then by" => "Sau đó theo",
         "Cell Values" => "Giá trị ô",
@@ -1178,7 +1175,7 @@ pub(super) fn translate(text: &str) -> Option<&'static str> {
         "Right Border" => "Viền phải",
         "Rounded Rectangle" => "Hình chữ nhật bo góc",
         "Save As…" => "Lưu thành…",
-        "Save a Copy as Excel Workbook (.xlsx)…" => "Lưu bản sao dưới dạng Sổ làm việc Excel (.xlsx)…",
+        "Save a Copy as Workbook (.xlsx)…" => "Lưu bản sao dưới dạng Sổ làm việc (.xlsx)…",
         "Search" => "Tìm kiếm",
         "Search commands" => "Tìm lệnh",
         "Select All Sheets" => "Chọn tất cả trang tính",

@@ -326,7 +326,7 @@ pub(super) fn translate(text: &str) -> Option<&'static str> {
         "Description" => "Popis",
         "No workbook is open." => "Není otevřený žádný sešit.",
         "Save as type" => "Typ souboru",
-        "Excel Workbook (*.xlsx)" => "Sešit Excelu (*.xlsx)",
+        "Workbook (*.xlsx)" => "Sešit (*.xlsx)",
         "CSV UTF-8 (Comma delimited) (*.csv)" => "CSV UTF-8 (oddělený čárkami) (*.csv)",
         "Web Page (*.html)" => "Webová stránka (*.html)",
         "PDF (*.pdf)" => "Soubor PDF (*.pdf)",
@@ -635,9 +635,6 @@ pub(super) fn translate(text: &str) -> Option<&'static str> {
         "Distinct Count" => "Počet různých",
         "Summarize by Distinct Count" => "Shrnout podle počtu různých",
         "A calculated field can't use Distinct Count." => "Počítané pole nemůže používat počet různých.",
-        "This workbook has a PivotTable with a Distinct Count value field. In the .xlsx file it is stored as a plain Count plus a marker that only SheetsWaraq reads, so Excel's Refresh turns it into a plain count." => {
-            "Tento sešit obsahuje kontingenční tabulku s hodnotovým polem „Počet různých“. V souboru .xlsx se ukládá jako obyčejný Počet spolu se značkou, kterou čte jen SheetsWaraq, takže Aktualizovat v Excelu z něj udělá obyčejný počet."
-        }
         "My list has headers" => "Data obsahují záhlaví",
         "Sort by" => "Seřadit podle",
         "Then by" => "Potom podle",

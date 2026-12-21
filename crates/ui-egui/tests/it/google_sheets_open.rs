@@ -29,7 +29,7 @@ fn a_google_sheets_export_opens_without_any_message() {
 #[test]
 fn a_real_loss_is_one_sentence_in_the_info_bar_with_details() {
     let mut h = blank_harness(4);
-    let reader = "the workbook: 1 Excel extension SheetsWaraq does not model was dropped ({FCE2AD5D-F65C-4FA6-A056-5C36A1767C68})";
+    let reader = "the workbook: 1 extension SheetsWaraq does not model was dropped ({FCE2AD5D-F65C-4FA6-A056-5C36A1767C68})";
     h.state_mut().show_open_warnings(&json!({"warnings": [reader]}));
     h.run_steps(3);
     assert!(h.state().message.is_none());

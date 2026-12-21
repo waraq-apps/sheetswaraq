@@ -407,7 +407,7 @@ pub(super) fn translate(text: &str) -> Option<&'static str> {
         "Description" => "Descriere",
         "No workbook is open." => "Niciun registru nu este deschis.",
         "Save as type" => "Tip fișier",
-        "Excel Workbook (*.xlsx)" => "Registru Excel (*.xlsx)",
+        "Workbook (*.xlsx)" => "Registru de lucru (*.xlsx)",
         "CSV UTF-8 (Comma delimited) (*.csv)" => "CSV UTF-8 (delimitat prin virgulă) (*.csv)",
         "Web Page (*.html)" => "Pagină web (*.html)",
         "PDF (*.pdf)" => "PDF (*.pdf)",
@@ -1098,9 +1098,6 @@ pub(super) fn translate(text: &str) -> Option<&'static str> {
         "Expand dialog" => "Extindere casetă de dialog",
         "Distinct Count" => "Numărare distinctă",
         "A calculated field can't use Distinct Count." => "Un câmp calculat nu poate folosi numărarea distinctă.",
-        "This workbook has a PivotTable with a Distinct Count value field. In the .xlsx file it is stored as a plain Count plus a marker that only SheetsWaraq reads, so Excel's Refresh turns it into a plain count." => {
-            "Acest registru de lucru conține un tabel pivot cu un câmp de valori „Numărare distinctă”. În fișierul .xlsx este salvat ca o Numărare simplă, împreună cu un marcaj pe care îl citește doar SheetsWaraq, așa că Reîmprospătare în Excel îl transformă într-o numărare simplă."
-        }
         "Numerical Count" => "Numărare numerică",
         "Minimum" => "Minim",
         "Maximum" => "Maxim",
