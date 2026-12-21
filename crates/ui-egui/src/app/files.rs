@@ -57,6 +57,15 @@ impl SheetApp {
                 "This workbook contains VBA macros. SheetsWaraq keeps them when you save as .xlsm, but does not run them."
             };
             self.notice = Some(Notice { text: text.into(), kind: NoticeKind::Warning, action: Some(("What this means".into(), "macros".into())) });
+        } else if msgs.contains(&sheetswaraq_engine::io::DECRYPTED_NOTICE) {
+            // The decrypted-workbook notice is already a sentence for the user: shown as it is,
+            // with anything else the reader said behind Details.
+            let rest: Vec<&str> = msgs.iter().copied().filter(|m| *m != sheetswaraq_engine::io::DECRYPTED_NOTICE).collect();
+            self.notice = Some(Notice {
+                text: sheetswaraq_engine::io::DECRYPTED_NOTICE.into(),
+                kind: NoticeKind::Info,
+                action: (!rest.is_empty()).then(|| ("Details".into(), format!("{NOTICE_DETAILS}{}", rest.join("\n")))),
+            });
         } else {
             // One plain sentence in the interface language, as Excel's message bar has; the
             // reader's own wording (English, technical) only behind Details.
