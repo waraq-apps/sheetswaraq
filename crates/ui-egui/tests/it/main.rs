@@ -26,6 +26,7 @@ mod chart_source_layering;
 mod clipboard;
 mod close_request;
 mod margins_menu;
+mod menu_contrast;
 mod comments_pane;
 mod commit_after_pointing;
 mod committed_text_fields;

@@ -55,6 +55,9 @@ pub enum Field {
     Choice { key: &'static str, label: &'static str, options: Vec<(&'static str, &'static str)> },
     Check { key: &'static str, label: &'static str },
     Note(String),
+    /// Starts a tab: the fields after it, up to the next tab, show on it. A form with tabs draws
+    /// them as a strip and opens on the first, or on the `tab` it was opened with.
+    Tab(&'static str),
 }
 
 #[derive(Clone, Debug)]
@@ -668,35 +671,68 @@ impl Dialog {
                 },
             ),
             "pageSetup" => {
-                // Opens on the active sheet's saved margins and page order, so OK without edits
-                // rewrites them unchanged. One `pageLayout.pageSetup` sets them all: one undo step.
-                let (margins, order) = app
-                    .session
-                    .active()
-                    .and_then(|d| d.wb.active())
-                    .map(|s| (s.print.margins, s.print.page_order))
-                    .unwrap_or(([0.7, 0.7, 0.75, 0.75, 0.3, 0.3], Default::default()));
+                // Opens on the active sheet's saved settings, so OK without edits rewrites them
+                // unchanged. One `pageLayout.pageSetup` sets them all: one undo step.
+                let print = app.session.active().and_then(|d| d.wb.active()).map(|s| s.print.clone()).unwrap_or_default();
                 // Round off f32 noise so the form shows 0.1, not 0.10000000149.
-                let [left, right, top, bottom, header, footer] = margins.map(|v| (f64::from(v) * 1e4).round() / 1e4);
-                Dialog::form(
+                let [left, right, top, bottom, header, footer] = print.margins.map(|v| (f64::from(v) * 1e4).round() / 1e4);
+                let order = print.page_order;
+                let paper = sheetswaraq_engine::model::paper::canonical(&print.paper).unwrap_or("Letter");
+                let (fit_w, fit_h) = print.fit_to.unwrap_or((1, 1));
+                let mut d = Dialog::form(
                     "pageSetup",
                     "Page Setup",
                     "pageLayout.pageSetup",
                     vec![
+                        Tab("Page Setup|Page"),
+                        Choice { key: "orientation", label: "Orientation", options: vec![("portrait", "Portrait"), ("landscape", "Landscape")] },
+                        Choice {
+                            key: "paper",
+                            label: "Paper size:",
+                            options: sheetswaraq_engine::model::paper::PAPERS.iter().map(|(name, _, _)| (*name, *name)).collect(),
+                        },
+                        Choice { key: "scaling", label: "Scaling", options: vec![("adjust", "Adjust to (% normal size)"), ("fit", "Fit to pages")] },
+                        Number { key: "scale", label: "% normal size:" },
+                        Number { key: "fitWidth", label: "Pages wide:" },
+                        Number { key: "fitHeight", label: "Pages tall:" },
+                        Text { key: "firstPageNumber", label: "First page number (blank: Automatic):" },
+                        Choice {
+                            key: "printQuality",
+                            label: "Print quality:",
+                            options: vec![("", "Printer default"), ("600", "600 dpi"), ("300", "300 dpi"), ("150", "150 dpi")],
+                        },
+                        Tab("Page Setup|Margins"),
                         Number { key: "left", label: "Left margin (in):" },
                         Number { key: "right", label: "Right margin (in):" },
                         Number { key: "top", label: "Top margin (in):" },
                         Number { key: "bottom", label: "Bottom margin (in):" },
                         Number { key: "header", label: "Header (in):" },
                         Number { key: "footer", label: "Footer (in):" },
+                        Tab("Page Setup|Sheet"),
                         Choice {
                             key: "pageOrder",
                             label: "Page order",
                             options: vec![("downThenOver", "Down, then over"), ("overThenDown", "Over, then down")],
                         },
                     ],
-                    json!({"left": left, "right": right, "top": top, "bottom": bottom, "header": header, "footer": footer, "pageOrder": order.id()}),
-                )
+                    json!({
+                        "left": left, "right": right, "top": top, "bottom": bottom, "header": header, "footer": footer, "pageOrder": order.id(),
+                        "orientation": if print.orientation == sheetswaraq_engine::model::Orientation::Landscape { "landscape" } else { "portrait" },
+                        "paper": paper,
+                        "scaling": if print.fit_to.is_some() { "fit" } else { "adjust" },
+                        "scale": print.scale,
+                        "fitWidth": fit_w,
+                        "fitHeight": fit_h,
+                        "firstPageNumber": print.first_page_number.map(|n| n.to_string()).unwrap_or_default(),
+                        "printQuality": print.print_quality.map(|n| n.to_string()).unwrap_or_default(),
+                    }),
+                );
+                d.tab = match p("tab").as_str() {
+                    Some("Margins") => "Page Setup|Margins".into(),
+                    Some("Sheet") => "Page Setup|Sheet".into(),
+                    _ => "Page Setup|Page".into(),
+                };
+                d
             }
             "textToColumns" => Dialog::form(
                 "textToColumns",

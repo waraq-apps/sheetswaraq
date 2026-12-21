@@ -158,20 +158,19 @@ fn menu_icon(id: &str) -> Option<Icon> {
 pub(crate) fn menu_row(ui: &mut egui::Ui, icon: Option<Icon>, label: &str) -> egui::Response {
     let lang = crate::i18n::current(ui.ctx());
     let shown = lang.tr(label);
-    let row = ui.add(egui::Button::new("").frame_when_inactive(false).min_size(vec2(236.0, 24.0)));
-    row.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, true, shown.to_string()));
     let t = Tokens::get(ui.ctx());
+    let galley = crate::rtl::line(ui.painter(), shown, crate::theme::ui_font(12.5), t.text);
+    // As wide as its text needs past the icon column, with room at the far edge: no label touches it.
+    let width = (36.0 + galley.size().x + 18.0).max(236.0);
+    let row = ui.add(egui::Button::new("").frame_when_inactive(false).min_size(vec2(width, 24.0)));
+    row.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, true, shown.to_string()));
     let rtl = crate::rtl::on(ui.ctx());
     let y = row.rect.center().y;
-    let (icon_x, text_x, align) = if rtl {
-        (row.rect.right() - 16.0, row.rect.right() - 36.0, egui::Align2::RIGHT_CENTER)
-    } else {
-        (row.rect.left() + 16.0, row.rect.left() + 36.0, egui::Align2::LEFT_CENTER)
-    };
+    let (icon_x, text_x) = if rtl { (row.rect.right() - 16.0, row.rect.right() - 36.0) } else { (row.rect.left() + 16.0, row.rect.left() + 36.0) };
     if let Some(icon) = icon {
         crate::icons::paint(ui.painter(), Rect::from_center_size(pos2(icon_x, y), vec2(16.0, 16.0)), icon, t.text);
     }
-    ui.painter().text(pos2(text_x, y), align, shown, crate::theme::ui_font(12.5), t.text);
+    crate::rtl::paint_line(ui.painter(), text_x, y, galley, t.text);
     row.on_hover_cursor(egui::CursorIcon::PointingHand)
 }
 

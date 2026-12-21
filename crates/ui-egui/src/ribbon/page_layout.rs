@@ -24,7 +24,7 @@ pub(super) fn page_layout(app: &mut SheetApp, ui: &mut Ui) {
     }
     egui::Popup::menu(&m).show(|ui| {
         margin_presets(app, ui);
-        menu_items(app, ui, &[("-", "", json!({})), ("Custom Margins…", "dialog:pageSetup", json!({}))]);
+        menu_items(app, ui, &[("-", "", json!({})), ("Custom Margins…", "dialog:pageSetup", json!({"tab": "Margins"}))]);
     });
     let o = big_button(ui, Icon::Orient, "Page Layout|Orientation", "Page Layout|Orientation", true);
     control_keytip(app, ui, &o, "pageLayout.orientation");

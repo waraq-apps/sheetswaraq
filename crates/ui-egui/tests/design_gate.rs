@@ -59,8 +59,17 @@ fn harness(s: Session, scale: f32) -> Harness {
             },
             SheetApp::new(s, Default::default()),
         );
+    root_env(&mut h);
     h.run_steps(8);
     h
+}
+
+/// The root values the desktop app gives the shared components before each frame (theme mode,
+/// direction): without them they draw light and left to right in every shot. Between frames, as
+/// `raw_input_hook` does; they last until the next call.
+fn root_env(h: &mut Harness) {
+    let ctx = h.ctx.clone();
+    h.state_mut().before_input(&ctx);
 }
 
 /// The ribbon's drop-downs, as `sheets-menu-inventory.md` lists them: (shot name, tab, label).
@@ -180,6 +189,9 @@ fn design_gate_screens() {
                 let mut h = harness(workbook(arabic), scale);
                 h.state_mut().run("app.language.set", json!({"language": if arabic { "ar" } else { "en" }})).unwrap();
                 h.state_mut().run("view.theme", json!({"mode": if dark { "dark" } else { "light" }})).unwrap();
+                // A frame works out the theme the setting asks for; then the root values follow it.
+                h.run_steps(2);
+                root_env(&mut h);
                 if arabic {
                     h.state_mut().session.execute("view.rightToLeft", json!({"on": true})).unwrap();
                 }
@@ -250,7 +262,9 @@ fn design_gate_screens() {
                 // The dialogs with number fields (rule D5): margins, indent and orientation, font size,
                 // row height and column width.
                 for (shot_name, dialog, params) in [
+                    ("dialog-page-setup-page", "pageSetup", json!({"tab": "Page"})),
                     ("dialog-page-setup-margins", "pageSetup", json!({"tab": "Margins"})),
+                    ("dialog-page-setup-sheet", "pageSetup", json!({"tab": "Sheet"})),
                     ("dialog-format-cells-alignment", "formatCells", json!({"tab": "Alignment"})),
                     ("dialog-format-cells-font", "formatCells", json!({"tab": "Font"})),
                     ("dialog-row-height", "rowHeight", json!({})),

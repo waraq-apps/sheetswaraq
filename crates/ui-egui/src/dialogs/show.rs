@@ -128,6 +128,24 @@ pub(crate) fn build_params(d: &Dialog) -> Json {
                     v[key] = json!(inches.max(0.0));
                 }
             }
+            // Scaling is one of two: a percentage, or a number of pages across and down.
+            if let Some(m) = v.as_object_mut() {
+                let fit = m.remove("scaling").and_then(|s| s.as_str().map(str::to_owned)) == Some("fit".into());
+                if fit {
+                    m.remove("scale");
+                    for key in ["fitWidth", "fitHeight"] {
+                        let pages = m.get(key).and_then(Json::as_f64).unwrap_or(1.0).round().clamp(0.0, 32767.0) as u64;
+                        m.insert(key.into(), json!(pages));
+                    }
+                    m.insert("fitToPage".into(), json!(true));
+                } else {
+                    m.remove("fitWidth");
+                    m.remove("fitHeight");
+                    m.insert("fitToPage".into(), json!(false));
+                    let scale = m.get("scale").and_then(Json::as_f64).unwrap_or(100.0);
+                    m.insert("scale".into(), json!(scale.round().clamp(10.0, 400.0)));
+                }
+            }
         }
         _ => {}
     }
@@ -670,11 +688,40 @@ pub(super) fn track_pick(pick: &mut RefPick, r: &egui::Response, typed: bool) {
 pub(super) fn form_fields(app: &SheetApp, ui: &mut egui::Ui, d: &mut Dialog) {
     // Field labels, choices and notes are English source strings, translated as they are drawn.
     let lang = crate::i18n::current(ui.ctx());
+    // A form with tabs shows a strip of them and the fields of the open one (Page Setup).
+    let tabs: Vec<&'static str> = d.fields.iter().filter_map(|f| if let Field::Tab(name) = f { Some(*name) } else { None }).collect();
+    if !tabs.is_empty() {
+        if !tabs.contains(&d.tab.as_str()) {
+            d.tab = tabs[0].to_string();
+        }
+        ui.horizontal(|ui| {
+            ui.with_layout(crate::rtl::start(ui.ctx(), egui::Align::Center), |ui| {
+                for tab in &tabs {
+                    if ui.selectable_label(d.tab == *tab, lang.tr(tab)).on_hover_cursor(egui::CursorIcon::PointingHand).clicked() {
+                        d.tab = (*tab).to_string();
+                    }
+                }
+            });
+        });
+        ui.separator();
+    }
+    let mut on_tab = tabs.is_empty();
+    let shown: Vec<Field> = d
+        .fields
+        .iter()
+        .filter(|f| {
+            if let Field::Tab(name) = f {
+                on_tab = d.tab == *name;
+                return false;
+            }
+            on_tab
+        })
+        .cloned()
+        .collect();
     // Number boxes stand in one column, as Excel's do: every number label takes the widest one's
     // width, so the boxes line up whatever each label's length (in Arabic too).
     let body = egui::TextStyle::Body.resolve(ui.style());
-    let number_label_w = d
-        .fields
+    let number_label_w = shown
         .iter()
         .filter_map(|f| match f {
             Field::Number { label, .. } => Some(ui.painter().layout_no_wrap(lang.tr(label).to_owned(), body.clone(), egui::Color32::BLACK).size().x),
@@ -682,7 +729,7 @@ pub(super) fn form_fields(app: &SheetApp, ui: &mut egui::Ui, d: &mut Dialog) {
         })
         .fold(0.0_f32, f32::max);
     egui::Grid::new("form").num_columns(1).spacing(vec2(8.0, 6.0)).show(ui, |ui| {
-        for f in d.fields.clone() {
+        for f in shown {
             match f {
                 Field::Text { key, label } => {
                     crate::rtl::vertical(ui, |ui| {
@@ -759,7 +806,8 @@ pub(super) fn form_fields(app: &SheetApp, ui: &mut egui::Ui, d: &mut Dialog) {
                     crate::rtl::vertical(ui, |ui| {
                         let field_label = ui.label(egui::RichText::new(lang.tr(label)).strong());
                         let cur = d.values.get(key).and_then(Json::as_str).unwrap_or("").to_string();
-                        if d.name == "dataValidation" {
+                        // Long lists (and Page Setup's paper and quality) are drop-downs, not radio rows.
+                        if d.name == "dataValidation" || matches!(key, "paper" | "printQuality") {
                             let selected = options.iter().find(|(val, _)| *val == cur).map(|(_, text)| lang.tr(text)).unwrap_or("");
                             egui::ComboBox::from_id_salt(("dataValidation", key))
                                 .selected_text(selected)
@@ -806,6 +854,7 @@ pub(super) fn form_fields(app: &SheetApp, ui: &mut egui::Ui, d: &mut Dialog) {
                     let text = if t.contains('|') { t.as_str() } else { lang.tr(&t) };
                     ui.label(egui::RichText::new(text).small());
                 }
+                Field::Tab(_) => {}
             }
             ui.end_row();
         }

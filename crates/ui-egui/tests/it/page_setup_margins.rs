@@ -26,7 +26,14 @@ fn page_setup_ok_without_edits_keeps_custom_margins() {
         app.open_dialog("pageSetup", params);
         let d = app.dialog.take().unwrap();
         let shown = json!({"left": 2.0, "right": 2.5, "top": 3.0, "bottom": 0.25, "header": 0.1, "footer": 0.2, "pageOrder": "downThenOver"});
-        assert_eq!(Value::Object(d.values.clone()), shown);
+        for (key, value) in shown.as_object().unwrap() {
+            assert_eq!(d.values.get(key), Some(value), "{key}");
+        }
+        // The Page tab opens on the sheet's own settings too.
+        let page = json!({"orientation": "portrait", "paper": "Letter", "scaling": "adjust", "scale": 100, "firstPageNumber": "", "printQuality": ""});
+        for (key, value) in page.as_object().unwrap() {
+            assert_eq!(d.values.get(key), Some(value), "{key}");
+        }
         app.run(d.command.unwrap(), Value::Object(d.values)).unwrap();
         assert_eq!(margins(&app), [2.0, 2.5, 3.0, 0.25, 0.1, 0.2]);
     }

@@ -16,7 +16,7 @@ use waraq_host::{AppInfo, Host};
 use waraq_keymap::Overrides;
 use waraq_ui::fonts::{I18nScripts, SystemFonts, UiFonts};
 use waraq_ui::runtime::commands::{CommandInput, CommandSet as _, QuitCommand};
-use waraq_ui::runtime::env::{RootEnv, Scale};
+use waraq_ui::runtime::env::{Direction, RootEnv, Scale};
 use waraq_ui::runtime::focus::{EditSet, KeepKeys, KeyUse};
 use waraq_ui::runtime::frame::{FrameInput, FrameOutput};
 use waraq_ui::runtime::keys::{Intent, with_window_intents};
@@ -104,7 +104,9 @@ impl SheetApp {
     /// interface scale is the Interface Size preference: the runtime is the one writer of egui's zoom factor.
     fn frame_input(&mut self, _output: FrameOutput) -> FrameInput {
         let mode = if self.effective_dark { waraq_theme::Mode::Dark } else { waraq_theme::Mode::Light };
-        let mut root = RootEnv::new().mode(mode).scale(Scale::new(self.ui.zoom_factor()));
+        // The shared components (menus, galleries, dialogs) read the reading direction from here: Arabic mirrors them.
+        let direction = if self.ui.language == crate::i18n::Language::Ar { Direction::Rtl } else { Direction::Ltr };
+        let mut root = RootEnv::new().mode(mode).direction(direction).scale(Scale::new(self.ui.zoom_factor()));
         // SheetsWaraq's rule for every text field, the framework's ones included (the print page's Copies): Escape
         // leaves the field, and only the next Escape reaches the view (it closes File).
         root.escape_leaves_fields = true;

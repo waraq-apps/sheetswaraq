@@ -319,6 +319,7 @@ fn sample() -> Workbook {
         page_order: PageOrder::OverThenDown,
         excluded: false,
         first_page_number: Some(7),
+        print_quality: Some(600),
     };
     s.sparklines.push(Sparkline { cell: at("J2"), source: "B2:B3".into(), kind: SparklineKind::WinLoss, color: Color::Rgb(0x112233), markers: true });
     s.tables.push(Table {

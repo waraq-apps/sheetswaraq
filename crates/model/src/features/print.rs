@@ -65,6 +65,10 @@ pub struct PrintSettings {
     /// out of a JSON workbook when Automatic, so files without it are written as before.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub first_page_number: Option<u32>,
+    /// Page Setup › Page › Print quality in dots per inch, or `None` for the printer's own (XLSX
+    /// `pageSetup horizontalDpi`/`verticalDpi`). Left out of a JSON workbook when unset.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub print_quality: Option<u32>,
 }
 
 fn yes() -> bool {
@@ -201,6 +205,7 @@ impl Default for PrintSettings {
             page_order: PageOrder::DownThenOver,
             excluded: false,
             first_page_number: None,
+            print_quality: None,
         }
     }
 }

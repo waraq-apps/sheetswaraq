@@ -306,8 +306,15 @@ fn chart_gallery(app: &mut SheetApp, ui: &mut Ui, name: &str, sections: crate::c
         .collect();
     let parts: Vec<GallerySection<'_>> =
         sections.iter().zip(&entries).map(|((heading, _), row)| GallerySection::new(lang.tr(heading).to_owned(), row.as_slice())).collect();
-    let columns = sections.iter().map(|(_, types)| types.len()).max().unwrap_or(1).max(3);
-    let out = MenuGallery::new(lang.tr(name).to_owned(), &parts).columns(columns).more(lang.tr("More Charts…").to_owned()).show(ui);
+    // Small tiles, at most four a row (Pie and Scatter only as wide as their longest section),
+    // each named in its tooltip and as its accessible name.
+    let columns = sections.iter().map(|(_, types)| types.len()).max().unwrap_or(1).clamp(1, 4);
+    let out = MenuGallery::new(lang.tr(name).to_owned(), &parts)
+        .columns(columns)
+        .thumb_side(56.0)
+        .captions_as_tooltips()
+        .more(lang.tr("More Charts…").to_owned())
+        .show(ui);
     if let Some((section, entry)) = out.picked
         && let Some(ty) = sections.get(section).and_then(|(_, types)| types.get(entry))
     {

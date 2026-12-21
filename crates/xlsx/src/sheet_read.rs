@@ -593,6 +593,7 @@ fn apply_waraq_print(print: &waraq_xlsx::Print, fit_to_page: bool, sheet: &mut S
         }
         sheet.print.page_order = ps.page_order.as_deref().and_then(PageOrder::parse).unwrap_or_default();
         sheet.print.first_page_number = if ps.use_first_page_number.unwrap_or(false) { ps.first_page_number } else { None };
+        sheet.print.print_quality = ps.horizontal_dpi.filter(|dpi| (1..=4800).contains(dpi));
         let dimensions = ps
             .paper_width
             .as_deref()
