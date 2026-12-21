@@ -26,6 +26,7 @@ impl SheetApp {
         // closed, the window close goes on.
         if self.dialog.as_ref().is_some_and(|d| d.name == "macroEditor") {
             crate::macro_editor::request_close(self, true);
+            ctx.request_repaint();
             return CloseDecision::Hold;
         }
         if !self.session.documents().iter().any(|d| d.is_dirty()) {
@@ -38,6 +39,9 @@ impl SheetApp {
             }
             _ => self.continue_quit(ctx),
         }
+        // The question shows on the next frame: ask for it now, not at the next mouse move, or
+        // the close looks ignored and gets clicked again.
+        ctx.request_repaint();
         CloseDecision::Hold
     }
 
