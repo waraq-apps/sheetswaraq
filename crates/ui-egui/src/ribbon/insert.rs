@@ -282,9 +282,6 @@ pub(super) const SHAPE_SECTIONS: &[(&str, &[(&str, &str)])] = &[
 /// renderer from a sample sheet, then More Charts…, which opens Insert Chart.
 /// The chart galleries' picture side (the gallery holds itself to its cards' width).
 const THUMB_SIDE: f32 = 56.0;
-/// A chart card with the gap after it, and the gap alone (measured on the 0.20.21 gate shots).
-const CARD_PITCH: f32 = 63.0;
-const CARD_GAP: f32 = 4.5;
 
 fn chart_gallery(app: &mut SheetApp, ui: &mut Ui, name: &str, sections: crate::chart_thumbs::Sections) {
     use waraq_ui::menu::{GalleryEntry, GallerySection, MenuGallery};
@@ -315,10 +312,6 @@ fn chart_gallery(app: &mut SheetApp, ui: &mut Ui, name: &str, sections: crate::c
     // Small tiles, at most three a row (Pie and Scatter only as wide as their longest section),
     // each named in its tooltip and as its accessible name.
     let columns = sections.iter().map(|(_, types)| types.len()).max().unwrap_or(1).clamp(1, 3);
-    // TEMPORARY (0.20.22): the gallery holds only its grid to the cards' width, so its headings and
-    // "More Charts…" stretch the menu and, in Arabic, the tiles sit away from the headings. Hold
-    // the whole menu to the cards (a card and its gap measure 63 points) until waraq-libs does.
-    ui.set_max_width(columns as f32 * CARD_PITCH - CARD_GAP);
     let out = MenuGallery::new(lang.tr(name).to_owned(), &parts)
         .columns(columns)
         .thumb_side(THUMB_SIDE)

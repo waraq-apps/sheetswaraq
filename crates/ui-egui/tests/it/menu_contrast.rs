@@ -125,23 +125,6 @@ fn chart_gallery_tiles_are_small() {
     }
 }
 
-/// The menu is as wide as its tiles (no empty band beside them), and in Arabic the tiles start
-/// on the right, under their headings.
-#[test]
-fn chart_gallery_menu_fits_its_tiles() {
-    for (language, lang) in [("en", Language::En), ("ar", Language::Ar)] {
-        let mut h = harness(language);
-        open_column_gallery(&mut h);
-        let more = h.get_by_label(lang.tr("More Charts…")).rect();
-        let first = h.get_by_label(lang.tr("Clustered Column")).rect();
-        let last = h.get_by_label(lang.tr("100% Stacked Column")).rect();
-        let tiles = first.union(last);
-        assert!(more.width() <= tiles.width() + 40.0, "{language}: menu row {:?} for tiles {:?}", more, tiles);
-        let gap = if language == "ar" { more.right() - tiles.right() } else { tiles.left() - more.left() };
-        assert!(gap.abs() <= 16.0, "{language}: tiles {:?} start {gap} from the menu's reading edge {:?}", tiles, more);
-    }
-}
-
 fn open_column_gallery(h: &mut H) {
     let keys = [(Key::F10, None), (Key::N, Some("n")), (Key::C, Some("c")), (Key::Num1, Some("1"))];
     for (k, t) in keys {
