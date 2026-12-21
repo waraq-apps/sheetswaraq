@@ -235,7 +235,8 @@ fn borders_menu_width(language: &str) -> f32 {
     h.run_steps(6);
     h.get_by_label("Border presets").click();
     h.run_steps(6);
-    let item = h.get_by_label("Bottom Border").rect();
+    let bottom = if language == "ar" { sheetswaraq_ui_egui::i18n::Language::Ar.tr("Bottom Border") } else { "Bottom Border" };
+    let item = h.get_by_label(bottom).rect();
     let layer = h.ctx.layer_id_at(item.center()).expect("the menu's layer");
     h.ctx.memory(|m| m.area_rect(layer.id)).expect("the menu's area").width()
 }
