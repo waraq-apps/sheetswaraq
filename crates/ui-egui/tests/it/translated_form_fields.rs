@@ -40,3 +40,20 @@ fn notes_with_a_pipe_show_in_full() {
         assert!(h.query_by_label_contains(url).is_some(), "{language}: the link note lost part of {url}");
     }
 }
+
+#[test]
+fn page_setup_number_boxes_stand_in_one_column() {
+    // The boxes followed each label's length, so in Arabic they zigzagged down the dialog.
+    for language in ["en", "ar"] {
+        let mut h = harness();
+        h.state_mut().run("app.language.set", json!({"language": language})).unwrap();
+        h.state_mut().open_dialog("pageSetup", json!({}));
+        h.run_steps(3);
+        let boxes: Vec<_> = h.get_all_by_role(egui::accesskit::Role::SpinButton).map(|n| n.rect()).collect();
+        assert!(boxes.len() >= 6, "{language}: {} margin boxes", boxes.len());
+        // The edge that faces the labels: the left in English, the right in Arabic.
+        let edges: Vec<f32> = boxes.iter().map(|r| if language == "ar" { r.right() } else { r.left() }).collect();
+        let spread = edges.iter().copied().fold(f32::MIN, f32::max) - edges.iter().copied().fold(f32::MAX, f32::min);
+        assert!(spread <= 2.0, "{language}: the margin boxes are {spread} px out of line: {edges:?}");
+    }
+}

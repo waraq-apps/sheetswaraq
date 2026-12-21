@@ -227,3 +227,21 @@ fn the_menu_remembers_the_last_border_and_draw_border_grid_draws() {
     let drawn = borders(&h, "D6");
     assert!(!drawn.top.is_none() && !drawn.bottom.is_none() && !drawn.left.is_none() && !drawn.right.is_none(), "{drawn:?}");
 }
+
+/// The open Borders menu's width, from the popup layer its first item sits on.
+fn borders_menu_width(language: &str) -> f32 {
+    let mut h = harness();
+    h.state_mut().run("app.language.set", json!({"language": language})).unwrap();
+    h.run_steps(6);
+    h.get_by_label("Border presets").click();
+    h.run_steps(6);
+    let item = h.get_by_label("Bottom Border").rect();
+    let layer = h.ctx.layer_id_at(item.center()).expect("the menu's layer");
+    h.ctx.memory(|m| m.area_rect(layer.id)).expect("the menu's area").width()
+}
+
+#[test]
+fn the_arabic_borders_menu_is_as_wide_as_the_english_one() {
+    let (en, ar) = (borders_menu_width("en"), borders_menu_width("ar"));
+    assert!((ar - en).abs() <= en * 0.15, "Borders menu: English {en} px, Arabic {ar} px");
+}

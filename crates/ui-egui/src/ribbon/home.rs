@@ -894,9 +894,11 @@ fn borders_button(app: &mut SheetApp, ui: &mut Ui) {
                 }
             }
             ui.separator();
-            crate::rtl::vertical(ui, |ui| {
-                ui.label(egui::RichText::new(crate::i18n::current(ui.ctx()).tr("Draw Borders")).font(theme::ui_bold(12.0)).color(t.text_dim));
-            });
+            // The heading sits at the reading start of a row as wide as the items: a right-aligned
+            // column here would stretch the menu to the popup's widest allowed size in Arabic.
+            let (heading, _) = ui.allocate_exact_size(egui::vec2(254.0, 20.0), egui::Sense::hover());
+            let (x, align) = if rtl { (heading.right() - 8.0, egui::Align2::RIGHT_CENTER) } else { (heading.left() + 8.0, egui::Align2::LEFT_CENTER) };
+            ui.painter().text(egui::pos2(x, heading.center().y), align, crate::i18n::current(ui.ctx()).tr("Draw Borders"), theme::ui_bold(12.0), t.text_dim);
             for (label, tool) in [("Draw Border", "draw"), ("Draw Border Grid", "grid"), ("Erase Border", "erase")] {
                 let item = crate::border_preview::menu_row(ui, label, |p, r| tool_icon(p, r, tool, t.text, t.text_dim));
                 if item.clicked() {
