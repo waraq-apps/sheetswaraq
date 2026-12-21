@@ -54,6 +54,10 @@ pub struct EditState {
     pub keep_selection: bool,
     /// Column AutoComplete: the full entry the typed text completes to.
     pub completion: Option<String>,
+    /// Flash Fill's live suggestion while an example is typed: the rows below and their text,
+    /// shown grey in the cells; Enter fills them, Esc puts the suggestion away for this edit.
+    pub flash: Option<Vec<(CellRef, String)>>,
+    pub flash_dismissed: bool,
     /// Move the caret to the end on the next frame.
     pub caret_to_end: bool,
     /// Select from this char index to `caret` when the caret is next pushed into the widget.
@@ -143,6 +147,8 @@ impl EditState {
             keep_selection: false,
             caret_to_end: true,
             completion: None,
+            flash: None,
+            flash_dismissed: false,
             select_from: None,
             original,
             list: None,

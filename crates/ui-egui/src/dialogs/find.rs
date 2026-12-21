@@ -95,6 +95,7 @@ pub(super) fn find(app: &mut SheetApp, ui: &mut egui::Ui, d: &mut Dialog) {
             d.result = app.run("edit.find", p).ok();
         }
         if ui.button(crate::i18n::current(ui.ctx()).tr("Find Next")).clicked() || ui.input(|i| i.key_pressed(Key::Enter)) {
+            app.grid.last_find = Some(base.clone());
             if let Err(e) = app.run("edit.find", base.clone()) {
                 app.message = Some(("Find and Replace".into(), crate::clean_error(&e)));
             }

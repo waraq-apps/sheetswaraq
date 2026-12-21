@@ -218,6 +218,7 @@ pub(super) fn go_to_special(s: &mut Session, p: &Json) -> Result<Json> {
     let kind = str_param(p, "kind").unwrap_or("blanks");
     let d = s.doc()?;
     let Some(sheet) = d.wb.active() else { return Err(EngineError::NoDocument) };
+    let active = d.selection.active;
     let scope = if d.selection.is_single_cell() { sheet.used_range().unwrap_or(RangeRef::cell(d.selection.active)) } else { d.selection.bounds() };
     if kind == "lastCell" {
         let c = sheet.used_range().map(|r| r.end).unwrap_or_default();
@@ -244,6 +245,10 @@ pub(super) fn go_to_special(s: &mut Session, p: &Json) -> Result<Json> {
             "visible" => !sheet.is_row_hidden(c.row) && !sheet.is_col_hidden(c.col),
             "conditionalFormats" => sheet.cond_formats.iter().any(|cf| cf.ranges.iter().any(|r| r.contains(c))),
             "dataValidation" => sheet.validations.iter().any(|dv| dv.ranges.iter().any(|r| r.contains(c))),
+            // Ctrl+\ and Ctrl+Shift+|: cells whose value differs from the active cell's column
+            // (in each row) or the active cell's row (in each column).
+            "rowDifferences" => c.col != active.col && v != sheet.value(CellRef::new(c.row, active.col)),
+            "columnDifferences" => c.row != active.row && v != sheet.value(CellRef::new(active.row, c.col)),
             _ => return Err(bad("edit.goToSpecial", format!("unknown kind `{kind}`"))),
         };
         if ok {

@@ -27,6 +27,8 @@ mod clipboard;
 mod close_request;
 mod margins_menu;
 mod menu_contrast;
+mod flash_fill_live;
+mod shortcut_parity;
 mod comments_pane;
 mod commit_after_pointing;
 mod committed_text_fields;

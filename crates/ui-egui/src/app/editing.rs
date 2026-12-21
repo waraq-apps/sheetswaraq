@@ -231,8 +231,14 @@ impl SheetApp {
         } else {
             self.session.run("cell.set", json!({"cell": ed.cell.a1(), "input": text, "array": array}))
         };
+        // Enter (not Tab, Ctrl+Enter or an array) on a live Flash Fill suggestion fills the rest.
+        let flash = r.is_ok() && ed.flash.is_some() && dr == 1 && dc == 0 && !array && !fill_selection;
         match r {
             Ok(_) => {
+                if flash {
+                    // The suggestion was worked out from this text: a pattern lost since is no message.
+                    let _ = self.flash_fill_at(ed.cell);
+                }
                 if dr != 0 || dc != 0 {
                     self.move_after_enter(dr, dc);
                 }

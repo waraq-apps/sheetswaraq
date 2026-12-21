@@ -796,58 +796,116 @@ pub fn series(cx: &mut Ctx, sheet: usize, options: SeriesOptions<'_>) -> Result<
     Ok(())
 }
 
-/// Flash Fill: learns a transformation from the examples typed in the column of `at` (rows
-/// above it with values) from the column(s) to the left, and fills the remaining rows.
-/// Supported transformations: a token (word) of the source by index, concatenations of tokens
-/// with literal separators, upper/lower/proper case, and fixed-position substrings.
-pub fn flash_fill(cx: &mut Ctx, sheet: usize, at: CellRef) -> Result<usize> {
-    let Some(sh) = cx.wb.sheet(sheet) else { return Ok(0) };
+/// What Flash Fill would write beside its examples: the empty rows of the data region and the
+/// text each would take, and how many examples the pattern was learned from.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct FlashPlan {
+    pub writes: Vec<(CellRef, String)>,
+    pub examples: usize,
+}
+
+/// Most columns to the left that Flash Fill reads together ("First" and "Last" into "First Last").
+const FLASH_SOURCE_COLUMNS: u32 = 4;
+
+/// Flash Fill's plan for the column of `at`: learns a transformation from the examples typed in
+/// that column (rows of the data region that have a value) from the column(s) to its left, and
+/// applies it to the region's empty rows. `typed` stands for text being typed in `at` that is not
+/// entered yet (the live suggestion while typing an example). Tried in turn: the column just to
+/// the left, then it with the filled columns before it (joined by spaces); a first row that fits
+/// no pattern is taken for a header. Supported transformations: a token (word) of the source by
+/// index from either end, its first letter, concatenations of them with literal separators,
+/// upper/lower/proper case.
+pub fn flash_fill_plan(wb: &Workbook, sheet: usize, at: CellRef, typed: Option<&str>) -> FlashPlan {
+    let Some(sh) = wb.sheet(sheet) else { return FlashPlan::default() };
     if at.col == 0 {
-        return Ok(0);
+        return FlashPlan::default();
     }
-    let src_col = at.col - 1;
-    // Rows of the data region in the source column.
+    let near = at.col - 1;
+    // Rows of the data region in the column just left.
     let mut top = at.row;
-    while top > 0 && !sh.value(CellRef::new(top - 1, src_col)).is_empty() {
+    while top > 0 && !sh.value(CellRef::new(top - 1, near)).is_empty() {
         top -= 1;
     }
     let mut bottom = at.row;
-    while bottom + 1 < sheetswaraq_core::MAX_ROWS && !sh.value(CellRef::new(bottom + 1, src_col)).is_empty() && bottom - top < 1_000_000 {
+    while bottom + 1 < sheetswaraq_core::MAX_ROWS && !sh.value(CellRef::new(bottom + 1, near)).is_empty() && bottom - top < 1_000_000 {
         bottom += 1;
     }
-    // Header row: skip a first row whose target is text and source looks like a header? Keep simple.
-    let mut examples = Vec::new();
-    let mut todo = Vec::new();
+    // The live suggestion is worked out on every key typed: a huge region gets none (Ctrl+E still fills it).
+    if typed.is_some() && bottom - top > 20_000 {
+        return FlashPlan::default();
+    }
+    // Source columns: the near one, then those before it that hold text on the region's rows.
+    let mut first = near;
+    while first > 0 && near - first + 1 < FLASH_SOURCE_COLUMNS && (top..=bottom).any(|r| !sh.value(CellRef::new(r, first - 1)).is_empty()) {
+        first -= 1;
+    }
     // Flash Fill works on the text cells show (a date as formatted, not its serial number).
-    for r in top..=bottom {
-        let src = crate::display::cell_text(&cx.wb, sh, CellRef::new(r, src_col));
-        if sh.value(CellRef::new(r, at.col)).is_empty() {
-            todo.push((r, src));
-        } else {
-            examples.push((src, crate::display::cell_text(&cx.wb, sh, CellRef::new(r, at.col))));
+    let source = |cols: std::ops::RangeInclusive<u32>, r: u32| -> String {
+        cols.map(|c| crate::display::cell_text(wb, sh, CellRef::new(r, c))).filter(|t| !t.is_empty()).collect::<Vec<_>>().join(" ")
+    };
+    let mut spans = vec![near..=near];
+    if first < near {
+        spans.push(first..=near);
+    }
+    // A pattern that types letters of its own ("Ada " + the last name) fits one source column
+    // only by chance: a wider source that explains them wins.
+    let mut fallback = None;
+    for cols in spans {
+        let mut examples = Vec::new();
+        let mut todo = Vec::new();
+        for r in top..=bottom {
+            let src = source(cols.clone(), r);
+            let here = CellRef::new(r, at.col);
+            match typed.filter(|_| here == at) {
+                Some(t) if !t.is_empty() => examples.push((r, src, t.to_string())),
+                Some(_) => {}
+                None if sh.value(here).is_empty() => todo.push((r, src)),
+                None => examples.push((r, src, crate::display::cell_text(wb, sh, here))),
+            }
+        }
+        if examples.is_empty() {
+            return FlashPlan::default();
+        }
+        let pairs = |from: usize| examples[from..].iter().map(|(_, s, d)| (s.clone(), d.clone())).collect::<Vec<_>>();
+        let learned = learn(&pairs(0)).map(|p| (p, examples.len())).or_else(|| {
+            // A header over the examples ("Name" above "First") fits no pattern: leave it out.
+            (examples.len() > 1 && examples[0].0 == top).then(|| learn(&pairs(1)).map(|p| (p, examples.len() - 1))).flatten()
+        });
+        if let Some((program, n)) = learned {
+            let writes = todo.into_iter().filter_map(|(r, src)| program.apply(&src).map(|out| (CellRef::new(r, at.col), out))).collect();
+            let plan = FlashPlan { writes, examples: n };
+            if !program.types_letters() {
+                return plan;
+            }
+            fallback.get_or_insert(plan);
         }
     }
-    if examples.is_empty() {
-        return Ok(0);
+    fallback.unwrap_or_default()
+}
+
+/// Flash Fill: fills the empty rows beside the examples typed in the column of `at`
+/// ([`flash_fill_plan`]). Returns how many cells it filled.
+pub fn flash_fill(cx: &mut Ctx, sheet: usize, at: CellRef) -> Result<Vec<CellRef>> {
+    let plan = flash_fill_plan(&cx.wb, sheet, at, None);
+    if plan.writes.is_empty() {
+        return Ok(Vec::new());
     }
-    let Some(program) = learn(&examples) else { return Ok(0) };
-    let mut n = 0;
-    let style = sh.style_id(CellRef::new(top, at.col));
-    let mut writes = Vec::new();
-    for (r, src) in todo {
-        if let Some(out) = program.apply(&src) {
-            writes.push((CellRef::new(r, at.col), out));
-            n += 1;
-        }
+    let Some(sh) = cx.wb.sheet(sheet) else { return Ok(Vec::new()) };
+    // The filled cells take the format of the examples' first cell.
+    let mut style_at = at;
+    while style_at.row > 0 && !sh.value(CellRef::new(style_at.row - 1, at.col)).is_empty() {
+        style_at.row -= 1;
     }
+    let style = sh.style_id(style_at);
     let sh = cx.sheet_mut(sheet)?;
-    for (c, out) in &writes {
+    for (c, out) in &plan.writes {
         sh.set_cell(*c, Cell { value: Value::text(out.as_str()), formula: None, style, py: None });
     }
-    for (c, _) in writes {
-        cx.touch(sheet, c);
+    let cells: Vec<CellRef> = plan.writes.into_iter().map(|(c, _)| c).collect();
+    for c in &cells {
+        cx.touch(sheet, *c);
     }
-    Ok(n)
+    Ok(cells)
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -894,6 +952,11 @@ fn apply_case(s: &str, c: Case) -> String {
 }
 
 impl Program {
+    /// Whether the program writes letters or digits of its own, not taken from the source.
+    fn types_letters(&self) -> bool {
+        self.0.iter().any(|p| matches!(p, Piece::Lit(l) if l.chars().any(char::is_alphanumeric)))
+    }
+
     fn apply(&self, src: &str) -> Option<String> {
         let toks = tokens(src);
         let get = |i: i32| -> Option<&String> {
@@ -911,68 +974,95 @@ impl Program {
     }
 }
 
-/// Finds a program consistent with every example.
+/// Most candidate programs tried for one example.
+const MAX_PROGRAMS: usize = 512;
+
+/// Finds a program consistent with every example. A program that copies nothing from its source
+/// (only typed text) is no pattern.
 fn learn(examples: &[(String, String)]) -> Option<Program> {
     let (src, dst) = examples.first()?;
-    let candidates = synthesize(src, dst);
-    candidates.into_iter().find(|p| examples.iter().all(|(s, d)| p.apply(s).as_deref() == Some(d.as_str())))
+    if dst.is_empty() {
+        return None;
+    }
+    synthesize(src, dst)
+        .into_iter()
+        .filter(|p| p.0.iter().any(|piece| !matches!(piece, Piece::Lit(_))))
+        .find(|p| examples.iter().all(|(s, d)| p.apply(s).as_deref() == Some(d.as_str())))
 }
 
-/// Candidate programs for one example, by greedy segmentation of the output into token matches
-/// and literals (tries several index conventions).
+/// Candidate programs for one example: a greedy segmentation of the output into token matches and
+/// literals, each token counted from the start or from the end of the source. Every combination is
+/// tried, the likelier first: a token in the first half counted from the start, one in the second
+/// half from the end ("John Paul Smith" -> "John Smith" also fits "Ada Lovelace").
 fn synthesize(src: &str, dst: &str) -> Vec<Program> {
     let toks = tokens(src);
     let n = toks.len() as i32;
-    let mut out = Vec::new();
-    for prefer_neg in [false, true] {
-        let mut pieces = Vec::new();
-        let mut rest = dst;
-        let mut guard = 0;
-        while !rest.is_empty() && guard < 64 {
-            guard += 1;
-            // Longest token (with any case) that prefixes `rest`.
-            let mut best: Option<(usize, Piece)> = None;
-            for (i, t) in toks.iter().enumerate() {
-                let idx = if prefer_neg { i as i32 - n } else { i as i32 };
-                for c in [Case::Same, Case::Upper, Case::Lower, Case::Proper] {
-                    let cand = apply_case(t, c);
-                    if !cand.is_empty() && rest.starts_with(&cand) && best.as_ref().is_none_or(|(l, _)| cand.len() > *l) {
-                        best = Some((cand.len(), Piece::Tok(idx, c)));
-                    }
+    // Each slot: the pieces that could stand there, likeliest first.
+    let mut slots: Vec<Vec<Piece>> = Vec::new();
+    let indexes = |i: usize| -> [i32; 2] {
+        let (pos, neg) = (i as i32, i as i32 - n);
+        if (i as i32) * 2 < n { [pos, neg] } else { [neg, pos] }
+    };
+    let mut rest = dst;
+    let mut guard = 0;
+    while !rest.is_empty() && guard < 64 {
+        guard += 1;
+        // Longest token (with any case) that prefixes `rest`.
+        let mut best: Option<(usize, usize, Case, bool)> = None;
+        for (i, t) in toks.iter().enumerate() {
+            for c in [Case::Same, Case::Upper, Case::Lower, Case::Proper] {
+                let cand = apply_case(t, c);
+                if !cand.is_empty() && rest.starts_with(&cand) && best.is_none_or(|(l, ..)| cand.len() > l) {
+                    best = Some((cand.len(), i, c, false));
                 }
             }
-            if best.as_ref().is_none_or(|(l, _)| *l <= 1) {
-                // Initial letters (e.g. "J. Smith").
-                for (i, t) in toks.iter().enumerate() {
-                    let idx = if prefer_neg { i as i32 - n } else { i as i32 };
-                    if let Some(ch) = t.chars().next() {
-                        for c in [Case::Same, Case::Upper, Case::Lower] {
-                            let cand = apply_case(&ch.to_string(), c);
-                            if rest.starts_with(&cand) && best.is_none() {
-                                best = Some((cand.len(), Piece::Initial(idx, c)));
-                            }
+        }
+        if best.is_none_or(|(l, ..)| l <= 1) {
+            // Initial letters (e.g. "J. Smith", or "a" for "aaref").
+            'initials: for (i, t) in toks.iter().enumerate() {
+                if let Some(ch) = t.chars().next() {
+                    for c in [Case::Same, Case::Upper, Case::Lower] {
+                        let cand = apply_case(&ch.to_string(), c);
+                        if rest.starts_with(&cand) && best.is_none() {
+                            best = Some((cand.len(), i, c, true));
+                            break 'initials;
                         }
                     }
                 }
             }
-            match best {
-                Some((len, piece)) => {
-                    pieces.push(piece);
-                    rest = rest.get(len..).unwrap_or("");
+        }
+        match best {
+            Some((len, i, c, initial)) => {
+                slots.push(indexes(i).iter().map(|&x| if initial { Piece::Initial(x, c) } else { Piece::Tok(x, c) }).collect());
+                rest = rest.get(len..).unwrap_or("");
+            }
+            None => {
+                let ch = rest.chars().next().unwrap_or(' ');
+                match slots.last_mut().and_then(|s| s.first_mut()) {
+                    Some(Piece::Lit(l)) => l.push(ch),
+                    _ => slots.push(vec![Piece::Lit(ch.to_string())]),
                 }
-                None => {
-                    let ch = rest.chars().next().unwrap_or(' ');
-                    match pieces.last_mut() {
-                        Some(Piece::Lit(l)) => l.push(ch),
-                        _ => pieces.push(Piece::Lit(ch.to_string())),
-                    }
-                    rest = rest.get(ch.len_utf8()..).unwrap_or("");
-                }
+                rest = rest.get(ch.len_utf8()..).unwrap_or("");
             }
         }
-        out.push(Program(pieces));
     }
-    out
+    // Every combination of the slots' choices, in order of preference.
+    let mut out: Vec<Vec<Piece>> = vec![Vec::new()];
+    for slot in slots {
+        let mut next = Vec::new();
+        for prefix in &out {
+            for choice in &slot {
+                if next.len() >= MAX_PROGRAMS {
+                    break;
+                }
+                let mut p = prefix.clone();
+                p.push(choice.clone());
+                next.push(p);
+            }
+        }
+        out = next;
+    }
+    out.into_iter().map(Program).collect()
 }
 
 #[cfg(test)]
@@ -1019,6 +1109,45 @@ mod tests {
         let n = Value::number;
         assert_eq!(col(0, 6), vec![n(1.0), n(1.1), n(1.2), n(1.3), Value::Empty, Value::Empty]);
         assert_eq!(col(1, 4), vec![n(0.1), n(0.3), Value::Empty, Value::Empty]);
+    }
+
+    #[test]
+    fn flash_fill_learns_the_patterns_people_type() {
+        let fill = |rows: serde_json::Value, at: &str| {
+            let mut s = crate::Session::new();
+            s.new_workbook();
+            s.execute("range.setValues", serde_json::json!({"range": "A1", "values": rows})).unwrap();
+            let doc = s.doc().unwrap();
+            let at = CellRef::parse(at).unwrap();
+            flash_fill_plan(&doc.wb, 0, at, None).writes.into_iter().map(|(_, t)| t).collect::<Vec<_>>()
+        };
+        // First letter, from one example.
+        assert_eq!(fill(serde_json::json!([["aaref", "a"], ["hanan", null], ["mohammed", null], ["salman", null]]), "B2"), ["h", "m", "s"]);
+        // First and last word, whatever the number of words between.
+        let names = serde_json::json!([["John Paul Smith", "John Smith"], ["Ada Lovelace", null], ["Mary Ann Evans", null]]);
+        assert_eq!(fill(names, "B2"), ["Ada Lovelace", "Mary Evans"]);
+        // The last word only.
+        assert_eq!(fill(serde_json::json!([["Ada Lovelace", "Lovelace"], ["Alan Mathison Turing", null]]), "B2"), ["Turing"]);
+        // Two columns joined.
+        let joined = serde_json::json!([["Ada", "Lovelace", "Ada Lovelace"], ["Alan", "Turing", null]]);
+        assert_eq!(fill(joined, "C2"), ["Alan Turing"]);
+        // A column split at its separator, under a header.
+        let split = serde_json::json!([["Code", "City"], ["RUH-Riyadh", "Riyadh"], ["JED-Jeddah", null]]);
+        assert_eq!(fill(split, "B3"), ["Jeddah"]);
+        // Typed text with nothing from the source is no pattern.
+        assert!(fill(serde_json::json!([["aaref", "x"], ["hanan", null]]), "B2").is_empty());
+    }
+
+    #[test]
+    fn flash_fill_previews_what_is_being_typed() {
+        let mut s = crate::Session::new();
+        s.new_workbook();
+        let rows = serde_json::json!([["aaref", "a"], ["hanan", null], ["mohammed", null], ["salman", null]]);
+        s.execute("range.setValues", serde_json::json!({"range": "A1", "values": rows})).unwrap();
+        let wb = &s.doc().unwrap().wb;
+        let plan = flash_fill_plan(wb, 0, CellRef::new(1, 1), Some("h"));
+        assert_eq!(plan.examples, 2);
+        assert_eq!(plan.writes, vec![(CellRef::new(2, 1), "m".to_string()), (CellRef::new(3, 1), "s".to_string())]);
     }
 
     #[test]

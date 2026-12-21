@@ -366,7 +366,7 @@ pub(super) fn context_menu(app: &mut SheetApp, ui: &mut egui::Ui) {
                         super::interact::follow_link(app, target);
                     }
                 }
-                "ui:pickList" => app.open_dialog("pickList", json!({})),
+                "ui:pickList" => app.grid.list_picker = app.session.active().map(|d| d.selection.active),
                 "ui:filterValue" => {
                     if let Some(d) = app.session.active() {
                         let a = d.selection.active;
@@ -547,6 +547,69 @@ pub(super) fn fill_options_tag(app: &mut SheetApp, ui: &mut egui::Ui, geo: &Geo,
                 app.message = Some(("SheetsWaraq".into(), crate::clean_error(&e)));
             }
         }
+    }
+}
+
+/// The Flash Fill Options button below the last cell Flash Fill filled: Undo Flash Fill, Accept
+/// Suggestions (puts the button away) and Select all N changed cells. It goes away as soon as
+/// anything else changes the workbook.
+pub(super) fn flash_options_tag(app: &mut SheetApp, ui: &mut egui::Ui, geo: &Geo, sh: &Sheet) {
+    let Some(tag) = app.grid.flash_tag.clone() else { return };
+    let current = app.session.active().is_some_and(|d| {
+        d.uid == tag.uid && d.wb.active_sheet() == tag.sheet && d.revision == tag.revision && d.undo.len() == tag.undo_len
+    });
+    let (Some(first), Some(last)) = (tag.cells.first().copied(), tag.cells.last().copied()) else {
+        app.grid.flash_tag = None;
+        return;
+    };
+    if !current {
+        app.grid.flash_tag = None;
+        return;
+    }
+    if app.editor.is_some() || app.dialog.is_some() || app.grid.drag != Drag::None {
+        return;
+    }
+    let size = vec2(18.0, 18.0);
+    let corner = geo.cell_rect(sh, last).right_bottom();
+    let button = geo.mirror_rect(Rect::from_min_size(corner + vec2(2.0, 2.0), size));
+    if !geo.mirror_rect(geo.cells).contains_rect(button) {
+        return;
+    }
+    let lang = crate::i18n::current(ui.ctx());
+    let name = lang.tr("Flash Fill Options");
+    let resp = ui
+        .interact(button, egui::Id::unique("sheetswaraq.flash_options_tag"), Sense::click())
+        .on_hover_text(name)
+        .on_hover_cursor(egui::CursorIcon::PointingHand);
+    resp.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, true, name));
+    let t = Tokens::get(ui.ctx());
+    let p = ui.painter();
+    p.rect_filled(button, 3.0, if resp.hovered() { t.hover } else { t.window });
+    p.rect_stroke(button, 3.0, Stroke::new(1.0, t.separator), egui::StrokeKind::Inside);
+    crate::icons::paint(p, Rect::from_center_size(button.center(), vec2(14.0, 14.0)), Icon::FlashFill, t.text);
+    let range = RangeRef::new(first, last);
+    let changed = lang.tr_fill("Select all {n} changed cells", &[("n", &tag.cells.len().to_string())]);
+    let mut chosen = None;
+    egui::Popup::menu(&resp).show(|ui| {
+        ui.spacing_mut().item_spacing.y = 0.0;
+        for (i, label) in [lang.tr("Undo Flash Fill").to_owned(), lang.tr("Accept suggestions").to_owned(), changed].into_iter().enumerate() {
+            if menu_row(ui, None, &label).clicked() {
+                chosen = Some(i);
+                ui.close();
+            }
+        }
+    });
+    match chosen {
+        Some(0) => {
+            app.grid.flash_tag = None;
+            app.run_or_alert("edit.undo", json!({}));
+        }
+        Some(1) => app.grid.flash_tag = None,
+        Some(_) => {
+            let _ = app.session.run("selection.set", json!({"range": range.a1()}));
+            app.grid.ensure_visible = true;
+        }
+        None => {}
     }
 }
 

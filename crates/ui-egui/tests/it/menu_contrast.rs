@@ -113,6 +113,18 @@ fn assert_readable(texts: &[(String, f64)], what: &str) {
     assert!(low.is_empty(), "{what}: text under 4.5:1 in dark: {low:?}");
 }
 
+/// The chart galleries are compact: small tiles named in tooltips, not pictures stretched across
+/// the menu (they once grew to about 190 px and pushed Hierarchy over the ribbon).
+#[test]
+fn chart_gallery_tiles_are_small() {
+    for (language, lang) in [("en", Language::En), ("ar", Language::Ar)] {
+        let mut h = harness(language);
+        open_column_gallery(&mut h);
+        let tile = h.get_by_label(lang.tr("Clustered Column")).rect();
+        assert!(tile.width() <= 72.0 && tile.height() <= 72.0, "{language}: a tile is {:?}", tile.size());
+    }
+}
+
 fn open_column_gallery(h: &mut H) {
     let keys = [(Key::F10, None), (Key::N, Some("n")), (Key::C, Some("c")), (Key::Num1, Some("1"))];
     for (k, t) in keys {
