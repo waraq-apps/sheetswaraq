@@ -230,7 +230,17 @@ fn the_menu_remembers_the_last_border_and_draw_border_grid_draws() {
 
 /// The open Borders menu's width, from the popup layer its first item sits on.
 fn borders_menu_width(language: &str) -> f32 {
-    let mut h = harness();
+    // As wide as the design-gate window, where the Home tab shows its groups in full in both languages.
+    let mut session = Session::new();
+    session.new_workbook();
+    let mut h = crate::common::builder().with_size(vec2(1400.0, 820.0)).build_ui_state(
+        |ui, app: &mut SheetApp| {
+            app.logic(&ui.ctx().clone());
+            app.ui(ui);
+        },
+        crate::common::app(session),
+    );
+    h.run_steps(40);
     h.state_mut().run("app.language.set", json!({"language": language})).unwrap();
     h.run_steps(6);
     h.get_by_label("Border presets").click();

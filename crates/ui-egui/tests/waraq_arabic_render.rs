@@ -253,7 +253,8 @@ fn waraq_borders_screens() {
         h.get_by_label("Border presets").click();
         h.run_steps(6);
         shot(&mut h, &format!("borders-menu-{lang}"));
-        h.get_by_label("Thick Bottom Border").click();
+        let thick = if lang == "ar" { sheetswaraq_ui_egui::i18n::Language::Ar.tr("Thick Bottom Border") } else { "Thick Bottom Border" };
+        h.get_by_label(thick).click();
         h.run_steps(8);
         shot(&mut h, &format!("borders-face-{lang}"));
     }
