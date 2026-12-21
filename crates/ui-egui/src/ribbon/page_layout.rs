@@ -23,16 +23,8 @@ pub(super) fn page_layout(app: &mut SheetApp, ui: &mut Ui) {
         keytip(app, ui, sequence, m.rect.center_bottom());
     }
     egui::Popup::menu(&m).show(|ui| {
-        menu_items(
-            app,
-            ui,
-            &[
-                ("Normal", "pageLayout.margins", json!({"preset": "normal"})),
-                ("Wide", "pageLayout.margins", json!({"preset": "wide"})),
-                ("Narrow", "pageLayout.margins", json!({"preset": "narrow"})),
-                ("Custom Margins…", "dialog:pageSetup", json!({})),
-            ],
-        );
+        margin_presets(app, ui);
+        menu_items(app, ui, &[("-", "", json!({})), ("Custom Margins…", "dialog:pageSetup", json!({}))]);
     });
     let o = big_button(ui, Icon::Orient, "Page Layout|Orientation", "Page Layout|Orientation", true);
     control_keytip(app, ui, &o, "pageLayout.orientation");
@@ -166,6 +158,53 @@ const PAPER_SIZES: &[(&str, f32, f32)] = &[
 fn cm(v: f32) -> String {
     let s = format!("{v:.2}");
     s.trim_end_matches('0').trim_end_matches('.').to_owned()
+}
+
+/// The Margins presets as the engine sets them (inches: left, right, top, bottom, header, footer).
+const MARGIN_PRESETS: &[(&str, &str, Icon, [f32; 6])] = &[
+    ("Normal", "normal", Icon::MarginsNormal, [0.7, 0.7, 0.75, 0.75, 0.3, 0.3]),
+    ("Wide", "wide", Icon::MarginsWide, [1.0, 1.0, 1.0, 1.0, 0.5, 0.5]),
+    ("Narrow", "narrow", Icon::MarginsNarrow, [0.25, 0.25, 0.75, 0.75, 0.3, 0.3]),
+];
+
+/// Page Layout › Margins as Excel shows it: each preset with its picture, its name and its six
+/// margins in grey below (top and bottom, left and right, header and footer, in centimetres), the
+/// sheet's own preset marked; in the interface language and reading direction (rule M7).
+fn margin_presets(app: &mut SheetApp, ui: &mut Ui) {
+    let lang = crate::i18n::current(ui.ctx());
+    let t = Tokens::get(ui.ctx());
+    let rtl = crate::rtl::on(ui.ctx());
+    let unit = lang.tr("cm");
+    let current = app.session.active().and_then(|d| d.wb.active()).map(|s| s.print.margins);
+    ui.spacing_mut().item_spacing.y = 0.0;
+    for &(name, preset, icon, m) in MARGIN_PRESETS {
+        let shown = lang.tr(name);
+        let pair = |a: &str, x: f32, b: &str, y: f32| format!("{}: {} {unit}    {}: {} {unit}", lang.tr(a), cm((x * 254.0).round() / 100.0), lang.tr(b), cm((y * 254.0).round() / 100.0));
+        let lines = [pair("Top", m[2], "Bottom", m[3]), pair("Left", m[0], "Right", m[1]), pair("Header", m[4], "Footer", m[5])];
+        let (rect, row) = ui.allocate_exact_size(egui::vec2(280.0, 70.0), egui::Sense::click());
+        let marked = current.is_some_and(|c| c.iter().zip(m).all(|(a, b)| (a - b).abs() < 1e-3));
+        if marked {
+            ui.painter().rect_filled(rect, 3.0, t.accent_soft);
+        }
+        if row.hovered() {
+            ui.painter().rect_filled(rect, 3.0, t.hover);
+        }
+        let (icon_x, text_x, align) = if rtl {
+            (rect.right() - 22.0, rect.right() - 48.0, egui::Align2::RIGHT_CENTER)
+        } else {
+            (rect.left() + 22.0, rect.left() + 48.0, egui::Align2::LEFT_CENTER)
+        };
+        crate::icons::paint(ui.painter(), egui::Rect::from_center_size(egui::pos2(icon_x, rect.center().y), egui::vec2(32.0, 32.0)), icon, t.text);
+        ui.painter().text(egui::pos2(text_x, rect.top() + 13.0), align, shown, crate::theme::ui_bold(12.5), t.text);
+        for (i, line) in lines.iter().enumerate() {
+            ui.painter().text(egui::pos2(text_x, rect.top() + 30.0 + 14.0 * i as f32), align, line, crate::theme::ui_font(11.0), t.text_dim);
+        }
+        row.widget_info(|| egui::WidgetInfo::selected(egui::Role::Button, true, marked, shown));
+        if row.on_hover_cursor(egui::CursorIcon::PointingHand).clicked() {
+            act(app, "pageLayout.margins", json!({"preset": preset}));
+            ui.close();
+        }
+    }
 }
 
 fn paper_sizes(app: &mut SheetApp, ui: &mut Ui) {

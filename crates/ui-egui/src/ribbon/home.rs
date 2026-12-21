@@ -670,23 +670,29 @@ fn number_combo(app: &mut SheetApp, ui: &mut Ui, st: &Style) {
 
 fn cf_menu(app: &mut SheetApp, ui: &mut Ui) {
     let lang = app.ui.language;
-    icon_menu(ui, Icon::Highlight, "Highlight Cells Rules", |ui| {
+    icon_menu(ui, Icon::CfHighlightCells, "Highlight Cells Rules", |ui| {
         for (label, op) in [("Greater Than…", "greater"), ("Less Than…", "less"), ("Between…", "between"), ("Equal To…", "equal")] {
-            if icon_item(ui, Icon::Highlight, label).clicked() {
+            let icon = match op {
+                "greater" => Icon::CfGreaterThan,
+                "less" => Icon::CfLessThan,
+                "between" => Icon::CfBetween,
+                _ => Icon::CfEqualTo,
+            };
+            if icon_item(ui, icon, label).clicked() {
                 app.open_dialog("cfQuick", json!({"type": "cellIs", "operator": op, "title": label}));
             }
         }
-        if icon_item(ui, Icon::Highlight, "Text that Contains…").clicked() {
+        if icon_item(ui, Icon::CfTextContains, "Text that Contains…").clicked() {
             app.open_dialog("cfQuick", json!({"type": "containsText", "title": "Text that Contains"}));
         }
-        if icon_item(ui, Icon::Highlight, "A Date Occurring…").clicked() {
+        if icon_item(ui, Icon::CfDateOccurring, "A Date Occurring…").clicked() {
             app.open_dialog("cfQuick", json!({"type": "timePeriod", "title": "A Date Occurring"}));
         }
-        if icon_item(ui, Icon::Highlight, "Duplicate Values…").clicked() {
+        if icon_item(ui, Icon::CfDuplicateValues, "Duplicate Values…").clicked() {
             act(app, "home.conditionalFormat", json!({"rule": {"type": "duplicate"}}));
         }
     });
-    icon_menu(ui, Icon::SortDesc, "Top/Bottom Rules", |ui| {
+    icon_menu(ui, Icon::CfTopBottom, "Top/Bottom Rules", |ui| {
         menu_items(
             app,
             ui,
@@ -700,7 +706,7 @@ fn cf_menu(app: &mut SheetApp, ui: &mut Ui) {
             ],
         );
     });
-    icon_menu(ui, Icon::ChartBar, "Data Bars", |ui| {
+    icon_menu(ui, Icon::CfDataBars, "Data Bars", |ui| {
         for (label, c) in
             [("Blue", "#638EC6"), ("Green", "#63BE7B"), ("Red", "#F8696B"), ("Orange", "#FFB628"), ("Light Blue", "#008AEF"), ("Purple", "#D6007B")]
         {
@@ -709,7 +715,7 @@ fn cf_menu(app: &mut SheetApp, ui: &mut Ui) {
             }
         }
     });
-    icon_menu(ui, Icon::Fill, "Color Scales", |ui| {
+    icon_menu(ui, Icon::CfColorScales, "Color Scales", |ui| {
         for (label, cols) in [
             ("Green - Yellow - Red", vec!["#63BE7B", "#FFEB84", "#F8696B"]),
             ("Red - Yellow - Green", vec!["#F8696B", "#FFEB84", "#63BE7B"]),
@@ -727,7 +733,7 @@ fn cf_menu(app: &mut SheetApp, ui: &mut Ui) {
             app.open_dialog("newFormattingRule", json!({"style": "3color"}));
         }
     });
-    icon_menu(ui, Icon::CondFormat, "Icon Sets", |ui| {
+    icon_menu(ui, Icon::CfIconSets, "Icon Sets", |ui| {
         for (label, set) in [
             ("3 Arrows", "3Arrows"),
             ("3 Traffic Lights", "3TrafficLights1"),
@@ -742,10 +748,10 @@ fn cf_menu(app: &mut SheetApp, ui: &mut Ui) {
         }
     });
     ui.separator();
-    if icon_item(ui, Icon::Plus, "New Rule…").clicked() {
+    if icon_item(ui, Icon::CfNewRule, "New Rule…").clicked() {
         app.open_dialog("newFormattingRule", json!({}));
     }
-    icon_menu(ui, Icon::ClearFormat, "Clear Rules", |ui| {
+    icon_menu(ui, Icon::CfClearRules, "Clear Rules", |ui| {
         menu_items(
             app,
             ui,
@@ -755,7 +761,7 @@ fn cf_menu(app: &mut SheetApp, ui: &mut Ui) {
             ],
         );
     });
-    if icon_item(ui, Icon::Rules, "Manage Rules…").clicked() {
+    if icon_item(ui, Icon::CfManageRules, "Manage Rules…").clicked() {
         app.open_dialog("manageRules", json!({}));
     }
 }
