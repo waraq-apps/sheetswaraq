@@ -1,6 +1,5 @@
-//! Chart thumbnails for the Insert › chart menus: each type is built by the engine from a small
-//! sample workbook and painted by the chart renderer, so a thumbnail is the real chart in the
-//! workbook's theme colours, not a drawing of one.
+//! Chart thumbnails for the Insert › chart menus: a drawn picture per type (`chart_icons/`), with
+//! the engine's own chart, built from a small sample workbook, behind it for any type without one.
 
 use std::cell::RefCell;
 use std::collections::HashMap;
@@ -107,8 +106,76 @@ fn chart(ty: ChartType) -> Option<(usize, Chart)> {
     })
 }
 
-/// Paints the thumbnail of `ty` in `rect`; `false` when the engine could not build it.
+/// The drawn picture of a chart type (the menus' own set, one SVG per type), when there is one.
+fn drawing(ty: ChartType) -> Option<(&'static str, &'static str)> {
+    macro_rules! svg {
+        ($name:literal) => {
+            Some(($name, include_str!(concat!("chart_icons/", $name, ".svg"))))
+        };
+    }
+    match (ty.kind, ty.subtype) {
+        ("column", "") => svg!("column-clustered"),
+        ("column", "stacked") => svg!("column-stacked"),
+        ("column", "stacked100") => svg!("column-stacked100"),
+        ("bar", "") => svg!("bar-clustered"),
+        ("bar", "stacked") => svg!("bar-stacked"),
+        ("bar", "stacked100") => svg!("bar-stacked100"),
+        ("line", "") => svg!("line"),
+        ("line", "stacked") => svg!("line-stacked"),
+        ("line", "stacked100") => svg!("line-stacked100"),
+        ("line", "markers") => svg!("line-markers"),
+        ("line", "stacked100Markers") => svg!("line-stacked100-markers"),
+        ("area", "") => svg!("area"),
+        ("area", "stacked") => svg!("area-stacked"),
+        ("area", "stacked100") => svg!("area-stacked100"),
+        ("pie", _) => svg!("pie"),
+        ("doughnut", _) => svg!("doughnut"),
+        ("scatter", "") => svg!("scatter"),
+        ("scatter", "lines") => svg!("scatter-lines"),
+        ("bubble", _) => svg!("bubble"),
+        ("histogram", _) => svg!("histogram"),
+        ("pareto", _) => svg!("pareto"),
+        ("boxWhisker", _) => svg!("box-whisker"),
+        ("treemap", _) => svg!("treemap"),
+        ("sunburst", _) => svg!("sunburst"),
+        ("waterfall", _) => svg!("waterfall"),
+        ("funnel", _) => svg!("funnel"),
+        ("radar", _) => svg!("radar"),
+        ("stock", _) => svg!("stock"),
+        ("combo", _) => svg!("combo"),
+        _ => None,
+    }
+}
+
+/// The picture rasterised once per size and kept in the context.
+fn drawn_texture(ctx: &egui::Context, name: &'static str, svg: &str, px: u32) -> Option<egui::TextureHandle> {
+    type Made = HashMap<(&'static str, u32), egui::TextureHandle>;
+    let store = egui::Id::new("sheetswaraq-chart-icons");
+    if let Some(t) = ctx.data_mut(|d| d.get_temp_mut_or_default::<Made>(store).get(&(name, px)).cloned()) {
+        return Some(t);
+    }
+    let tree = resvg::usvg::Tree::from_str(svg, &resvg::usvg::Options::default()).ok()?;
+    let mut pixmap = resvg::tiny_skia::Pixmap::new(px, px)?;
+    let scale = px as f32 / tree.size().width().max(1.0);
+    resvg::render(&tree, resvg::tiny_skia::Transform::from_scale(scale, scale), &mut pixmap.as_mut());
+    let image = egui::ColorImage::from_rgba_premultiplied([px as usize, px as usize], pixmap.data());
+    let handle = ctx.load_texture(format!("chart-icon-{name}-{px}"), image, egui::TextureOptions::LINEAR);
+    ctx.data_mut(|d| d.get_temp_mut_or_default::<Made>(store).insert((name, px), handle.clone()));
+    Some(handle)
+}
+
+/// Paints the thumbnail of `ty` in `rect`: the drawn picture, or else the engine's own chart;
+/// `false` when neither could be made.
 pub(crate) fn paint(p: &Painter, rect: Rect, ty: ChartType) -> bool {
+    if let Some((name, svg)) = drawing(ty) {
+        let side = rect.width().min(rect.height());
+        let px = (side * p.ctx().pixels_per_point()).round().clamp(1.0, 512.0) as u32;
+        if let Some(texture) = drawn_texture(p.ctx(), name, svg, px) {
+            let square = Rect::from_center_size(rect.center(), egui::vec2(side, side));
+            p.image(texture.id(), square, Rect::from_min_max(egui::pos2(0.0, 0.0), egui::pos2(1.0, 1.0)), egui::Color32::WHITE);
+            return true;
+        }
+    }
     let Some((sheet, chart)) = chart(ty) else { return false };
     SAMPLE.with(|s| match s.active() {
         Some(doc) => {
@@ -122,6 +189,19 @@ pub(crate) fn paint(p: &Painter, rect: Rect, ty: ChartType) -> bool {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// Every chart type in the menus has its drawn picture, and every picture parses.
+    #[test]
+    fn every_menu_chart_type_has_a_drawing() {
+        for sections in [COLUMN_BAR, LINE_AREA, PIE, SCATTER, STATISTIC, HIERARCHY] {
+            for (_, types) in sections {
+                for ty in *types {
+                    let (name, svg) = drawing(*ty).unwrap_or_else(|| panic!("no drawing for {}", ty.label));
+                    assert!(resvg::usvg::Tree::from_str(svg, &resvg::usvg::Options::default()).is_ok(), "{name} does not parse");
+                }
+            }
+        }
+    }
 
     /// Every chart type in the menus builds from the sample sheet: a thumbnail is never blank.
     #[test]

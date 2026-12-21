@@ -562,7 +562,9 @@ pub(super) fn flash_options_tag(app: &mut SheetApp, ui: &mut egui::Ui, geo: &Geo
         app.grid.flash_tag = None;
         return;
     };
-    if !current {
+    // The button belongs to the filled column: moving the active cell out of it puts it away.
+    let in_column = app.session.active().is_some_and(|d| d.selection.active.col == first.col);
+    if !current || !in_column {
         app.grid.flash_tag = None;
         return;
     }
