@@ -206,7 +206,7 @@ impl DocWindows {
             match event {
                 WindowEvent::Focused(_) => {}
                 WindowEvent::CloseRequested(id) => {
-                    if let Some(w) = self.close_requested(app, id) {
+                    if let Some(w) = self.close_requested(app, id, &ctx) {
                         requested = Some(w);
                     }
                 }
@@ -231,7 +231,7 @@ impl DocWindows {
     /// answer (or moved focus); `None` when nothing changed.
     /// The root window's close request is held by the app's close path ([`SheetApp::close_decision`]),
     /// so closing it closes only its workbook window, as for any other window.
-    fn close_requested(&mut self, app: &mut SheetApp, id: WindowId) -> Option<u64> {
+    fn close_requested(&mut self, app: &mut SheetApp, id: WindowId, ctx: &egui::Context) -> Option<u64> {
         if app.allow_close {
             // Quitting: every workbook has been answered for; the root's close ends the app.
             return None;
@@ -239,6 +239,10 @@ impl DocWindows {
         let window = *self.list.get(id)?;
         app.enter_window(window);
         app.run_or_alert("window.close", json!({"window": window}));
+        // A Save Changes question opened in that window draws on its next pass: ask for the pass
+        // now, so one click on X shows it (it waited for the next mouse move before).
+        ctx.request_repaint_of(self.viewports.viewport_id(id));
+        ctx.request_repaint();
         app.session.active_window()
     }
 }
