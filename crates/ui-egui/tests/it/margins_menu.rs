@@ -26,6 +26,6 @@ fn a_margins_preset_sets_the_sheet_and_is_marked_next_time() {
     let margins = h.state().session.active().unwrap().wb.active().unwrap().print.margins;
     assert_eq!(margins, [1.0, 1.0, 1.0, 1.0, 0.5, 0.5]);
     open_margins(&mut h);
-    assert_eq!(h.get_by_label("Wide").accesskit_node().is_selected(), Some(true), "the sheet's preset is marked");
-    assert_eq!(h.get_by_label("Normal").accesskit_node().is_selected(), Some(false));
+    assert_eq!(h.get_by_label("Wide").accesskit_node().toggled(), Some(egui::accesskit::Toggled::True), "the sheet's preset is marked");
+    assert_eq!(h.get_by_label("Normal").accesskit_node().toggled(), Some(egui::accesskit::Toggled::False));
 }
