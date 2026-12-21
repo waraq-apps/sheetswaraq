@@ -34,6 +34,7 @@ mod dialog_confirm;
 mod dialog_focus;
 mod dialog_move;
 mod drag_cursor;
+mod google_sheets_open;
 mod hand_cursor;
 mod equation_editor;
 mod error_checking_menu;

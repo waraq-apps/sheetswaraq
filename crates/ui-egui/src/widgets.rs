@@ -872,13 +872,14 @@ pub fn notice_bar(app: &mut SheetApp, ui: &mut Ui) {
                 border,
             );
             ui.add_space(6.0);
-            ui.label(egui::RichText::new(&notice.text).font(theme::ui_font(12.5)).color(t.text));
+            let lang = crate::i18n::current(ui.ctx());
+            ui.label(egui::RichText::new(lang.tr(&notice.text)).font(theme::ui_font(12.5)).color(t.text));
             ui.with_layout(crate::rtl::end(ui.ctx()), |ui| {
                 if icon_button(ui, Icon::Close, t.text_dim, "Dismiss", vec2(20.0, 20.0)).clicked() {
                     dismiss = true;
                 }
                 if let Some((label, dialog)) = &notice.action
-                    && ui.button(egui::RichText::new(label).font(theme::ui_font(12.5))).clicked()
+                    && ui.button(egui::RichText::new(lang.tr(label)).font(theme::ui_font(12.5))).clicked()
                 {
                     action = Some((label.clone(), dialog.clone()));
                 }
@@ -886,7 +887,11 @@ pub fn notice_bar(app: &mut SheetApp, ui: &mut Ui) {
         });
     }).inner});
     if let Some((_, dialog)) = action {
-        app.open_dialog(&dialog, serde_json::json!({}));
+        match dialog.strip_prefix(crate::app::files::NOTICE_DETAILS) {
+            // Details: the bar shows the full list in place of its sentence.
+            Some(details) => app.notice = Some(crate::Notice { text: details.to_owned(), kind: notice.kind, action: None }),
+            None => app.open_dialog(&dialog, serde_json::json!({})),
+        }
     }
     if dismiss {
         app.notice = None;

@@ -479,6 +479,7 @@ impl SheetApp {
             match req {
                 UiRequest::Dialog(name, params) => self.open_dialog(&name, params),
                 UiRequest::Message(m) => self.message = Some(("SheetsWaraq".into(), m)),
+                UiRequest::Notice(m) => self.notice = Some(Notice { text: m, kind: NoticeKind::Info, action: None }),
                 UiRequest::EditCell(text) => {
                     let text = text.map(|text| {
                         self.session

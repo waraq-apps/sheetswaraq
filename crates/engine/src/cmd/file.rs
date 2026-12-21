@@ -110,15 +110,9 @@ fn open(s: &mut Session, p: &Json) -> Result<Json> {
         doc.content_kind = Some(crate::io::FileKind::Xlsx);
     }
     let i = s.add_document(doc);
-    // The decrypted-workbook notice is for the info bar, not a message box.
-    let shown: Vec<&str> = warnings.iter().map(String::as_str).filter(|w| *w != crate::io::DECRYPTED_NOTICE).collect();
-    if !shown.is_empty() {
-        let mut message = shown.iter().take(5).copied().collect::<Vec<_>>().join("\n\n");
-        if shown.len() > 5 {
-            message.push_str(&format!("\n\n{} additional import warnings.", shown.len() - 5));
-        }
-        s.ui_requests.push(crate::UiRequest::Message(message));
-    }
+    // What the file carried that SheetsWaraq handles differently goes to the info bar under the
+    // ribbon, as Excel's message bar does, never to a message box (playbook D3): the result's
+    // `warnings` carry it.
     let d = s.doc()?;
     Ok(
         json!({"index": i, "title": d.display_title(), "sheets": d.wb.sheets.iter().map(|s| s.name.clone()).collect::<Vec<_>>(), "warnings": warnings}),
@@ -179,7 +173,7 @@ fn save(s: &mut Session, p: &Json) -> Result<Json> {
         d.path = Some(path.clone());
     }
     if distinct_notice {
-        s.ui_requests.push(crate::UiRequest::Message(DISTINCT_COUNT_NOTICE.into()));
+        s.ui_requests.push(crate::UiRequest::Notice(DISTINCT_COUNT_NOTICE.into()));
     }
     Ok(json!({"path": path, "bytes": bytes.len()}))
 }
@@ -224,7 +218,7 @@ fn save_bytes(s: &mut Session, p: &Json) -> Result<Json> {
     // The file name goes into a PivotChart's link to its PivotTable.
     let bytes = crate::io::save_bytes(&d.wb, &name)?;
     if fmt == "xlsx" && !distinct_count_fields(&d.wb).is_empty() {
-        s.ui_requests.push(crate::UiRequest::Message(DISTINCT_COUNT_NOTICE.into()));
+        s.ui_requests.push(crate::UiRequest::Notice(DISTINCT_COUNT_NOTICE.into()));
     }
     Ok(json!({"name": name, "base64": crate::io::base64_encode(&bytes), "bytes": bytes.len()}))
 }

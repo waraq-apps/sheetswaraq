@@ -676,6 +676,8 @@ pub(super) fn translate(text: &str) -> Option<&'static str> {
         "with" => "باستخدام",
         "This rule type isn't available yet." => "نوع القاعدة هذا غير متاح بعد.",
         "Dismiss" => "تجاهل",
+        "Some features from another app aren't supported and won't be saved." => "فُتح الملف، وبعض الخصائص الخاصة ببرنامج آخر لن تُحفظ.",
+        "Details" => "التفاصيل",
         "Rename" => "إعادة تسمية",
         "Move or Copy…" => "نقل أو نسخ…",
         "Duplicate" => "تكرار",

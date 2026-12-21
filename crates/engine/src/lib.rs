@@ -495,6 +495,9 @@ impl Default for Prefs {
 pub enum UiRequest {
     Dialog(String, Json),
     Message(String),
+    /// A note for the info bar under the ribbon, as Excel's message bar: something to know, not
+    /// to answer, so never a message box.
+    Notice(String),
     /// Start editing the active cell (F2) with optional initial text.
     EditCell(Option<String>),
     /// Put a defined name at the caret of the cell being edited, in place of selected text; with

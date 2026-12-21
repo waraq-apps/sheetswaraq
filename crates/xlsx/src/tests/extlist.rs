@@ -59,7 +59,7 @@ fn self_contained_extensions_survive_saves_in_source_order() {
     let (wb, report) = read_xlsx(&package()).unwrap();
     let w = report.warnings.iter().find(|w| w.starts_with("the workbook:")).unwrap_or_else(|| panic!("{:?}", report.warnings));
     assert!(
-        w.contains("2 Excel extensions") && w.contains("{FCE2AD5D-F65C-4FA6-A056-5C36A1767C68}") && w.contains("GOOGLESHEETSCUSTOMDATAVERSION2"),
+        w.contains("1 Excel extension ") && w.contains("{FCE2AD5D-F65C-4FA6-A056-5C36A1767C68}") && !w.contains("GOOGLESHEETSCUSTOMDATAVERSION2"),
         "{w}"
     );
     let s = report.warnings.iter().find(|w| w.starts_with("sheet \"A\":")).unwrap_or_else(|| panic!("{:?}", report.warnings));
@@ -189,4 +189,35 @@ fn a_new_workbook_has_no_ext_lists() {
     let saved = write_xlsx(&sheetswaraq_model::Workbook::new()).unwrap();
     assert!(!part(&saved, "xl/workbook.xml").contains("extLst"));
     assert!(!part(&saved, "xl/worksheets/sheet1.xml").contains("extLst"));
+}
+
+/// A Google Sheets export carries Google's custom data in the workbook's `<extLst>`: Excel ignores
+/// it, and so does SheetsWaraq, with no warning at all.
+#[test]
+fn a_google_sheets_export_opens_without_a_warning() {
+    let workbook = format!(
+        r#"<?xml version="1.0"?><workbook xmlns="{NS_MAIN}" xmlns:r="{NS_R}"><workbookPr/><sheets><sheet name="A" sheetId="1" r:id="rId1"/></sheets><extLst><ext uri="GoogleSheetsCustomDataVersion2"><go:sheetsCustomData xmlns:go="http://customooxmlschemas.google.com/" r:id="rId9" roundtripDataChecksum="x"/></ext></extLst></workbook>"#
+    );
+    let sheet = format!(r#"<?xml version="1.0"?><worksheet xmlns="{NS_MAIN}"><sheetData><row r="1"><c r="A1"><v>1</v></c></row></sheetData></worksheet>"#);
+    let rels = format!(
+        r#"<?xml version="1.0"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="{NS_R}/worksheet" Target="worksheets/sheet1.xml"/></Relationships>"#
+    );
+    let bytes = make_zip(&[
+        ("[Content_Types].xml", CT.as_bytes()),
+        ("_rels/.rels", ROOT_RELS.as_bytes()),
+        ("xl/workbook.xml", workbook.as_bytes()),
+        ("xl/_rels/workbook.xml.rels", rels.as_bytes()),
+        ("xl/worksheets/sheet1.xml", sheet.as_bytes()),
+    ]);
+    let (_, report) = read_xlsx(&bytes).unwrap();
+    assert!(report.warnings.is_empty(), "{:?}", report.warnings);
+}
+
+/// The same for the fuller export the UI tests and the design gate open.
+#[test]
+fn the_test_support_google_export_reads_cleanly() {
+    let bytes = crate::testing::google_sheets_export(&[&["Name", "Amount"], &["Riyadh", "1200"]]);
+    let (wb, report) = read_xlsx(&bytes).unwrap();
+    assert!(report.warnings.is_empty(), "{:?}", report.warnings);
+    assert_eq!(wb.sheets.len(), 1);
 }

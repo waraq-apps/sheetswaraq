@@ -279,6 +279,26 @@ fn design_gate_screens() {
                 h.state_mut().ask_advisor(if arabic { "ماذا أستطيع أن أفعل؟" } else { "What can I do?" });
                 h.run_steps(8);
                 shot(&mut h, &format!("grid-advisor-{tag}"));
+                h.state_mut().toggle_advisor();
+                h.run_steps(4);
+                // A workbook exported from Google Sheets, opened: no message box and no info bar
+                // (Google's own custom data is left out silently, as Excel does).
+                let google = dir.join(if arabic { "من جداول Google.xlsx" } else { "From Google Sheets.xlsx" });
+                let rows: &[&[&str]] = if arabic {
+                    &[&["المدينة", "المبلغ"], &["الرياض", "1200"], &["جدة", "450"], &["الدمام", "3100"]]
+                } else {
+                    &[&["City", "Amount"], &["Riyadh", "1200"], &["Jeddah", "450"], &["Dammam", "3100"]]
+                };
+                std::fs::write(&google, sheetswaraq_xlsx::testing::google_sheets_export(rows)).unwrap();
+                h.state_mut().open_path(&google.to_string_lossy());
+                h.run_steps(10);
+                println!(
+                    "GOOGLE FILE {tag}: message={:?} notice={:?}",
+                    h.state().message,
+                    h.state().notice.as_ref().map(|n| n.text.clone())
+                );
+                assert!(h.state().message.is_none() && h.state().notice.is_none(), "a Google Sheets export opens quietly");
+                shot(&mut h, &format!("google-sheets-file-{tag}"));
             }
         }
     }

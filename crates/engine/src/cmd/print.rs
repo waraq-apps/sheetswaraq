@@ -226,7 +226,7 @@ fn build_pdf(s: &mut Session, p: &Json, cmd: &str) -> Result<(Vec<u8>, usize)> {
     let path = d.path.clone().unwrap_or_default();
     let pdf = render_pdf(&d.wb, &lays, &d.display_title(), &path)?;
     if pdf.missing_arabic_font {
-        s.ui_requests.push(crate::UiRequest::Message(MISSING_ARABIC_FONT.into()));
+        s.ui_requests.push(crate::UiRequest::Notice(MISSING_ARABIC_FONT.into()));
     }
     Ok((pdf.bytes, pdf.pages))
 }
