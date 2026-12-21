@@ -453,7 +453,7 @@ fn paint_panes(input: PanesInput<'_>, cf: &mut CfCache) -> Vec<PaneQuad> {
         quads.push((fr_rows, fr_cols, Rect::from_min_max(geo.cells.min, split)));
     }
     // Flash Fill's suggestion cells hold back the overflow of their neighbours' text.
-    let occupied: Vec<CellRef> = app
+    let occupied: Vec<super::CellRef> = app
         .editor
         .as_ref()
         .filter(|ed| ed.sheet == si)
