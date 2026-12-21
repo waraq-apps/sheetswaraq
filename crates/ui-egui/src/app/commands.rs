@@ -5,6 +5,21 @@ use super::{
 
 impl SheetApp {
     /// Runs an engine command (or a UI command) and handles UI requests it makes.
+    /// Flash Fill beside `at` (Ctrl+E, Data › Flash Fill, Enter on its live suggestion), then its
+    /// options button beside the filled cells.
+    pub(crate) fn flash_fill_at(&mut self, at: sheetswaraq_engine::core::CellRef) -> Result<(), String> {
+        let r = self.run("edit.flashFill", json!({"range": at.a1()}))?;
+        let cells: Vec<_> = r["cells"].as_array().into_iter().flatten().filter_map(|c| c.as_str().and_then(sheetswaraq_engine::core::CellRef::parse)).collect();
+        self.grid.flash_tag = self.session.active().map(|d| crate::grid::FlashTag {
+            cells,
+            uid: d.uid,
+            sheet: d.wb.active_sheet(),
+            revision: d.revision,
+            undo_len: d.undo.len(),
+        });
+        Ok(())
+    }
+
     pub fn run(&mut self, id: &str, params: Json) -> Result<Json, String> {
         // A save while the licence has ended is this workbook's one last save.
         let last_save = if self.locked && matches!(id, "file.save" | "file.saveAs") { self.session.active().map(|d| d.uid) } else { None };
@@ -223,6 +238,15 @@ impl SheetApp {
         {
             return self.auto_sum_in_editor(params);
         }
+        // Flash Fill from a key, the ribbon or a menu fills beside the active cell and offers its
+        // options button; programmatic callers of `run` get the filled cells back.
+        if matches!(id, "edit.flashFill" | "data.flashFill") && params.get("range").is_none() {
+            let at = self.session.active().map(|d| d.selection.active).unwrap_or_default();
+            if let Err(e) = self.flash_fill_at(at) {
+                self.alert(e);
+            }
+            return;
+        }
         // Recommended Charts with no chart type named (ribbon button, keytip, command search) asks
         // which chart to insert; programmatic callers of `run` still get the first recommendation.
         if id == "insert.recommendedCharts" && params.get("type").is_none() {
@@ -241,11 +265,16 @@ impl SheetApp {
         if matches!(id, "file.save" | "file.saveAs") && self.hold_save(SaveRequest::Command { id: id.into(), params: params.clone() }) {
             return;
         }
+        let repeat = repeatable(id).then(|| (id.to_string(), params.clone()));
         match self.run(id, params) {
             // A refused cell draft already shows its own message (with the rule's title).
             Err(e) if self.message.as_ref().is_some_and(|(_, m)| *m == e) => {}
             Err(e) => self.alert(e),
-            Ok(_) => {}
+            Ok(_) => {
+                if repeat.is_some() {
+                    self.grid.last_repeatable = repeat;
+                }
+            }
         }
     }
 
@@ -647,4 +676,14 @@ impl SheetApp {
             Ok(json!({"settings": agents.settings(), "status": agents.status(), "allowed": agents.allowed(), "mcpFlag": agents.mcp_flag()}))
         }
     }
+}
+
+/// Commands F4 repeats on the selection, as Excel's Repeat does: formatting, inserting and
+/// deleting cells, rows and columns, fills and clears. Sheets, files and dialogs are not repeated.
+pub(crate) fn repeatable(id: &str) -> bool {
+    (id.starts_with("home.") && !matches!(id, "home.insertSheet" | "home.deleteSheet"))
+        || matches!(
+            id,
+            "edit.fillDown" | "edit.fillRight" | "edit.fillUp" | "edit.fillLeft" | "edit.clearContents" | "edit.clearFormats" | "edit.clearAll" | "data.group" | "data.ungroup"
+        )
 }

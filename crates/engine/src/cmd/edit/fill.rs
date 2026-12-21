@@ -92,14 +92,15 @@ pub(super) fn fill_series(s: &mut Session, p: &Json) -> Result<Json> {
 pub(super) fn flash_fill(s: &mut Session, p: &Json) -> Result<Json> {
     let sheet = target_sheet(s, p)?;
     let r = target_range(s, p)?;
-    let n = edit(s, |cx| {
+    let cells = edit(s, |cx| {
         cx.entry = true;
         crate::fill::flash_fill(cx, sheet, r.start)
     })?;
+    let n = cells.len();
     if n == 0 {
         return Err(EngineError::Other(
             "We looked at all the data next to your selection and didn't see a pattern for filling in values for you.".into(),
         ));
     }
-    Ok(json!({"filled": n}))
+    Ok(json!({"filled": n, "cells": cells.iter().map(|c| c.a1()).collect::<Vec<_>>()}))
 }

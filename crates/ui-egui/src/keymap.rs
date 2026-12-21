@@ -43,6 +43,16 @@ pub enum Shortcut {
     PythonMode,
     /// Excel for Mac Control+Q: Quick Analysis (Windows Ctrl+Q is in `ribbon::shortcut`).
     QuickAnalysis,
+    /// F4 (Command+Y in Excel for Mac): repeat the last action on the selection.
+    Repeat,
+    /// Shift+F4: find the next match of the last search.
+    FindNext,
+    /// Shift+Backspace: select only the active cell.
+    CollapseSelection,
+    /// Ctrl+Backspace: scroll the active cell into view.
+    ShowActive,
+    /// Ctrl+Tab / Ctrl+F6 (Shift: back): the next workbook window.
+    NextWindow(i32),
 }
 
 fn run(id: &'static str) -> Shortcut {
@@ -181,6 +191,19 @@ fn lookup_control_shortcuts(ctx: LookupContext) -> Option<Shortcut> {
         // Windows Ctrl+; is in `ribbon::shortcut`; Excel for Mac uses Control+; and Command+;.
         Semicolon if mac && ctrl => Shortcut::Date,
         Semicolon if mac && cmd && !s => Shortcut::Time,
+        // Ctrl+\ / Ctrl+Shift+|: row / column differences.
+        Backslash if ctrl && !s => Shortcut::Run("edit.goToSpecial", json!({"kind": "rowDifferences"})),
+        Backslash if ctrl && s => Shortcut::Run("edit.goToSpecial", json!({"kind": "columnDifferences"})),
+        // Ctrl+Shift+O: cells with notes. Ctrl+8: show or hide the outline symbols.
+        O if ctrl && s && !mac => Shortcut::Run("edit.goToSpecial", json!({"kind": "notes"})),
+        Num8 if ctrl && !s && !mac => run("view.showOutlineSymbols"),
+        // Ctrl+Backspace shows the active cell; Shift+Backspace keeps only it selected.
+        Backspace if cmd && !s => Shortcut::ShowActive,
+        Backspace if plain && s => Shortcut::CollapseSelection,
+        // Ctrl+Tab / Ctrl+F6: next window; with Shift the previous one.
+        Tab | F6 if ctrl && !mac => Shortcut::NextWindow(if s { -1 } else { 1 }),
+        // Command+Y in Excel for Mac repeats the last action (Windows Ctrl+Y is Redo).
+        Y if mac && cmd && !s => Shortcut::Repeat,
         // Control+Q only: Command+Q is the native Quit item.
         Q if mac && ctrl && !m.command && !s => Shortcut::QuickAnalysis,
         _ => return None,
@@ -222,7 +245,7 @@ fn lookup_platform_letters(ctx: LookupContext) -> Option<Shortcut> {
         L if cmd => run("insert.table"),
         E if cmd && mac && !s => run("home.alignCenter"),
         E if ctrl && mac && !s => run("edit.flashFill"),
-        F if cmd && s && !mac => Shortcut::Dialog("formatCells", json!({"tab": "Font"})),
+        F | P if cmd && s && !mac => Shortcut::Dialog("formatCells", json!({"tab": "Font"})),
         G if cmd && s && !mac => Shortcut::Dialog("statistics", json!({})),
         H if cmd && s && mac => Shortcut::Dialog("find", json!({"replace": true})),
         R if cmd && s && mac => Shortcut::Dialog("sort", json!({})),
@@ -264,6 +287,8 @@ fn lookup_control_alt_shortcuts(ctx: LookupContext) -> Option<Shortcut> {
     Some(match k {
         // Ctrl+Alt / Cmd+Option combinations.
         V if ctrl_alt || (mac && m.ctrl && m.command) => Shortcut::Dialog("pasteSpecial", json!({})),
+        // Ctrl+Alt+L: reapply the filter and sort.
+        L if ctrl_alt && !mac && !s => run("data.reapply"),
         Equals | Plus if ctrl_alt => Shortcut::Zoom(10),
         Minus if ctrl_alt && !mac => Shortcut::Zoom(-10),
         F9 if ctrl_alt => run("formulas.calculateNow"),
@@ -299,6 +324,12 @@ fn lookup_alt_shortcuts(ctx: LookupContext) -> Option<Shortcut> {
         F1 if alt && s => run("home.insertSheet"),
         F1 if alt => run("insert.chart"),
         F10 if alt && s => Shortcut::Dialog("errorChecking", json!({})),
+        // Alt+; selects the visible cells only.
+        Semicolon if alt && !s && !mac => Shortcut::Run("edit.goToSpecial", json!({"kind": "visible"})),
+        // Alt+F2 Save As, Alt+Shift+F2 Save; Alt+F11 the macro editor.
+        F2 if alt && s && !mac => run("file.save"),
+        F2 if alt && !mac => run("file.saveAs"),
+        F11 if alt && !s => Shortcut::Dialog("macroEditor", json!({})),
         _ => return None,
     })
 }
@@ -320,6 +351,14 @@ fn lookup_function_shortcuts(ctx: LookupContext) -> Option<Shortcut> {
         F3 if plain && s => Shortcut::Dialog("insertFunction", json!({})),
         F3 if plain => Shortcut::Dialog("pasteName", json!({"shortcut": true})),
         F4 if cmd && !s => run("file.close"),
+        F4 if plain && s => Shortcut::FindNext,
+        F4 if plain && !mac => Shortcut::Repeat,
+        // Ctrl+F2: the Print page with its preview.
+        F2 if cmd && !s && !mac => run("file.print"),
+        // F11: a chart of the selection. Ctrl+F12 Open, Shift+F12 Save.
+        F11 if plain && !s => run("insert.chart"),
+        F12 if cmd && !s => run("file.open"),
+        F12 if plain && s => run("file.save"),
         F5 if plain && s => Shortcut::Dialog("find", json!({})),
         F5 if plain => Shortcut::Dialog("goTo", json!({})),
         F7 if plain && !s => Shortcut::Dialog("spelling", json!({})),
@@ -401,6 +440,39 @@ pub(crate) fn dispatch(app: &mut SheetApp, ctx: &egui::Context, key: Key, physic
             } else if sh.has_filter_button(active) {
                 let at = geo.mirror_pos(crate::grid::filter_button_rect(geo, sh, active).center());
                 app.grid.filter_menu = Some((active.col, active.row, at));
+            } else {
+                // Pick From Drop-down List: the column's own entries.
+                app.grid.list_picker = Some(active);
+            }
+        }
+        Shortcut::Repeat => {
+            if let Some((id, params)) = app.grid.last_repeatable.clone() {
+                app.run_or_alert(&id, params);
+                app.grid.ensure_visible = true;
+            }
+        }
+        Shortcut::FindNext => match app.grid.last_find.clone() {
+            Some(base) => {
+                if let Err(e) = app.run("edit.find", base) {
+                    app.alert(e);
+                }
+                app.grid.ensure_visible = true;
+            }
+            None => app.open_dialog("find", json!({})),
+        },
+        Shortcut::CollapseSelection => {
+            let _ = app.session.run("selection.set", json!({"cell": active.a1()}));
+            app.grid.ensure_visible = true;
+        }
+        Shortcut::ShowActive => app.grid.ensure_visible = true,
+        Shortcut::NextWindow(step) => {
+            let list = app.run("window.list", json!({})).unwrap_or_default();
+            let windows: Vec<&Json> = list.as_array().into_iter().flatten().filter(|w| w["hidden"].as_bool() != Some(true)).collect();
+            if windows.len() > 1
+                && let Some(at) = windows.iter().position(|w| w["active"].as_bool() == Some(true))
+            {
+                let next = windows[(at as i64 + i64::from(step)).rem_euclid(windows.len() as i64) as usize];
+                app.run_or_alert("window.activate", json!({"window": next["window"]}));
             }
         }
         Shortcut::Zoom(step) => {

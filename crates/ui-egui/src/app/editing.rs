@@ -88,6 +88,8 @@ impl SheetApp {
             ed.set_list_source(sheetswaraq_engine::cmd::data::list_search_source(&d.wb, d.wb.active_sheet(), at, dv, budget), replace);
         } else if replace && self.ui.autocomplete && !ed.is_formula() {
             ed.completion = editor::column_completion(sh, at, &ed.text);
+            // The first key typed opens the edit with it: Flash Fill may already see a pattern.
+            ed.update_flash(&d.wb);
         }
         // Typing over an open dropdown list hands over to the searched list the edit shows; the
         // entries it read (and the workbook version they pin) go with it.
@@ -231,8 +233,14 @@ impl SheetApp {
         } else {
             self.session.run("cell.set", json!({"cell": ed.cell.a1(), "input": text, "array": array}))
         };
+        // Enter (not Tab, Ctrl+Enter or an array) on a live Flash Fill suggestion fills the rest.
+        let flash = r.is_ok() && ed.flash.is_some() && dr == 1 && dc == 0 && !array && !fill_selection;
         match r {
             Ok(_) => {
+                if flash {
+                    // The suggestion was worked out from this text: a pattern lost since is no message.
+                    let _ = self.flash_fill_at(ed.cell);
+                }
                 if dr != 0 || dc != 0 {
                     self.move_after_enter(dr, dc);
                 }

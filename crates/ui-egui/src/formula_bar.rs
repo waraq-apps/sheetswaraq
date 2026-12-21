@@ -623,6 +623,14 @@ pub fn editor_widget(app: &mut SheetApp, ui: &mut egui::Ui, id: egui::Id, font: 
         {
             ed.completion = crate::editor::column_completion(sh, ed.cell, &ed.text);
         }
+        // Flash Fill's live suggestion: with an example already above, typing the next one
+        // previews the rest of the column (AutoComplete's own completion goes first).
+        ed.flash = None;
+        if app.ui.autocomplete
+            && let Some(d) = app.session.active()
+        {
+            ed.update_flash(&d.wb);
+        }
         ed.point = None;
         ed.point_anchor = None;
         // Typing ends the pointing: the next arrow starts again from the edited cell, as in Excel.
@@ -755,6 +763,10 @@ fn editor_confirm_keys(ui: &mut egui::Ui, ed: &mut crate::editor::EditState) -> 
         false
     } else if ed.completion.is_some() {
         ed.completion = None;
+        false
+    } else if ed.flash.is_some() {
+        ed.flash = None;
+        ed.flash_dismissed = true;
         false
     } else {
         true

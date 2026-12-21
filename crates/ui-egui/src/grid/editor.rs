@@ -73,6 +73,20 @@ pub(super) fn in_cell_editor(app: &mut SheetApp, ui: &mut egui::Ui, geo: &Geo, s
     let on_screen = cell_visible && erect.intersect(screen_quadrant).is_positive() && !geo.hidden_under_frozen(sh, cell);
     let clip = if on_screen { ui.clip_rect().intersect(screen_quadrant) } else { Rect::NOTHING };
     let painter = ui.painter().with_clip_rect(clip);
+    // Flash Fill's live suggestion: the rest of the column in grey, as Excel shows it.
+    if let Some(flash) = app.editor.as_ref().and_then(|ed| ed.flash.as_ref()) {
+        let grey = Tokens::get(ui.ctx()).text_dim;
+        let sheet_clip = ui.painter().with_clip_rect(ui.clip_rect().intersect(geo.mirror_rect(geo.cells)));
+        for (c, text) in flash {
+            let r = geo.cell_rect(sh, *c);
+            if r.width() <= 0.0 || r.height() <= 0.0 || geo.hidden_under_frozen(sh, *c) {
+                continue;
+            }
+            let r = geo.mirror_rect(r);
+            let (x, align) = if sh.right_to_left { (r.right() - 3.0, egui::Align2::RIGHT_CENTER) } else { (r.left() + 3.0, egui::Align2::LEFT_CENTER) };
+            sheet_clip.text(pos2(x, r.center().y), align, text, font.clone(), grey);
+        }
+    }
     painter.rect_filled(erect, 0.0, fill);
     painter.rect_stroke(erect.expand(1.0), 0.0, Stroke::new(2.0, Tokens::get(ui.ctx()).sel_border), StrokeKind::Middle);
     let id = egui::Id::unique("sheetswaraq.cell_editor");
@@ -221,6 +235,37 @@ pub(super) fn list_search(app: &mut SheetApp, ui: &mut egui::Ui, geo: &Geo, sh: 
     }
 }
 
+/// Pick From Drop-down List (Alt+Down on a cell without a list validation): the different text
+/// entries of the cell's column, read up and down from it to the first empty cell, in sorted
+/// order, as Excel lists them. Reads at most `budget` cells.
+pub(crate) fn column_pick_list(wb: &Workbook, sh: &Sheet, c: CellRef, budget: usize) -> sheetswaraq_engine::cmd::data::ListSource {
+    let mut seen = std::collections::BTreeMap::new();
+    let mut read = 0usize;
+    let mut take = |r: u32| -> bool {
+        let at = CellRef::new(r, c.col);
+        let v = sh.value(at);
+        if v.is_empty() {
+            return false;
+        }
+        read += 1;
+        if v.is_text() {
+            let text = sheetswaraq_engine::display::cell_text(wb, sh, at);
+            seen.entry(text.to_lowercase()).or_insert(text);
+        }
+        read < budget
+    };
+    let mut r = c.row;
+    while r > 0 && take(r - 1) {
+        r -= 1;
+    }
+    let mut r = c.row;
+    while r + 1 < sheetswaraq_engine::core::MAX_ROWS && take(r + 1) {
+        r += 1;
+    }
+    let truncated = read >= budget;
+    sheetswaraq_engine::cmd::data::ListSource { items: seen.into_values().collect(), truncated }
+}
+
 /// Popup height for `n` items: every item up to `LIST_PICKER_MAX_ROWS`, then a scrollbar.
 pub(super) fn list_picker_height(n: usize, row_h: f32, gap: f32) -> f32 {
     let rows = n.clamp(1, LIST_PICKER_MAX_ROWS) as f32;
@@ -240,11 +285,9 @@ pub(super) fn list_picker(app: &mut SheetApp, ui: &mut egui::Ui, geo: &Geo, was_
     let wb = d.wb.clone();
     let si = wb.active_sheet();
     let Some(sh) = wb.sheet(si) else { return };
-    let Some(dv) = sh.validations.iter().find(|x| x.ranges.iter().any(|r| r.contains(c))) else {
-        app.grid.list_picker = None;
-        app.grid.list_picker_items = None;
-        return;
-    };
+    // A cell with a list validation drops its list; any other cell Pick From Drop-down List's:
+    // the text already typed in its column.
+    let dv = sh.validations.iter().find(|x| x.ranges.iter().any(|r| r.contains(c)));
     // Read the list once while it stays open on the same cell of the same workbook version, and
     // within the search budget, so a list over a huge column can't stall every frame.
     // Taken out while the popup draws (a click runs a command on `app`), put back below.
@@ -252,10 +295,17 @@ pub(super) fn list_picker(app: &mut SheetApp, ui: &mut egui::Ui, geo: &Geo, was_
         Some(l) if Arc::ptr_eq(&l.wb, &wb) && l.sheet == si && l.cell == c => l,
         _ => {
             let budget = sheetswaraq_engine::cmd::data::LIST_SOURCE_BUDGET;
-            let source = sheetswaraq_engine::cmd::data::list_search_source(&wb, si, c, dv, budget);
+            let source = match dv {
+                Some(dv) => sheetswaraq_engine::cmd::data::list_search_source(&wb, si, c, dv, budget),
+                None => column_pick_list(&wb, sh, c, budget),
+            };
             super::ListPickerItems { wb: wb.clone(), sheet: si, cell: c, source }
         }
     };
+    if list.source.items.is_empty() {
+        app.grid.list_picker = None;
+        return;
+    }
     let (items, truncated) = (&list.source.items, list.source.truncated);
     let r = geo.cell_rect(sh, c);
     // Fit the popup to its rows (up to LIST_PICKER_MAX_ROWS); without a minimum the scroll area collapses to its 64 px default.

@@ -212,6 +212,17 @@ pub enum Drag {
     },
 }
 
+/// The cells Flash Fill just filled, which its options button can undo, accept or select. It only
+/// applies while nothing else changed the workbook (`revision`, `undo_len`).
+#[derive(Clone, Debug, PartialEq)]
+pub struct FlashTag {
+    pub cells: Vec<CellRef>,
+    pub uid: u64,
+    pub sheet: usize,
+    pub revision: u64,
+    pub undo_len: usize,
+}
+
 /// The fill a left-drag of the handle just made, which the Auto Fill Options button can redo
 /// another way. It only applies while nothing else changed the workbook (`revision`) and the
 /// filled cells are still selected.
@@ -351,6 +362,12 @@ pub struct GridState {
     pub fill_menu_trends: Option<FillTrendsCache>,
     /// After a left-drag of the fill handle: the Auto Fill Options button beside the filled cells.
     pub fill_tag: Option<FillTag>,
+    /// After Flash Fill: its options button beside the filled cells.
+    pub flash_tag: Option<FlashTag>,
+    /// F4 / Command+Y: the last formatting, insert, delete or fill command and its parameters.
+    pub last_repeatable: Option<(String, serde_json::Value)>,
+    /// Shift+F4: the last Find Next search.
+    pub last_find: Option<serde_json::Value>,
     /// The right-clicked chart, picture, shape or slicer: where to open its menu, its kind and id.
     pub object_menu: Option<(Pos2, &'static str, u32)>,
     pub marching_phase: f32,

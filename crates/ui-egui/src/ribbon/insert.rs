@@ -280,6 +280,9 @@ pub(super) const SHAPE_SECTIONS: &[(&str, &[(&str, &str)])] = &[
 
 /// An Insert › chart menu as Excel has it: sections of thumbnails, each the real chart drawn by the
 /// renderer from a sample sheet, then More Charts…, which opens Insert Chart.
+/// The chart galleries' picture side (the gallery holds itself to its cards' width).
+const THUMB_SIDE: f32 = 56.0;
+
 fn chart_gallery(app: &mut SheetApp, ui: &mut Ui, name: &str, sections: crate::chart_thumbs::Sections) {
     use waraq_ui::menu::{GalleryEntry, GallerySection, MenuGallery};
     use waraq_ui::primitives::ContentPainterCx;
@@ -311,7 +314,7 @@ fn chart_gallery(app: &mut SheetApp, ui: &mut Ui, name: &str, sections: crate::c
     let columns = sections.iter().map(|(_, types)| types.len()).max().unwrap_or(1).clamp(1, 4);
     let out = MenuGallery::new(lang.tr(name).to_owned(), &parts)
         .columns(columns)
-        .thumb_side(56.0)
+        .thumb_side(THUMB_SIDE)
         .captions_as_tooltips()
         .more(lang.tr("More Charts…").to_owned())
         .show(ui);
