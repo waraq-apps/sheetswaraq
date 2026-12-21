@@ -1,7 +1,7 @@
 //! The Arabic interface shows no English words in its menus: the Share menu once listed its
 //! Save a Copy and Export items in English while the rest of the window was Arabic.
 
-use egui_kittest::kittest::Queryable as _;
+use egui_kittest::kittest::{NodeT as _, Queryable as _};
 use sheetswaraq_ui_egui::i18n::Language;
 use serde_json::json;
 
