@@ -23,7 +23,6 @@ fn harness(language: &str) -> H {
         .build_ui_state(
             |ui, app: &mut SheetApp| {
                 let ctx = ui.ctx().clone();
-                app.before_input(&ctx);
                 app.logic(&ctx);
                 app.ui(ui);
             },
@@ -31,6 +30,9 @@ fn harness(language: &str) -> H {
         );
     h.state_mut().run("app.language.set", json!({"language": language})).unwrap();
     h.state_mut().run("view.theme", json!({"mode": "dark"})).unwrap();
+    // The root values (theme mode, direction) go in between frames, as `raw_input_hook` gives them.
+    let ctx = h.ctx.clone();
+    h.state_mut().before_input(&ctx);
     h.run_steps(12);
     h
 }
@@ -91,7 +93,7 @@ fn menu_texts(h: &H, inside: egui::Pos2) -> Vec<(String, f64)> {
             continue;
         }
         for section in &t.galley.job.sections {
-            let text = &t.galley.job.text[section.byte_range.clone()];
+            let text = &t.galley.job.text[section.byte_range.start.0..section.byte_range.end.0];
             if text.trim().is_empty() {
                 continue;
             }
