@@ -267,6 +267,9 @@ pub enum Icon {
     /// Pictures › Place over Cells.
     PlaceOverCells,
     // waraq-icons v1.6.0: the menu items' own drawings.
+    Export,
+    ExportCsv,
+    ExportHtml,
     PasteValues,
     PasteFormulas,
     PasteFormatting,
@@ -534,6 +537,9 @@ pub fn shared_id(icon: Icon) -> &'static str {
         Icon::ClearValidation => "clear_validation",
         Icon::PlaceInCell => "place_in_cell",
         Icon::PlaceOverCells => "place_over_cells",
+        Icon::Export => "export",
+        Icon::ExportCsv => "export_csv",
+        Icon::ExportHtml => "export_html",
         Icon::PasteValues => "paste_values",
         Icon::PasteFormulas => "paste_formulas",
         Icon::PasteFormatting => "paste_formatting",

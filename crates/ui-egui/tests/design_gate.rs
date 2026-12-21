@@ -101,6 +101,7 @@ const MENUS: &[(&str, &str, &str)] = &[
     ("menu-insert-symbol", "Insert", "Symbol"),
     ("menu-page-layout-themes", "Page Layout", "Themes"),
     ("menu-page-layout-margins", "Page Layout", "Margins"),
+    ("menu-page-layout-orientation", "Page Layout", "Page Layout|Orientation"),
     ("menu-page-layout-size", "Page Layout", "Size"),
     ("menu-page-layout-print-area", "Page Layout", "Print Area"),
     ("menu-page-layout-breaks", "Page Layout", "Breaks"),
@@ -250,7 +251,6 @@ fn design_gate_screens() {
                 // row height and column width.
                 for (shot_name, dialog, params) in [
                     ("dialog-page-setup-margins", "pageSetup", json!({"tab": "Margins"})),
-                    ("dialog-page-setup-page", "pageSetup", json!({"tab": "Page"})),
                     ("dialog-format-cells-alignment", "formatCells", json!({"tab": "Alignment"})),
                     ("dialog-format-cells-font", "formatCells", json!({"tab": "Font"})),
                     ("dialog-row-height", "rowHeight", json!({})),

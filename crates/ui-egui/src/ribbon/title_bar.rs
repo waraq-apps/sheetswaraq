@@ -136,14 +136,20 @@ pub fn title_bar(app: &mut SheetApp, ui: &mut Ui) {
                     app.open_dialog("commandSearch", json!({}));
                 }
                 let share = small_button(ui, Icon::Share, "Share", "Share: export or save a copy", true);
+                // Each item with its icon, its text from the reading edge (rule M7).
                 egui::Popup::menu(&share).show(|ui| {
-                    if ui.button(crate::i18n::current(ui.ctx()).tr("Export as PDF…")).clicked() {
+                    ui.spacing_mut().item_spacing.y = 0.0;
+                    if crate::grid::menus::menu_row(ui, Some(Icon::Export), "Export as PDF…").clicked() {
+                        ui.close();
                         app.run_or_alert("file.exportPdf", json!({}));
                     }
-                    for (label, fmt) in
-                        [("Save a Copy as Workbook (.xlsx)…", "xlsx"), ("Export as CSV…", "csv"), ("Export as Web Page (.html)…", "html")]
-                    {
-                        if ui.button(crate::i18n::current(ui.ctx()).tr(label)).clicked() {
+                    for (icon, label, fmt) in [
+                        (Icon::Save, "Save a Copy as Workbook (.xlsx)…", "xlsx"),
+                        (Icon::ExportCsv, "Export as CSV…", "csv"),
+                        (Icon::ExportHtml, "Export as Web Page (.html)…", "html"),
+                    ] {
+                        if crate::grid::menus::menu_row(ui, Some(icon), label).clicked() {
+                            ui.close();
                             app.open_dialog("saveCopy", json!({"format": fmt}));
                         }
                     }
