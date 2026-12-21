@@ -96,7 +96,7 @@ pub fn specs() -> Vec<CommandSpec> {
             "Page Setup…",
             ["Page Layout", "Page Setup"],
             None,
-            "{sheet?, orientation?: portrait|landscape, paper?: Letter|Legal|A0|A1|A2|A4|A3|A5|A6|Tabloid|Executive|Ledger|B4|B5|B6|B4 (ISO)|B5 (ISO)|B6 (ISO)|Japanese Postcard|Japanese Double Postcard|Japanese Envelope #3|Japanese Envelope #4|Japanese Envelope Kaku #2|Japanese Envelope Kaku #3|Statement|Envelope #10|Envelope DL (B4/B5/B6 are the JIS sizes), margins?: {left,right,top,bottom,header,footer} (inches; also accepted as top-level keys), scale?: 10..400, fitWidth?, fitHeight? (pages; 0 = automatic), fitToPage?: bool, centerH?, centerV?, gridlines?, headings?, header?: \"&L&A&RPage &P of &N\", footer?, printArea?: \"A1:F50\" (\"\" clears), titleRows?: \"1:2\", titleCols?: \"A:A\", rowBreaks?: [46, 91], colBreaks?: [\"K\"], pageOrder?: downThenOver|overThenDown, excluded?: bool (left out when the whole workbook prints, unless every visible sheet is)} → the sheet's print settings",
+            "{sheet?, orientation?: portrait|landscape, paper?: Letter|Legal|A0|A1|A2|A4|A3|A5|A6|Tabloid|Executive|Ledger|B4|B5|B6|B4 (ISO)|B5 (ISO)|B6 (ISO)|Japanese Postcard|Japanese Double Postcard|Japanese Envelope #3|Japanese Envelope #4|Japanese Envelope Kaku #2|Japanese Envelope Kaku #3|Statement|Envelope #10|Envelope DL (B4/B5/B6 are the JIS sizes), margins?: {left,right,top,bottom,header,footer} (inches; also accepted as top-level keys), scale?: 10..400, fitWidth?, fitHeight? (pages; 0 = automatic), fitToPage?: bool, firstPageNumber?: 1.. (\"\" or \"auto\" = Automatic), printQuality?: dpi (\"\" or 0 = the printer's), centerH?, centerV?, gridlines?, headings?, header?: \"&L&A&RPage &P of &N\", footer?, printArea?: \"A1:F50\" (\"\" clears), titleRows?: \"1:2\", titleCols?: \"A:A\", rowBreaks?: [46, 91], colBreaks?: [\"K\"], pageOrder?: downThenOver|overThenDown, excluded?: bool (left out when the whole workbook prints, unless every visible sheet is)} → the sheet's print settings",
             has_doc,
             page_setup
         ),
@@ -143,6 +143,10 @@ fn render_pdf_with_image_budget(wb: &Workbook, layouts: &[SheetLayout], file: &s
         let mut cf = crate::cf::CfCache::new();
         let k = lay.k();
         let (aw, ah) = lay.avail();
+        // Page Setup's First page number restarts the count at this sheet; Automatic carries on.
+        if let Some(n) = lay.settings.first_page_number {
+            page_no = (n as usize).saturating_sub(1);
+        }
         for (pi, (ri, ci)) in lay.pages.iter().enumerate() {
             page_no += 1;
             let (Some(rband), Some(cband)) = (lay.row_bands.get(*ri).copied(), lay.col_bands.get(*ci).copied()) else { continue };
@@ -388,6 +392,24 @@ fn page_setup(s: &mut Session, p: &Json) -> Result<Json> {
     let fit_w = p.get("fitWidth").map(|v| v.as_u64().unwrap_or(0).min(32767) as u16);
     let fit_h = p.get("fitHeight").map(|v| v.as_u64().unwrap_or(0).min(32767) as u16);
     let fit_page = bool_param(p, "fitToPage");
+    // Some(None) clears to Automatic / the printer's quality; None leaves the setting alone.
+    let optional_number = |key: &str, max: u64| -> Result<Option<Option<u32>>> {
+        match p.get(key) {
+            None => Ok(None),
+            Some(Json::Null) => Ok(Some(None)),
+            Some(Json::String(t)) if t.trim().is_empty() || t.trim().eq_ignore_ascii_case("auto") => Ok(Some(None)),
+            Some(v) => {
+                let n = v.as_u64().or_else(|| v.as_f64().filter(|f| f.fract() == 0.0 && *f >= 0.0).map(|f| f as u64)).or_else(|| v.as_str().and_then(|t| t.trim().parse().ok()));
+                match n {
+                    Some(0) if key == "printQuality" => Ok(Some(None)),
+                    Some(n) if (1..=max).contains(&n) => Ok(Some(Some(n as u32))),
+                    _ => Err(bad(CMD, format!("`{key}` must be a whole number from 1 to {max}"))),
+                }
+            }
+        }
+    };
+    let first_page_number = optional_number("firstPageNumber", 32767)?;
+    let print_quality = optional_number("printQuality", 4800)?;
     let header = str_param(p, "header").map(|t| t.chars().take(255).collect::<String>());
     let footer = str_param(p, "footer").map(|t| t.chars().take(255).collect::<String>());
     let flags = [("centerH", 0usize), ("centerV", 1), ("gridlines", 2), ("headings", 3), ("excluded", 4)].map(|(k, i)| (i, bool_param(p, k)));
@@ -451,6 +473,12 @@ fn page_setup(s: &mut Session, p: &Json) -> Result<Json> {
         }
         if let Some(o) = page_order {
             pr.page_order = o;
+        }
+        if let Some(n) = first_page_number {
+            pr.first_page_number = n;
+        }
+        if let Some(q) = print_quality {
+            pr.print_quality = q;
         }
         Ok(())
     })?;

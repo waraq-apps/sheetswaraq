@@ -393,6 +393,11 @@ pub(super) fn menu_icon(label: &str) -> Option<crate::icons::Icon> {
         "Scenario Manager…" => Icon::ScenarioManager,
         "Data Table…" => Icon::DataTableWhatif,
         "From Text/CSV…" => Icon::FromTextCsv,
+        // Find & Select's kinds of cell.
+        "Formulas" => Icon::Fx,
+        "Notes" => Icon::Note,
+        "Conditional Formatting" => Icon::CondFormat,
+        "Data Validation" => Icon::Validation,
         _ => return None,
     })
 }

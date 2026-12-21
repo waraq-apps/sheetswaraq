@@ -54,6 +54,9 @@ fn harness(s: Session, scale: f32) -> Harness {
         .build_ui_state(
             |ui, app: &mut SheetApp| {
                 let ctx = ui.ctx().clone();
+                // The root values the desktop app gives the shared components each frame (theme mode, direction):
+                // without them they draw light and left to right in every shot.
+                app.before_input(&ctx);
                 app.logic(&ctx);
                 app.ui(ui);
             },
@@ -250,7 +253,9 @@ fn design_gate_screens() {
                 // The dialogs with number fields (rule D5): margins, indent and orientation, font size,
                 // row height and column width.
                 for (shot_name, dialog, params) in [
+                    ("dialog-page-setup-page", "pageSetup", json!({"tab": "Page"})),
                     ("dialog-page-setup-margins", "pageSetup", json!({"tab": "Margins"})),
+                    ("dialog-page-setup-sheet", "pageSetup", json!({"tab": "Sheet"})),
                     ("dialog-format-cells-alignment", "formatCells", json!({"tab": "Alignment"})),
                     ("dialog-format-cells-font", "formatCells", json!({"tab": "Font"})),
                     ("dialog-row-height", "rowHeight", json!({})),

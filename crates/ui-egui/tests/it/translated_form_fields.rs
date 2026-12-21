@@ -15,7 +15,7 @@ fn form_fields_are_translated() {
     for (dialog, labels) in [("pageSetup", ["Left margin (in):", "Footer (in):"]), ("insertPaste", ["Shift cells right", "Shift cells down"])] {
         let mut h = harness();
         h.state_mut().run("app.language.set", json!({"language": "pt"})).unwrap();
-        h.state_mut().open_dialog(dialog, json!({}));
+        h.state_mut().open_dialog(dialog, json!({"tab": "Margins"}));
         h.run_steps(3);
         for english in labels {
             let translated = Language::PtBr.tr(english);
@@ -47,7 +47,7 @@ fn page_setup_number_boxes_stand_in_one_column() {
     for language in ["en", "ar"] {
         let mut h = harness();
         h.state_mut().run("app.language.set", json!({"language": language})).unwrap();
-        h.state_mut().open_dialog("pageSetup", json!({}));
+        h.state_mut().open_dialog("pageSetup", json!({"tab": "Margins"}));
         h.run_steps(3);
         let boxes: Vec<_> = h.get_all_by_role(egui::accesskit::Role::SpinButton).map(|n| n.rect()).collect();
         assert!(boxes.len() >= 6, "{language}: {} margin boxes", boxes.len());

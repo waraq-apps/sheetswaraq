@@ -1683,3 +1683,17 @@ fn printed_cells_are_formatted_once_with_the_same_text() {
         assert!(contains(&pdf, &format!("({shown}) Tj")), "{code} prints as {shown}");
     }
 }
+
+#[test]
+fn page_setup_sets_and_clears_first_page_number_and_print_quality() {
+    let mut s = s();
+    let r = s.execute("pageLayout.pageSetup", json!({"firstPageNumber": 5, "printQuality": 600})).unwrap();
+    assert_eq!((r["first_page_number"].as_u64(), r["print_quality"].as_u64()), (Some(5), Some(600)));
+    // A form sends text; untouched keys leave the settings as they are.
+    let r = s.execute("pageLayout.pageSetup", json!({"firstPageNumber": "7"})).unwrap();
+    assert_eq!((r["first_page_number"].as_u64(), r["print_quality"].as_u64()), (Some(7), Some(600)));
+    let r = s.execute("pageLayout.pageSetup", json!({"firstPageNumber": "", "printQuality": ""})).unwrap();
+    assert!(r.get("first_page_number").is_none() && r.get("print_quality").is_none(), "{r}");
+    assert!(s.execute("pageLayout.pageSetup", json!({"firstPageNumber": "x"})).is_err());
+    assert!(s.execute("pageLayout.pageSetup", json!({"printQuality": 9000})).is_err());
+}

@@ -1,6 +1,6 @@
 //! Original border diagrams, painted with the same strokes as worksheet cells.
 
-use egui::{Align2, Color32, Painter, Rect, Response, Sense, Stroke, StrokeKind, Ui, pos2, vec2};
+use egui::{Color32, Painter, Rect, Response, Sense, Stroke, StrokeKind, Ui, pos2, vec2};
 use sheetswaraq_engine::model::{BorderStyle, Borders, Theme};
 
 use crate::grid::paint_border;
@@ -19,13 +19,10 @@ pub(crate) fn menu_row(ui: &mut Ui, label: &str, paint: impl FnOnce(&Painter, Re
     }
     let rtl = crate::rtl::on(ui.ctx());
     let y = response.rect.center().y;
-    let (icon_x, text_x, align) = if rtl {
-        (response.rect.right() - 16.0, response.rect.right() - 36.0, Align2::RIGHT_CENTER)
-    } else {
-        (response.rect.left() + 16.0, response.rect.left() + 36.0, Align2::LEFT_CENTER)
-    };
+    let (icon_x, text_x) = if rtl { (response.rect.right() - 16.0, response.rect.right() - 36.0) } else { (response.rect.left() + 16.0, response.rect.left() + 36.0) };
     paint(ui.painter(), Rect::from_center_size(pos2(icon_x, y), vec2(16.0, 16.0)));
-    ui.painter().text(pos2(text_x, y), align, text, theme::ui_font(12.5), t.text);
+    let galley = crate::rtl::line(ui.painter(), &text, theme::ui_font(12.5), t.text);
+    crate::rtl::paint_line(ui.painter(), text_x, y, galley, t.text);
     response
 }
 
