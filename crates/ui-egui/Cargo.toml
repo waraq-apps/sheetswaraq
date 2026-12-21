@@ -11,7 +11,7 @@ workspace = true
 [dependencies]
 # The UI runtime that hosts this egui UI (`src/framework.rs`) and the framework dialogs, from the
 # one waraq-libs revision every waraq-libs dependency uses (see the root Cargo.toml).
-waraq-ui = { git = "https://github.com/waraq-apps/waraq-libs", tag = "v1.0.14-menus" }
+waraq-ui = { git = "https://github.com/waraq-apps/waraq-libs", tag = "v1.0.15-menus" }
 waraq-behavior = { workspace = true }
 waraq-host = { workspace = true }
 waraq-keymap = { workspace = true }
