@@ -10,7 +10,9 @@ use crate::theme::{self, Tokens};
 /// `label` stays the accessibility name.
 pub(crate) fn menu_row(ui: &mut Ui, label: &str, paint: impl FnOnce(&Painter, Rect)) -> Response {
     let response = ui.add(egui::Button::new("").frame(false).min_size(vec2(254.0, 26.0)));
-    response.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, ui.is_enabled(), label));
+    // The name a screen reader says is the one on screen, in the interface's language.
+    let text = crate::i18n::current(ui.ctx()).tr(label).to_owned();
+    response.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, ui.is_enabled(), &text));
     let t = Tokens::get(ui.ctx());
     if response.hovered() {
         ui.painter().rect_filled(response.rect, 4.0, t.hover);
@@ -23,7 +25,7 @@ pub(crate) fn menu_row(ui: &mut Ui, label: &str, paint: impl FnOnce(&Painter, Re
         (response.rect.left() + 16.0, response.rect.left() + 36.0, Align2::LEFT_CENTER)
     };
     paint(ui.painter(), Rect::from_center_size(pos2(icon_x, y), vec2(16.0, 16.0)));
-    ui.painter().text(pos2(text_x, y), align, crate::i18n::current(ui.ctx()).tr(label), theme::ui_font(12.5), t.text);
+    ui.painter().text(pos2(text_x, y), align, text, theme::ui_font(12.5), t.text);
     response
 }
 

@@ -423,6 +423,9 @@ pub(super) fn translate(text: &str) -> Option<&'static str> {
         "No workbook is open." => "Нет открытых книг.",
         "Save as type" => "Тип файла",
         "Workbook (*.xlsx)" => "Книга (*.xlsx)",
+        "This workbook has a PivotTable with a Distinct Count value field. In the .xlsx file it is stored as a plain Count plus a marker that only SheetsWaraq reads, so refreshing it in another spreadsheet app turns it into a plain count." => {
+            "В этой книге есть сводная таблица с полем значений «Число уникальных». В файле .xlsx оно сохраняется как обычное Количество вместе с меткой, которую читает только SheetsWaraq, поэтому команда Обновить в другой программе электронных таблиц превращает его в обычное количество."
+        }
         "CSV UTF-8 (Comma delimited) (*.csv)" => "CSV UTF-8 (разделитель — запятая) (*.csv)",
         "Web Page (*.html)" => "Веб-страница (*.html)",
         "PDF (*.pdf)" => "Файл PDF (*.pdf)",

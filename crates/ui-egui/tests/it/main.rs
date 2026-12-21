@@ -7,6 +7,7 @@
 mod common;
 
 mod accounting_fill;
+mod arabic_untranslated;
 mod active_row_highlight;
 mod advanced_filter;
 mod argument_names;
@@ -23,6 +24,7 @@ mod chart_data_table;
 mod chart_resize;
 mod chart_source_layering;
 mod clipboard;
+mod close_request;
 mod comments_pane;
 mod commit_after_pointing;
 mod committed_text_fields;

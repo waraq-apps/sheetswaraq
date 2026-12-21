@@ -411,6 +411,9 @@ pub(super) fn translate(text: &str) -> Option<&'static str> {
         "No workbook is open." => "Chưa mở sổ làm việc nào.",
         "Save as type" => "Lưu dưới dạng",
         "Workbook (*.xlsx)" => "Sổ làm việc (*.xlsx)",
+        "This workbook has a PivotTable with a Distinct Count value field. In the .xlsx file it is stored as a plain Count plus a marker that only SheetsWaraq reads, so refreshing it in another spreadsheet app turns it into a plain count." => {
+            "Sổ làm việc này có PivotTable với trường giá trị “Đếm riêng biệt”. Trong tệp .xlsx, trường này được lưu dưới dạng Đếm thông thường cùng một dấu hiệu mà chỉ SheetsWaraq đọc, nên Làm mới trong ứng dụng bảng tính khác sẽ biến nó thành đếm thông thường."
+        }
         "CSV UTF-8 (Comma delimited) (*.csv)" => "CSV UTF-8 (Phân cách bằng dấu phẩy) (*.csv)",
         "Web Page (*.html)" => "Trang web (*.html)",
         "PDF (*.pdf)" => "PDF (*.pdf)",

@@ -246,6 +246,26 @@ pub enum Icon {
     HighlightFields,
     /// An envelope paper size.
     Envelope,
+    /// Margins › Normal.
+    MarginsNormal,
+    /// Margins › Wide.
+    MarginsWide,
+    /// Margins › Narrow.
+    MarginsNarrow,
+    /// Margins › Custom Margins….
+    MarginsCustom,
+    /// Orientation › Portrait.
+    PagePortrait,
+    /// Orientation › Landscape.
+    PageLandscape,
+    /// Data Validation › Circle Invalid Data.
+    CircleInvalid,
+    /// Data Validation › Clear Validation.
+    ClearValidation,
+    /// Pictures › Place in Cell.
+    PlaceInCell,
+    /// Pictures › Place over Cells.
+    PlaceOverCells,
 }
 
 
@@ -430,6 +450,16 @@ pub fn shared_id(icon: Icon) -> &'static str {
         Icon::Rules => "rules",
         Icon::HighlightFields => "highlight_fields",
         Icon::Envelope => "envelope",
+        Icon::MarginsNormal => "margins_normal",
+        Icon::MarginsWide => "margins_wide",
+        Icon::MarginsNarrow => "margins_narrow",
+        Icon::MarginsCustom => "margins_custom",
+        Icon::PagePortrait => "page_portrait",
+        Icon::PageLandscape => "page_landscape",
+        Icon::CircleInvalid => "circle_invalid",
+        Icon::ClearValidation => "clear_validation",
+        Icon::PlaceInCell => "place_in_cell",
+        Icon::PlaceOverCells => "place_over_cells",
     }
 }
 

@@ -418,6 +418,9 @@ pub(super) fn translate(text: &str) -> Option<&'static str> {
         "No workbook is open." => "没有打开的工作簿。",
         "Save as type" => "保存类型",
         "Workbook (*.xlsx)" => "工作簿 (*.xlsx)",
+        "This workbook has a PivotTable with a Distinct Count value field. In the .xlsx file it is stored as a plain Count plus a marker that only SheetsWaraq reads, so refreshing it in another spreadsheet app turns it into a plain count." => {
+            "此工作簿中有一个值字段为“非重复计数”的数据透视表。在 .xlsx 文件中，它被保存为普通计数，并附带只有 SheetsWaraq 能读取的标记，因此在其他电子表格应用中刷新会将其变为普通计数。"
+        }
         "CSV UTF-8 (Comma delimited) (*.csv)" => "CSV UTF-8(逗号分隔) (*.csv)",
         "Web Page (*.html)" => "网页 (*.html)",
         "PDF (*.pdf)" => "PDF 文件 (*.pdf)",

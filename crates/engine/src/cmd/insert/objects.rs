@@ -191,7 +191,7 @@ pub(super) fn shape_set_text(s: &mut Session, p: &Json) -> Result<Json> {
         return Err(bad("shape.setText", "the shape is not a text box"));
     }
     if shape.kind == ShapeKind::WordArt && text.is_empty() {
-        return Err(bad("shape.setText", "WordArt text must not be empty"));
+        return Err(bad("shape.setText", "Decorative text must not be empty"));
     }
     if shape.kind == ShapeKind::WordArt && text.chars().nth(crate::cmd::wordart::MAX_CHARS).is_some() {
         return Err(bad("shape.setText", format!("`text` is longer than {} characters", crate::cmd::wordart::MAX_CHARS)));

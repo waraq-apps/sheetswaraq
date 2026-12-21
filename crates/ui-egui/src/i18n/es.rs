@@ -333,6 +333,9 @@ pub(super) fn translate(text: &str) -> Option<&'static str> {
         "No workbook is open." => "No hay ningún libro abierto.",
         "Save as type" => "Tipo",
         "Workbook (*.xlsx)" => "Libro (*.xlsx)",
+        "This workbook has a PivotTable with a Distinct Count value field. In the .xlsx file it is stored as a plain Count plus a marker that only SheetsWaraq reads, so refreshing it in another spreadsheet app turns it into a plain count." => {
+            "Este libro tiene una tabla dinámica con un campo de valor «Recuento distinto». En el archivo .xlsx se guarda como un Recuento normal con una marca que solo lee SheetsWaraq; Actualizar en otra aplicación de hojas de cálculo lo convierte en un recuento normal."
+        }
         "CSV UTF-8 (Comma delimited) (*.csv)" => "CSV UTF-8 (delimitado por comas) (*.csv)",
         "Web Page (*.html)" => "Página web (*.html)",
         "PDF (*.pdf)" => "Archivo PDF (*.pdf)",

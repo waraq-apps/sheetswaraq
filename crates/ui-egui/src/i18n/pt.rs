@@ -416,6 +416,9 @@ pub(super) fn translate(text: &str) -> Option<&'static str> {
         "No workbook is open." => "Nenhuma pasta de trabalho está aberta.",
         "Save as type" => "Tipo",
         "Workbook (*.xlsx)" => "Pasta de Trabalho (*.xlsx)",
+        "This workbook has a PivotTable with a Distinct Count value field. In the .xlsx file it is stored as a plain Count plus a marker that only SheetsWaraq reads, so refreshing it in another spreadsheet app turns it into a plain count." => {
+            "Esta pasta de trabalho tem uma tabela dinâmica com um campo de valor «Contagem distinta». No arquivo .xlsx ela é salva como uma Contagem comum, com um marcador que só o SheetsWaraq lê; Atualizar em outro aplicativo de planilhas a transforma em contagem comum."
+        }
         "CSV UTF-8 (Comma delimited) (*.csv)" => "CSV UTF-8 (Delimitado por vírgulas) (*.csv)",
         "Web Page (*.html)" => "Página da Web (*.html)",
         "PDF (*.pdf)" => "Arquivo PDF (*.pdf)",

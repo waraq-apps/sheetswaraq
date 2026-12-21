@@ -424,6 +424,9 @@ pub(super) fn translate(text: &str) -> Option<&'static str> {
         "No workbook is open." => "열려 있는 통합 문서가 없습니다.",
         "Save as type" => "파일 형식",
         "Workbook (*.xlsx)" => "통합 문서 (*.xlsx)",
+        "This workbook has a PivotTable with a Distinct Count value field. In the .xlsx file it is stored as a plain Count plus a marker that only SheetsWaraq reads, so refreshing it in another spreadsheet app turns it into a plain count." => {
+            "이 통합 문서에는 값 필드가 '고유 개수'인 피벗 테이블이 있습니다. .xlsx 파일에는 일반 개수와 SheetsWaraq만 읽는 표식으로 저장되므로, 다른 스프레드시트 앱에서 새로 고치면 일반 개수로 바뀝니다."
+        }
         "CSV UTF-8 (Comma delimited) (*.csv)" => "CSV UTF-8(쉼표로 분리) (*.csv)",
         "Web Page (*.html)" => "웹 페이지 (*.html)",
         "PDF (*.pdf)" => "PDF 파일 (*.pdf)",

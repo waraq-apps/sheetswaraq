@@ -670,6 +670,17 @@ pub(super) fn track_pick(pick: &mut RefPick, r: &egui::Response, typed: bool) {
 pub(super) fn form_fields(app: &SheetApp, ui: &mut egui::Ui, d: &mut Dialog) {
     // Field labels, choices and notes are English source strings, translated as they are drawn.
     let lang = crate::i18n::current(ui.ctx());
+    // Number boxes stand in one column, as Excel's do: every number label takes the widest one's
+    // width, so the boxes line up whatever each label's length (in Arabic too).
+    let body = egui::TextStyle::Body.resolve(ui.style());
+    let number_label_w = d
+        .fields
+        .iter()
+        .filter_map(|f| match f {
+            Field::Number { label, .. } => Some(ui.painter().layout_no_wrap(lang.tr(label).to_owned(), body.clone(), egui::Color32::BLACK).size().x),
+            _ => None,
+        })
+        .fold(0.0_f32, f32::max);
     egui::Grid::new("form").num_columns(1).spacing(vec2(8.0, 6.0)).show(ui, |ui| {
         for f in d.fields.clone() {
             match f {
@@ -718,6 +729,7 @@ pub(super) fn form_fields(app: &SheetApp, ui: &mut egui::Ui, d: &mut Dialog) {
                     // Label then box from the reading start: mirrored in Arabic.
                     ui.horizontal(|ui| ui.with_layout(crate::rtl::start(ui.ctx(), egui::Align::Center), |ui| {
                         let label = ui.label(lang.tr(label));
+                        ui.add_space((number_label_w - label.rect.width()).max(0.0));
                         let mut n = d.values.get(key).and_then(Json::as_f64).unwrap_or(0.0);
                         // Typed values count straight away: otherwise Enter or OK in the same frame
                         // confirms the old value, because a number field only commits when it loses focus.

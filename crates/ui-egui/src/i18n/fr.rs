@@ -424,6 +424,9 @@ pub(super) fn translate(text: &str) -> Option<&'static str> {
         "No workbook is open." => "Aucun classeur n'est ouvert.",
         "Save as type" => "Type de fichier",
         "Workbook (*.xlsx)" => "Classeur (*.xlsx)",
+        "This workbook has a PivotTable with a Distinct Count value field. In the .xlsx file it is stored as a plain Count plus a marker that only SheetsWaraq reads, so refreshing it in another spreadsheet app turns it into a plain count." => {
+            "Ce classeur contient un tableau croisé dynamique avec un champ de valeur « Nombre distinct ». Dans le fichier .xlsx, il est enregistré comme un simple Nombre, avec un marqueur que seul SheetsWaraq lit ; Actualiser dans un autre tableur le transforme en simple nombre."
+        }
         "CSV UTF-8 (Comma delimited) (*.csv)" => "CSV UTF-8 (séparateur point-virgule) (*.csv)",
         "Web Page (*.html)" => "Page web (*.html)",
         "PDF (*.pdf)" => "PDF (*.pdf)",
