@@ -137,9 +137,17 @@ pub fn title_bar(app: &mut SheetApp, ui: &mut Ui) {
                 }
                 let share = small_button(ui, Icon::Share, "Share", "Share: export or save a copy", true);
                 // Each item with its icon, its text from the reading edge (rule M7).
+                // The shared menu rows: their text keeps a file type's ".xlsx" in order in Arabic.
                 egui::Popup::menu(&share).show(|ui| {
-                    ui.spacing_mut().item_spacing.y = 0.0;
-                    if crate::grid::menus::menu_row(ui, Some(Icon::Export), "Export as PDF…").clicked() {
+                    use waraq_ui::contract::{Props as _, Show as _};
+                    let lang = crate::i18n::current(ui.ctx());
+                    let row = |ui: &mut egui::Ui, icon: Icon, label: &str| {
+                        waraq_ui::menu::MenuItem::new(lang.tr(label).to_owned())
+                            .icon(waraq_behavior::IconId::new(crate::icons::shared_id(icon)))
+                            .show(ui)
+                            .ran
+                    };
+                    if row(ui, Icon::Export, "Export as PDF…") {
                         ui.close();
                         app.run_or_alert("file.exportPdf", json!({}));
                     }
@@ -148,7 +156,7 @@ pub fn title_bar(app: &mut SheetApp, ui: &mut Ui) {
                         (Icon::ExportCsv, "Export as CSV…", "csv"),
                         (Icon::ExportHtml, "Export as Web Page (.html)…", "html"),
                     ] {
-                        if crate::grid::menus::menu_row(ui, Some(icon), label).clicked() {
+                        if row(ui, icon, label) {
                             ui.close();
                             app.open_dialog("saveCopy", json!({"format": fmt}));
                         }
