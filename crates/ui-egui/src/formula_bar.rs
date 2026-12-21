@@ -627,18 +627,9 @@ pub fn editor_widget(app: &mut SheetApp, ui: &mut egui::Ui, id: egui::Id, font: 
         // previews the rest of the column (AutoComplete's own completion goes first).
         ed.flash = None;
         if app.ui.autocomplete
-            && !ed.flash_dismissed
-            && ed.completion.is_none()
-            && ed.list.is_none()
-            && !ed.is_formula()
-            && !ed.python
-            && !ed.text.is_empty()
             && let Some(d) = app.session.active()
         {
-            let plan = sheetswaraq_engine::fill::flash_fill_plan(&d.wb, ed.sheet, ed.cell, Some(&ed.text));
-            if plan.examples >= 2 && !plan.writes.is_empty() {
-                ed.flash = Some(plan.writes);
-            }
+            ed.update_flash(&d.wb);
         }
         ed.point = None;
         ed.point_anchor = None;

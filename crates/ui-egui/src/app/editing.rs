@@ -88,6 +88,8 @@ impl SheetApp {
             ed.set_list_source(sheetswaraq_engine::cmd::data::list_search_source(&d.wb, d.wb.active_sheet(), at, dv, budget), replace);
         } else if replace && self.ui.autocomplete && !ed.is_formula() {
             ed.completion = editor::column_completion(sh, at, &ed.text);
+            // The first key typed opens the edit with it: Flash Fill may already see a pattern.
+            ed.update_flash(&d.wb);
         }
         // Typing over an open dropdown list hands over to the searched list the edit shows; the
         // entries it read (and the workbook version they pin) go with it.

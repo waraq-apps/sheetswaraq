@@ -581,6 +581,22 @@ pub fn ref_is_on_sheet(ref_sheet: Option<&str>, origin: &str, shown: &str) -> bo
     ref_sheet.unwrap_or(origin).eq_ignore_ascii_case(shown)
 }
 
+impl EditState {
+    /// Flash Fill's live suggestion for the text typed so far: with an example already above and
+    /// the typed one agreeing on a pattern, the rest of the column. AutoComplete's own completion,
+    /// a searched list, a formula or Python code, and a suggestion put away with Esc go first.
+    pub fn update_flash(&mut self, wb: &sheetswaraq_engine::model::Workbook) {
+        self.flash = None;
+        if self.flash_dismissed || self.completion.is_some() || self.list.is_some() || self.is_formula() || self.python || self.text.is_empty() {
+            return;
+        }
+        let plan = sheetswaraq_engine::fill::flash_fill_plan(wb, self.sheet, self.cell, Some(&self.text));
+        if plan.examples >= 2 && !plan.writes.is_empty() {
+            self.flash = Some(plan.writes);
+        }
+    }
+}
+
 /// Excel-style AutoComplete: the one distinct text entry in the same column (contiguous data
 /// above and below) that starts with `typed` (case-insensitive). `None` when ambiguous.
 pub fn column_completion(sheet: &sheetswaraq_engine::model::Sheet, at: CellRef, typed: &str) -> Option<String> {

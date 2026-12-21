@@ -113,6 +113,7 @@ fn shift_f4_finds_the_next_match_of_the_last_search() {
     key(&mut h, Key::F4, Modifiers::SHIFT);
     assert_eq!(h.state().dialog.as_ref().map(|d| d.name()), Some("find"), "no search yet: Find opens");
     h.state_mut().dialog = None;
+    h.run_steps(2);
     h.state_mut().grid.last_find = Some(json!({"what": "5", "matchCase": false, "wholeCell": true, "within": "sheet"}));
     key(&mut h, Key::F4, Modifiers::SHIFT);
     let first = h.state().session.active().unwrap().selection.active.a1();
