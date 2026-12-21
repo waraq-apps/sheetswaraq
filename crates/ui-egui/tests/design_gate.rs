@@ -189,6 +189,8 @@ fn design_gate_screens() {
                 let mut h = harness(workbook(arabic), scale);
                 h.state_mut().run("app.language.set", json!({"language": if arabic { "ar" } else { "en" }})).unwrap();
                 h.state_mut().run("view.theme", json!({"mode": if dark { "dark" } else { "light" }})).unwrap();
+                // A frame works out the theme the setting asks for; then the root values follow it.
+                h.run_steps(2);
                 root_env(&mut h);
                 if arabic {
                     h.state_mut().session.execute("view.rightToLeft", json!({"on": true})).unwrap();

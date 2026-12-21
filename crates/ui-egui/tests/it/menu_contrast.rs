@@ -30,7 +30,9 @@ fn harness(language: &str) -> H {
         );
     h.state_mut().run("app.language.set", json!({"language": language})).unwrap();
     h.state_mut().run("view.theme", json!({"mode": "dark"})).unwrap();
-    // The root values (theme mode, direction) go in between frames, as `raw_input_hook` gives them.
+    // The root values (theme mode, direction) go in between frames, as `raw_input_hook` gives them,
+    // once a frame has worked out the theme the setting asks for.
+    h.run_steps(2);
     let ctx = h.ctx.clone();
     h.state_mut().before_input(&ctx);
     h.run_steps(12);
