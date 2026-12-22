@@ -18,8 +18,8 @@ sheetswaraq-engine = { workspace = true }
 sheetswaraq-ui-egui = { workspace = true }
 # The host messages (waraq-apps/waraq-libs): one contract and one bridge for the web builds.
 # The page command API (waraq-apps/waraq-libs#413): window.sheetswaraq over the control channel.
-waraq-web-api = { git = "https://github.com/waraq-apps/waraq-libs", tag = "v1.0.17-menus", version = "0.1.0" }
-waraq-web-host = { git = "https://github.com/waraq-apps/waraq-libs", tag = "v1.0.17-menus", version = "0.1.0" }
+waraq-web-api = { git = "https://github.com/waraq-apps/waraq-libs", tag = "v1.0.20-menus", version = "0.1.0" }
+waraq-web-host = { git = "https://github.com/waraq-apps/waraq-libs", tag = "v1.0.20-menus", version = "0.1.0" }
 egui = { workspace = true }
 log = { workspace = true }
 serde_json = { workspace = true }

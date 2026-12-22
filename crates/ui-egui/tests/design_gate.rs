@@ -253,6 +253,17 @@ fn design_gate_screens() {
                         continue;
                     }
                     shot(&mut h, &format!("{slug}-{tag}"));
+                    // A chart tile's name shows in its tooltip.
+                    if *slug == "menu-insert-column-bar" {
+                        let name = sheetswaraq_ui_egui::i18n::current(&h.ctx).tr("Clustered Column").to_owned();
+                        if let Some(tile) = h.query_by_label(&name) {
+                            tile.hover();
+                        }
+                        h.run_steps(4);
+                        std::thread::sleep(std::time::Duration::from_millis(700));
+                        h.run_steps(6);
+                        shot(&mut h, &format!("{slug}-tooltip-{tag}"));
+                    }
                     h.key_press(Key::Escape);
                     h.run_steps(3);
                     h.key_press(Key::Escape);

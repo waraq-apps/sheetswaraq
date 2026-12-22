@@ -19,7 +19,11 @@ fn the_arabic_share_menu_has_no_english_items() {
     h.state_mut().run("app.language.set", json!({"language": "ar"})).unwrap();
     h.run_steps(4);
     let labels = |h: &egui_kittest::Harness<'static, sheetswaraq_ui_egui::SheetApp>| -> std::collections::BTreeSet<String> {
-        h.get_all_by_role(egui::accesskit::Role::Button).filter_map(|n| n.accesskit_node().label().map(|l| l.to_string())).collect()
+        // Plain buttons, and the shared menu rows (menu items) the Share menu is made of.
+        [egui::accesskit::Role::Button, egui::accesskit::Role::MenuItem]
+            .into_iter()
+            .flat_map(|role| h.query_all_by_role(role).filter_map(|n| n.accesskit_node().label().map(|l| l.to_string())).collect::<Vec<_>>())
+            .collect()
     };
     // The menu's items are the buttons it adds: the ribbon under the popup stays out of it.
     let before = labels(&h);
@@ -31,5 +35,5 @@ fn the_arabic_share_menu_has_no_english_items() {
         assert!(english_words(label).is_empty(), "Share menu item in English: {label}");
     }
     assert!(items >= 4, "the Share menu showed {items} items");
-    assert!(h.query_by_label("حفظ نسخة كمصنّف \u{200e}(.xlsx)\u{200e}…").is_some());
+    assert!(h.query_by_label("حفظ نسخة كمصنّف (xlsx)…").is_some());
 }

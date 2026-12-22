@@ -724,7 +724,7 @@ pub(super) fn form_fields(app: &SheetApp, ui: &mut egui::Ui, d: &mut Dialog) {
     let number_label_w = shown
         .iter()
         .filter_map(|f| match f {
-            Field::Number { label, .. } => Some(ui.painter().layout_no_wrap(lang.tr(label).to_owned(), body.clone(), egui::Color32::BLACK).size().x),
+            Field::Number { label, .. } if !label.contains("{n}") => Some(ui.painter().layout_no_wrap(lang.tr(label).to_owned(), body.clone(), egui::Color32::BLACK).size().x),
             _ => None,
         })
         .fold(0.0_f32, f32::max);
@@ -775,8 +775,14 @@ pub(super) fn form_fields(app: &SheetApp, ui: &mut egui::Ui, d: &mut Dialog) {
                 Field::Number { key, label } => {
                     // Label then box from the reading start: mirrored in Arabic.
                     ui.horizontal(|ui| ui.with_layout(crate::rtl::start(ui.ctx(), egui::Align::Center), |ui| {
-                        let label = ui.label(lang.tr(label));
-                        ui.add_space((number_label_w - label.rect.width()).max(0.0));
+                        // A label with {n} reads around its box ("Adjust to [100] % normal size"),
+                        // in the reading order of the language shown.
+                        let text = lang.tr(label);
+                        let (before, after) = text.split_once("{n}").map_or((text, None), |(b, a)| (b.trim_end(), Some(a.trim_start())));
+                        let label = ui.label(before);
+                        if after.is_none() {
+                            ui.add_space((number_label_w - label.rect.width()).max(0.0));
+                        }
                         let mut n = d.values.get(key).and_then(Json::as_f64).unwrap_or(0.0);
                         // Typed values count straight away: otherwise Enter or OK in the same frame
                         // confirms the old value, because a number field only commits when it loses focus.
@@ -799,6 +805,9 @@ pub(super) fn form_fields(app: &SheetApp, ui: &mut egui::Ui, d: &mut Dialog) {
                         take_first_focus(d, &r);
                         if r.changed() {
                             d.values.insert(key.into(), json!(n));
+                        }
+                        if let Some(after) = after {
+                            ui.label(after);
                         }
                     }));
                 }

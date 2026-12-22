@@ -452,6 +452,14 @@ fn paint_panes(input: PanesInput<'_>, cf: &mut CfCache) -> Vec<PaneQuad> {
     if geo.fr > 0 && geo.fc > 0 {
         quads.push((fr_rows, fr_cols, Rect::from_min_max(geo.cells.min, split)));
     }
+    // Flash Fill's suggestion cells hold back the overflow of their neighbours' text.
+    let occupied: Vec<super::CellRef> = app
+        .editor
+        .as_ref()
+        .filter(|ed| ed.sheet == si)
+        .and_then(|ed| ed.flash.as_ref())
+        .map(|flash| flash.iter().map(|(c, _)| *c).collect())
+        .unwrap_or_default();
     for (rows, cols, clip) in &quads {
         if rows.0 > rows.1 || cols.0 > cols.1 {
             continue;
@@ -469,6 +477,7 @@ fn paint_panes(input: PanesInput<'_>, cf: &mut CfCache) -> Vec<PaneQuad> {
             cf,
             tokens: t,
             active_row,
+            occupied: &occupied,
         });
         paint_selection(SelectionPaintInput { painter: &p, geo, sheet: sh, selection: sel, outline, tokens: t, app, rows: *rows, cols: *cols });
     }

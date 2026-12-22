@@ -1,6 +1,5 @@
-//! Chart thumbnails for the Insert › chart menus: each type is built by the engine from a small
-//! sample workbook and painted by the chart renderer, so a thumbnail is the real chart in the
-//! workbook's theme colours, not a drawing of one.
+//! Chart thumbnails for the Insert › chart menus: the shared picture per type (waraq-icons `chart_type_*`), with
+//! the engine's own chart, built from a small sample workbook, behind it for any type without one.
 
 use std::cell::RefCell;
 use std::collections::HashMap;
@@ -107,8 +106,79 @@ fn chart(ty: ChartType) -> Option<(usize, Chart)> {
     })
 }
 
-/// Paints the thumbnail of `ty` in `rect`; `false` when the engine could not build it.
+/// The shared picture of a chart type (waraq-icons `chart_type_*`), when there is one.
+fn drawing(ty: ChartType) -> Option<&'static str> {
+    Some(match (ty.kind, ty.subtype) {
+        ("column", "") => "chart_type_column_clustered",
+        ("column", "stacked") => "chart_type_column_stacked",
+        ("column", "stacked100") => "chart_type_column_stacked_100",
+        ("bar", "") => "chart_type_bar_clustered",
+        ("bar", "stacked") => "chart_type_bar_stacked",
+        ("bar", "stacked100") => "chart_type_bar_stacked_100",
+        ("line", "") => "chart_type_line",
+        ("line", "stacked") => "chart_type_line_stacked",
+        ("line", "stacked100") => "chart_type_line_stacked_100",
+        ("line", "markers") => "chart_type_line_markers",
+        ("line", "stacked100Markers") => "chart_type_line_stacked_100_markers",
+        ("area", "") => "chart_type_area",
+        ("area", "stacked") => "chart_type_area_stacked",
+        ("area", "stacked100") => "chart_type_area_stacked_100",
+        ("pie", _) => "chart_type_pie",
+        ("doughnut", _) => "chart_type_doughnut",
+        ("scatter", "") => "chart_type_scatter",
+        ("scatter", "lines") => "chart_type_scatter_lines",
+        ("bubble", _) => "chart_type_bubble",
+        ("histogram", _) => "chart_type_histogram",
+        ("pareto", _) => "chart_type_pareto",
+        ("boxWhisker", _) => "chart_type_box_whisker",
+        ("treemap", _) => "chart_type_treemap",
+        ("sunburst", _) => "chart_type_sunburst",
+        ("waterfall", _) => "chart_type_waterfall",
+        ("funnel", _) => "chart_type_funnel",
+        ("radar", _) => "chart_type_radar",
+        ("stock", _) => "chart_type_stock",
+        ("combo", _) => "chart_type_combo",
+        _ => return None,
+    })
+}
+
+/// The smallest side the chart pictures are shown at: below it their thin lines blur.
+const MIN_SIDE: f32 = 48.0;
+
+/// The picture rasterised once per size and theme and kept in the context.
+fn drawn_texture(ctx: &egui::Context, id: &'static str, side: f32, dark: bool) -> Option<egui::TextureHandle> {
+    type Made = HashMap<(&'static str, u32, bool), egui::TextureHandle>;
+    let px = (side * ctx.pixels_per_point()).round().clamp(1.0, 512.0) as u32;
+    let store = egui::Id::new("sheetswaraq-chart-pictures");
+    if let Some(t) = ctx.data_mut(|d| d.get_temp_mut_or_default::<Made>(store).get(&(id, px, dark)).cloned()) {
+        return Some(t);
+    }
+    let theme = if dark { waraq_icons::Theme::Dark } else { waraq_icons::Theme::Light };
+    let svg = waraq_icons::svg(id, side.round().clamp(1.0, 256.0) as u16, theme, false)?;
+    let tree = resvg::usvg::Tree::from_str(&svg, &resvg::usvg::Options::default()).ok()?;
+    let mut pixmap = resvg::tiny_skia::Pixmap::new(px, px)?;
+    let scale = px as f32 / tree.size().width().max(1.0);
+    resvg::render(&tree, resvg::tiny_skia::Transform::from_scale(scale, scale), &mut pixmap.as_mut());
+    let image = egui::ColorImage::from_rgba_premultiplied([px as usize, px as usize], pixmap.data());
+    let handle = ctx.load_texture(format!("chart-picture-{id}-{px}-{dark}"), image, egui::TextureOptions::LINEAR);
+    ctx.data_mut(|d| d.get_temp_mut_or_default::<Made>(store).insert((id, px, dark), handle.clone()));
+    Some(handle)
+}
+
+/// Paints the thumbnail of `ty` in `rect`: the drawn picture, or else the engine's own chart;
+/// `false` when neither could be made.
 pub(crate) fn paint(p: &Painter, rect: Rect, ty: ChartType) -> bool {
+    let side = rect.width().min(rect.height());
+    if side >= MIN_SIDE
+        && let Some(id) = drawing(ty)
+    {
+        let dark = p.ctx().theme() == egui::Theme::Dark;
+        if let Some(texture) = drawn_texture(p.ctx(), id, side, dark) {
+            let square = Rect::from_center_size(rect.center(), egui::vec2(side, side));
+            p.image(texture.id(), square, Rect::from_min_max(egui::pos2(0.0, 0.0), egui::pos2(1.0, 1.0)), egui::Color32::WHITE);
+            return true;
+        }
+    }
     let Some((sheet, chart)) = chart(ty) else { return false };
     SAMPLE.with(|s| match s.active() {
         Some(doc) => {
@@ -122,6 +192,22 @@ pub(crate) fn paint(p: &Painter, rect: Rect, ty: ChartType) -> bool {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// Every chart type in the menus has its drawn picture, and every picture parses.
+    #[test]
+    fn every_menu_chart_type_has_a_drawing() {
+        for sections in [COLUMN_BAR, LINE_AREA, PIE, SCATTER, STATISTIC, HIERARCHY] {
+            for (_, types) in sections {
+                for ty in *types {
+                    let id = drawing(*ty).unwrap_or_else(|| panic!("no picture for {}", ty.label));
+                    for theme in [waraq_icons::Theme::Light, waraq_icons::Theme::Dark] {
+                        let svg = waraq_icons::svg(id, 56, theme, false).unwrap_or_else(|| panic!("{id} is not in the shared set"));
+                        assert!(resvg::usvg::Tree::from_str(&svg, &resvg::usvg::Options::default()).is_ok(), "{id} does not parse");
+                    }
+                }
+            }
+        }
+    }
 
     /// Every chart type in the menus builds from the sample sheet: a thumbnail is never blank.
     #[test]
