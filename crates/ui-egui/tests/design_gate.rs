@@ -172,6 +172,12 @@ fn open_menu(h: &mut Harness, tab: &str, label: &str) -> bool {
 fn shot(h: &mut Harness, name: &str) {
     let out = std::path::PathBuf::from(std::env::var("WARAQ_OUT").expect("WARAQ_OUT"));
     std::fs::create_dir_all(&out).unwrap();
+    // No mouse pointer over the picture (it hid the Accounting arrow), except where a tooltip is
+    // the point of the shot and the pointer has to stay on its tile.
+    if !name.contains("tooltip") {
+        h.input_mut().events.push(egui::Event::PointerGone);
+        h.step();
+    }
     h.render().expect("render").save(out.join(format!("{name}.png"))).expect("save");
 }
 
