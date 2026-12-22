@@ -32,6 +32,12 @@ pub fn paint_line(painter: &egui::Painter, x: f32, y: f32, galley: std::sync::Ar
     painter.galley(egui::pos2(left, y - size.y / 2.0), galley, color);
 }
 
+/// The rows of a drop-down list, full width, their text from the reading start: the right edge in Arabic.
+pub fn list<R>(ui: &mut egui::Ui, add: impl FnOnce(&mut egui::Ui) -> R) -> R {
+    let align = if on(ui.ctx()) { Align::Max } else { Align::Min };
+    ui.with_layout(Layout::top_down_justified(align), add).inner
+}
+
 /// The layout of a column of widgets: they start at the left, or at the right in Arabic.
 pub fn column(ctx: &Context) -> Layout {
     if on(ctx) { Layout::top_down(Align::Max) } else { Layout::top_down(Align::Min) }
