@@ -214,6 +214,7 @@ fn design_gate_screens() {
                     ("home", "ui.backstage", json!({"page": "home"})),
                     ("settings", "ui.backstage", json!({"page": "options"})),
                     ("account", "ui.backstage", json!({"page": "account"})),
+                    ("save-as", "ui.backstage", json!({"page": "saveAs"})),
                     ("about", "ui.dialog", json!({"name": "about"})),
                 ] {
                     if let Err(e) = h.state_mut().run(id, params) {
@@ -224,6 +225,18 @@ fn design_gate_screens() {
                     std::thread::sleep(std::time::Duration::from_millis(250));
                     h.run_steps(4);
                     shot(&mut h, &format!("{page}-{tag}"));
+                    if page == "save-as" {
+                        // The file-type list open, to see each type's "(.xlsx)" in the reading order.
+                        let opened = h.query_all_by_role(egui::accesskit::Role::ComboBox).next().map(|types| types.click()).is_some();
+                        if opened {
+                            h.run_steps(8);
+                            shot(&mut h, &format!("save-as-types-{tag}"));
+                            h.key_press(Key::Escape);
+                            h.run_steps(4);
+                        } else {
+                            println!("SCREEN SKIPPED save-as-types-{tag}: no file-type list");
+                        }
+                    }
                     if id == "ui.backstage" {
                         let _ = h.state_mut().run("ui.backstage", json!({"page": "close"}));
                     } else {
