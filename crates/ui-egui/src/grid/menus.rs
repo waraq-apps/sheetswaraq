@@ -159,7 +159,7 @@ pub(crate) fn menu_row(ui: &mut egui::Ui, icon: Option<Icon>, label: &str) -> eg
     let lang = crate::i18n::current(ui.ctx());
     let shown = lang.tr(label);
     let t = Tokens::get(ui.ctx());
-    let galley = crate::rtl::line(ui.painter(), shown, crate::theme::ui_font(12.5), t.text);
+    let galley = crate::rtl::line(ui, shown);
     // As wide as its text needs past the icon column, with room at the far edge: no label touches it.
     let width = (36.0 + galley.size().x + 18.0).max(236.0);
     let row = ui.add(egui::Button::new("").frame_when_inactive(false).min_size(vec2(width, 24.0)));

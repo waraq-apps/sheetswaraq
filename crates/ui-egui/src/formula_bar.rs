@@ -548,8 +548,15 @@ pub fn editor_widget(app: &mut SheetApp, ui: &mut egui::Ui, id: egui::Id, font: 
         ed.keep_selection = true;
     }
     let synced = mine && !dialog_open && (ed.request_focus || ed.sync_caret);
+    // Right-to-left text starts at the cell's right edge while it is typed, where it will sit.
+    let rtl_text = on_sheet && matches!(crate::text_direction::cell_direction(reading_order, &ed.text), egui::epaint::text::TextDirection::RightToLeft);
     let edit = if multiline || ed.text.contains('\n') { TextEdit::multiline(&mut ed.text) } else { TextEdit::singleline(&mut ed.text) };
     let edit = edit.interactive(!dialog_open);
+    let edit = if rtl_text {
+        edit.horizontal_align(egui::Align::Max)
+    } else {
+        edit
+    };
     let caret_index = ed.caret;
     // The in-cell editor grows with its text and never scrolls, so the field keeps its whole width
     // for the text (a scroll area would take the bar's width off it and wrap the text narrower

@@ -794,7 +794,10 @@ fn action_row(ui: &mut Ui, icon: Icon, title: &str, detail: &str) -> egui::Respo
         p.rect_filled(rect, 4.0, t.hover);
     }
     icons::paint(p, Rect::from_center_size(pos2(rect.left() + 24.0, rect.center().y), vec2(24.0, 24.0)), icon, t.text);
-    p.text(pos2(rect.left() + 52.0, rect.center().y - 9.0), Align2::LEFT_CENTER, title, theme::ui_bold(13.5), t.text);
+    // The title through the shared line layout, so a file type's "(.html)" reads right in Arabic.
+    let heading = crate::rtl::line_as(ui, title, waraq_ui::style::TypeRole::BodyStrong);
+    let p = ui.painter();
+    p.galley(pos2(rect.left() + 52.0, rect.center().y - 9.0 - heading.size().y / 2.0), heading, t.text);
     p.text(pos2(rect.left() + 52.0, rect.center().y + 10.0), Align2::LEFT_CENTER, detail, theme::ui_font(12.0), t.text_dim);
     resp
 }
@@ -963,10 +966,11 @@ fn save_as(app: &mut SheetApp, ui: &mut Ui, bs: &mut Backstage, out: &mut Outcom
         let label = ui.label(lang.tr("Save as type"));
         egui::ComboBox::from_id_salt("backstage_save_type")
             .width(280.0)
-            .selected_text(lang.tr(current))
+            // Through the shared line layout, so a type's "(.xlsx)" reads right in Arabic.
+            .selected_text(crate::rtl::line(ui, lang.tr(current)))
             .show_ui(ui, |ui| {
                 for (ext, label) in SAVE_TYPES {
-                    if ui.selectable_label(fmt == ext, lang.tr(label)).clicked() {
+                    if ui.selectable_label(fmt == ext, crate::rtl::line(ui, lang.tr(label))).clicked() {
                         bs.save_format = ext;
                     }
                 }

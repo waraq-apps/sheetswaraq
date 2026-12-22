@@ -13,13 +13,16 @@ pub fn on(ctx: &Context) -> bool {
 
 /// One line of text laid out in the interface's reading direction, so the neutral marks in it (brackets, a dot
 /// before a file extension, an LRM) fall where a reader of that language expects: «(‎.xlsx)», not «(xlsx.)».
-pub fn line(painter: &egui::Painter, text: &str, font: egui::FontId, color: egui::Color32) -> std::sync::Arc<egui::Galley> {
-    let mut job = egui::text::LayoutJob::simple_singleline(text.to_owned(), font, color);
-    if on(painter.ctx()) {
-        job.direction = egui::epaint::text::TextDirection::RightToLeft;
-        job.halign_min_is_start = false;
-    }
-    painter.layout_job(job)
+pub fn line(ui: &egui::Ui, text: &str) -> std::sync::Arc<egui::Galley> {
+    line_as(ui, text, waraq_ui::style::TypeRole::Body)
+}
+
+/// [`line`] in the face of `role` (a row's bold title: `BodyStrong`).
+pub fn line_as(ui: &egui::Ui, text: &str, role: waraq_ui::style::TypeRole) -> std::sync::Arc<egui::Galley> {
+    // The shared layout of a menu row's label: a paragraph in the interface's direction with the
+    // text isolated (FSI/PDI), so a file type's ".xlsx" keeps its dot and brackets in Arabic.
+    let direction = if on(ui.ctx()) { waraq_i18n::Direction::Rtl } else { waraq_i18n::Direction::Ltr };
+    waraq_ui::text_layout::layout(ui, text, role, direction, f32::INFINITY).galley
 }
 
 /// Paints a line from [`line`] with its reading start at `x`: its left edge in English, its right edge in Arabic.

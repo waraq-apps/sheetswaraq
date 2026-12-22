@@ -150,6 +150,21 @@ dependencies = [
 ]
 
 [[package]]
+name = "alloc-no-stdlib"
+version = "3.0.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "c2fb6cfd47bf496ff64095c20eaba0c201404ee38714d4142fcfa1dc334fcc7a"
+
+[[package]]
+name = "alloc-stdlib"
+version = "0.3.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "0b5c1865780388bfa186411ab5f247819487fc4864c6e9c3106611fa347586e1"
+dependencies = [
+ "alloc-no-stdlib",
+]
+
+[[package]]
 name = "allocator-api2"
 version = "0.2.21"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -558,12 +573,6 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "3ded4057c258ba199e2d26386d3af3780957ecaee6c4ef4041c6b4b8b97c0b06"
 
 [[package]]
-name = "block"
-version = "0.1.6"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "0d8c1fef690941d3e7788d328517591fecc684c084084702d6ff1641e993699a"
-
-[[package]]
 name = "block-buffer"
 version = "0.10.4"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -610,6 +619,27 @@ dependencies = [
  "futures-io",
  "futures-lite",
  "piper",
+]
+
+[[package]]
+name = "brotli"
+version = "9.1.6"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "3f0a0059e8bade81e72d4f7f1c4a13f23b8463f325e2c847b0eb144fd795d8d2"
+dependencies = [
+ "alloc-no-stdlib",
+ "alloc-stdlib",
+ "brotli-decompressor",
+]
+
+[[package]]
+name = "brotli-decompressor"
+version = "6.4.2"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "968e28b51837a735d00f25c8d10cca6ab376cec4813a65bb8eab1bbce97502c2"
+dependencies = [
+ "alloc-no-stdlib",
+ "alloc-stdlib",
 ]
 
 [[package]]
@@ -814,7 +844,7 @@ dependencies = [
  "num-traits",
  "serde",
  "wasm-bindgen",
- "windows-link",
+ "windows-link 0.2.1",
 ]
 
 [[package]]
@@ -1022,19 +1052,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "core-graphics2"
-version = "0.6.1"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "5b65858d95344d2711161cd92196732f67d6c5fea238cf12f994584828731a5c"
-dependencies = [
- "bitflags 2.13.2",
- "block",
- "cfg-if",
- "core-foundation 0.10.1",
- "libc",
-]
-
-[[package]]
 name = "core_detect"
 version = "1.0.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -1179,6 +1196,33 @@ name = "cursor-icon"
 version = "1.2.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "f27ae1dd37df86211c42e150270f82743308803d90a6f6e6651cd730d5e1732f"
+
+[[package]]
+name = "curve25519-dalek"
+version = "4.1.3"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "97fb8b7c4503de7d6ae7b42ab72a5a59857b4c937ec27a3d4539dba95b5ab2be"
+dependencies = [
+ "cfg-if",
+ "cpufeatures 0.2.17",
+ "curve25519-dalek-derive",
+ "digest 0.10.7",
+ "fiat-crypto",
+ "rustc_version",
+ "subtle",
+ "zeroize",
+]
+
+[[package]]
+name = "curve25519-dalek-derive"
+version = "0.1.1"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "f46882e17999c6cc590af592290432be3bce0428cb0d5f8b6715e4dc7b383eb3"
+dependencies = [
+ "proc-macro2",
+ "quote",
+ "syn 2.0.119",
+]
 
 [[package]]
 name = "data-url"
@@ -1411,16 +1455,40 @@ dependencies = [
 [[package]]
 name = "ecolor"
 version = "0.37.0"
-source = "git+https://github.com/storytold/egui.git?rev=b9770908e0f304896f9658d239a7b29cf8af1564#b9770908e0f304896f9658d239a7b29cf8af1564"
+source = "git+https://github.com/storytold/egui.git?rev=6efc317490d9aaac118cd7a2bc9471b0a2eca96d#6efc317490d9aaac118cd7a2bc9471b0a2eca96d"
 dependencies = [
  "bytemuck",
  "emath",
 ]
 
 [[package]]
+name = "ed25519"
+version = "2.2.3"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "115531babc129696a58c64a4fef0a8bf9e9698629fb97e9e40767d235cfbcd53"
+dependencies = [
+ "pkcs8",
+ "signature",
+]
+
+[[package]]
+name = "ed25519-dalek"
+version = "2.2.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "70e796c081cee67dc755e1a36a0a172b897fab85fc3f6bc48307991f64e4eca9"
+dependencies = [
+ "curve25519-dalek",
+ "ed25519",
+ "serde",
+ "sha2 0.10.9",
+ "subtle",
+ "zeroize",
+]
+
+[[package]]
 name = "eframe"
 version = "0.37.0"
-source = "git+https://github.com/storytold/egui.git?rev=b9770908e0f304896f9658d239a7b29cf8af1564#b9770908e0f304896f9658d239a7b29cf8af1564"
+source = "git+https://github.com/storytold/egui.git?rev=6efc317490d9aaac118cd7a2bc9471b0a2eca96d#6efc317490d9aaac118cd7a2bc9471b0a2eca96d"
 dependencies = [
  "ahash",
  "bytemuck",
@@ -1455,7 +1523,7 @@ dependencies = [
 [[package]]
 name = "egui"
 version = "0.37.0"
-source = "git+https://github.com/storytold/egui.git?rev=b9770908e0f304896f9658d239a7b29cf8af1564#b9770908e0f304896f9658d239a7b29cf8af1564"
+source = "git+https://github.com/storytold/egui.git?rev=6efc317490d9aaac118cd7a2bc9471b0a2eca96d#6efc317490d9aaac118cd7a2bc9471b0a2eca96d"
 dependencies = [
  "accesskit",
  "ahash",
@@ -1474,7 +1542,7 @@ dependencies = [
 [[package]]
 name = "egui-wgpu"
 version = "0.37.0"
-source = "git+https://github.com/storytold/egui.git?rev=b9770908e0f304896f9658d239a7b29cf8af1564#b9770908e0f304896f9658d239a7b29cf8af1564"
+source = "git+https://github.com/storytold/egui.git?rev=6efc317490d9aaac118cd7a2bc9471b0a2eca96d#6efc317490d9aaac118cd7a2bc9471b0a2eca96d"
 dependencies = [
  "ahash",
  "bytemuck",
@@ -1493,7 +1561,7 @@ dependencies = [
 [[package]]
 name = "egui-winit"
 version = "0.37.0"
-source = "git+https://github.com/storytold/egui.git?rev=b9770908e0f304896f9658d239a7b29cf8af1564#b9770908e0f304896f9658d239a7b29cf8af1564"
+source = "git+https://github.com/storytold/egui.git?rev=6efc317490d9aaac118cd7a2bc9471b0a2eca96d#6efc317490d9aaac118cd7a2bc9471b0a2eca96d"
 dependencies = [
  "accesskit_winit",
  "arboard",
@@ -1518,7 +1586,7 @@ dependencies = [
 [[package]]
 name = "egui_extras"
 version = "0.37.0"
-source = "git+https://github.com/storytold/egui.git?rev=b9770908e0f304896f9658d239a7b29cf8af1564#b9770908e0f304896f9658d239a7b29cf8af1564"
+source = "git+https://github.com/storytold/egui.git?rev=6efc317490d9aaac118cd7a2bc9471b0a2eca96d#6efc317490d9aaac118cd7a2bc9471b0a2eca96d"
 dependencies = [
  "ahash",
  "egui",
@@ -1531,7 +1599,7 @@ dependencies = [
 [[package]]
 name = "egui_glow"
 version = "0.37.0"
-source = "git+https://github.com/storytold/egui.git?rev=b9770908e0f304896f9658d239a7b29cf8af1564#b9770908e0f304896f9658d239a7b29cf8af1564"
+source = "git+https://github.com/storytold/egui.git?rev=6efc317490d9aaac118cd7a2bc9471b0a2eca96d#6efc317490d9aaac118cd7a2bc9471b0a2eca96d"
 dependencies = [
  "bytemuck",
  "egui",
@@ -1544,7 +1612,7 @@ dependencies = [
 [[package]]
 name = "egui_kittest"
 version = "0.37.0"
-source = "git+https://github.com/storytold/egui.git?rev=b9770908e0f304896f9658d239a7b29cf8af1564#b9770908e0f304896f9658d239a7b29cf8af1564"
+source = "git+https://github.com/storytold/egui.git?rev=6efc317490d9aaac118cd7a2bc9471b0a2eca96d#6efc317490d9aaac118cd7a2bc9471b0a2eca96d"
 dependencies = [
  "dify",
  "eframe",
@@ -1589,7 +1657,7 @@ dependencies = [
 [[package]]
 name = "emath"
 version = "0.37.0"
-source = "git+https://github.com/storytold/egui.git?rev=b9770908e0f304896f9658d239a7b29cf8af1564#b9770908e0f304896f9658d239a7b29cf8af1564"
+source = "git+https://github.com/storytold/egui.git?rev=6efc317490d9aaac118cd7a2bc9471b0a2eca96d#6efc317490d9aaac118cd7a2bc9471b0a2eca96d"
 dependencies = [
  "bytemuck",
 ]
@@ -1670,7 +1738,7 @@ dependencies = [
 [[package]]
 name = "epaint"
 version = "0.37.0"
-source = "git+https://github.com/storytold/egui.git?rev=b9770908e0f304896f9658d239a7b29cf8af1564#b9770908e0f304896f9658d239a7b29cf8af1564"
+source = "git+https://github.com/storytold/egui.git?rev=6efc317490d9aaac118cd7a2bc9471b0a2eca96d#6efc317490d9aaac118cd7a2bc9471b0a2eca96d"
 dependencies = [
  "ahash",
  "bytemuck",
@@ -1696,7 +1764,11 @@ dependencies = [
 [[package]]
 name = "epaint_default_fonts"
 version = "0.37.0"
-source = "git+https://github.com/storytold/egui.git?rev=b9770908e0f304896f9658d239a7b29cf8af1564#b9770908e0f304896f9658d239a7b29cf8af1564"
+source = "git+https://github.com/storytold/egui.git?rev=6efc317490d9aaac118cd7a2bc9471b0a2eca96d#6efc317490d9aaac118cd7a2bc9471b0a2eca96d"
+dependencies = [
+ "brotli",
+ "brotli-decompressor",
+]
 
 [[package]]
 name = "equivalent"
@@ -1796,6 +1868,12 @@ dependencies = [
  "rand_core 0.6.4",
  "subtle",
 ]
+
+[[package]]
+name = "fiat-crypto"
+version = "0.2.9"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "28dea519a9695b9977216879a3ebfddf92f1c08c05d984f8996aecd6ecdc811d"
 
 [[package]]
 name = "filetime"
@@ -2082,7 +2160,7 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "1bd49230192a3797a9a4d6abe9b3eed6f7fa4c8a8a4947977c6f80025f92cbd8"
 dependencies = [
  "rustix 1.1.6",
- "windows-link",
+ "windows-link 0.2.1",
 ]
 
 [[package]]
@@ -2383,7 +2461,7 @@ checksum = "9f4d0e94ddd48749f06bbe4e5389fb9799a0c45bcaf00495042076ef05e3241a"
 [[package]]
 name = "hayro-jbig2"
 version = "0.3.0"
-source = "git+https://github.com/waraq-apps/waraq-libs?tag=v1.0.2-sheetswaraq#a1638ab67bce57665271407e1ea685ed52ac61c1"
+source = "git+https://github.com/waraq-apps/waraq-libs?tag=v1.0.22-menus#0684df10a4a66e5adff2b493cad9fa6f02a6fad8"
 dependencies = [
  "hayro-ccitt",
 ]
@@ -2865,6 +2943,26 @@ dependencies = [
 ]
 
 [[package]]
+name = "inotify"
+version = "0.11.5"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "4cc00ea907cab49550b7da656f80ebb97be1b997d931fbcd28d39734e17ce592"
+dependencies = [
+ "bitflags 2.13.2",
+ "inotify-sys",
+ "libc",
+]
+
+[[package]]
+name = "inotify-sys"
+version = "0.1.8"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "c033f80b2c113cdf91ab7a33faa9cbc014726dcad99880c8609af2a370edf37d"
+dependencies = [
+ "libc",
+]
+
+[[package]]
 name = "inout"
 version = "0.2.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -2967,7 +3065,7 @@ dependencies = [
  "simd_cesu8",
  "thiserror 2.0.21",
  "walkdir",
- "windows-link",
+ "windows-link 0.2.1",
 ]
 
 [[package]]
@@ -3070,6 +3168,26 @@ dependencies = [
 ]
 
 [[package]]
+name = "kqueue"
+version = "1.2.1"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "8d763e5b24120b4ddf50de6c92308156765aabfbbccebf401da7cff2d70a41ea"
+dependencies = [
+ "kqueue-sys",
+ "libc",
+]
+
+[[package]]
+name = "kqueue-sys"
+version = "1.1.2"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "07293a4e297ac234359b510362495713f75ea345d5307140414f20c69ffeb087"
+dependencies = [
+ "bitflags 2.13.2",
+ "libc",
+]
+
+[[package]]
 name = "kurbo"
 version = "0.13.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -3112,7 +3230,7 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "d7c4b02199fee7c5d21a5ae7d8cfa79a6ef5bb2fc834d6e9058e89c825efdc55"
 dependencies = [
  "cfg-if",
- "windows-link",
+ "windows-link 0.2.1",
 ]
 
 [[package]]
@@ -3333,6 +3451,7 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "1788edb87fdc09c7e26304471e2f5be8cdefb1b6930d6e3985fc02ff53bf86ee"
 dependencies = [
  "libc",
+ "log",
  "wasi",
  "windows-sys 0.61.2",
 ]
@@ -3474,6 +3593,35 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "df9761775871bdef83bee530e60050f7e54b1105350d6884eb0fb4f46c2f9405"
 dependencies = [
  "memchr",
+]
+
+[[package]]
+name = "notify"
+version = "9.0.1"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "e881f5cf1b314c98756a76a7e169f7108228ab74654c749b1c7bcf9127ce257f"
+dependencies = [
+ "bitflags 2.13.2",
+ "inotify",
+ "kqueue",
+ "libc",
+ "log",
+ "mio",
+ "notify-types",
+ "objc2-core-foundation",
+ "objc2-core-services",
+ "walkdir",
+ "windows-sys 0.101.0",
+ "xxhash-rust",
+]
+
+[[package]]
+name = "notify-types"
+version = "2.3.1"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "cbd044e85df3d939d8e32a1c35a3b737c7d0a4eeb7acd737bd207644e00f4e5f"
+dependencies = [
+ "bitflags 2.13.2",
 ]
 
 [[package]]
@@ -3765,6 +3913,16 @@ dependencies = [
  "objc2-core-audio-types",
  "objc2-core-foundation",
  "objc2-core-video",
+]
+
+[[package]]
+name = "objc2-core-services"
+version = "0.3.2"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "583300ad934cba24ff5292aee751ecc070f7ca6b39a574cc21b7b5e588e06a0b"
+dependencies = [
+ "libc",
+ "objc2-core-foundation",
 ]
 
 [[package]]
@@ -4095,7 +4253,7 @@ dependencies = [
  "libc",
  "redox_syscall 0.5.18",
  "smallvec",
- "windows-link",
+ "windows-link 0.2.1",
 ]
 
 [[package]]
@@ -5324,6 +5482,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "serde_spanned"
+version = "1.1.3"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "9c187e0a369471c550af028cba56d4f4fa2a489ad28151ae95a4d340a2a8b782"
+dependencies = [
+ "serde_core",
+]
+
+[[package]]
 name = "serde_urlencoded"
 version = "0.7.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -5381,18 +5548,21 @@ dependencies = [
 
 [[package]]
 name = "sheetswaraq"
-version = "0.20.1"
+version = "0.20.23"
 dependencies = [
  "arboard",
+ "base64 0.22.1",
  "chrono",
  "eframe",
  "egui",
+ "egui_kittest",
  "fmv-macos-events",
  "image",
  "log",
  "muda",
  "objc2 0.6.5",
  "objc2-app-kit 0.3.2",
+ "p256",
  "pollster 1.0.1",
  "rfd",
  "serde_json",
@@ -5407,6 +5577,7 @@ dependencies = [
  "waraq-print",
  "waraq-ui",
  "waraq-update",
+ "waraq-update-notice",
  "winit",
  "winresource",
  "winsafe",
@@ -5414,7 +5585,7 @@ dependencies = [
 
 [[package]]
 name = "sheetswaraq-calc"
-version = "0.20.1"
+version = "0.20.23"
 dependencies = [
  "log",
  "sheetswaraq-core",
@@ -5426,7 +5597,7 @@ dependencies = [
 
 [[package]]
 name = "sheetswaraq-chart"
-version = "0.20.1"
+version = "0.20.23"
 dependencies = [
  "serde",
  "sheetswaraq-calc",
@@ -5438,7 +5609,7 @@ dependencies = [
 
 [[package]]
 name = "sheetswaraq-cli"
-version = "0.20.1"
+version = "0.20.23"
 dependencies = [
  "log",
  "quick-xml 0.42.0",
@@ -5452,7 +5623,7 @@ dependencies = [
 
 [[package]]
 name = "sheetswaraq-core"
-version = "0.20.1"
+version = "0.20.23"
 dependencies = [
  "chrono",
  "js-sys",
@@ -5474,7 +5645,7 @@ dependencies = [
 
 [[package]]
 name = "sheetswaraq-engine"
-version = "0.20.1"
+version = "0.20.23"
 dependencies = [
  "cap-std",
  "getrandom 0.4.3",
@@ -5503,7 +5674,7 @@ dependencies = [
 
 [[package]]
 name = "sheetswaraq-formula"
-version = "0.20.1"
+version = "0.20.23"
 dependencies = [
  "serde",
  "sheetswaraq-core",
@@ -5512,7 +5683,7 @@ dependencies = [
 
 [[package]]
 name = "sheetswaraq-functions"
-version = "0.20.1"
+version = "0.20.23"
 dependencies = [
  "regex",
  "sheetswaraq-core",
@@ -5520,7 +5691,7 @@ dependencies = [
 
 [[package]]
 name = "sheetswaraq-math"
-version = "0.20.1"
+version = "0.20.23"
 dependencies = [
  "ratex-font",
  "ratex-layout",
@@ -5530,7 +5701,7 @@ dependencies = [
 
 [[package]]
 name = "sheetswaraq-mcp"
-version = "0.20.1"
+version = "0.20.23"
 dependencies = [
  "egui",
  "log",
@@ -5544,7 +5715,7 @@ dependencies = [
 
 [[package]]
 name = "sheetswaraq-model"
-version = "0.20.1"
+version = "0.20.23"
 dependencies = [
  "serde",
  "serde_json",
@@ -5558,14 +5729,14 @@ dependencies = [
 
 [[package]]
 name = "sheetswaraq-numfmt"
-version = "0.20.1"
+version = "0.20.23"
 dependencies = [
  "sheetswaraq-core",
 ]
 
 [[package]]
 name = "sheetswaraq-pdf"
-version = "0.20.1"
+version = "0.20.23"
 dependencies = [
  "harfrust 0.12.0",
  "sha2 0.11.1",
@@ -5577,7 +5748,7 @@ dependencies = [
 
 [[package]]
 name = "sheetswaraq-sandbox"
-version = "0.20.1"
+version = "0.20.23"
 dependencies = [
  "landlock",
  "libc",
@@ -5588,7 +5759,7 @@ dependencies = [
 
 [[package]]
 name = "sheetswaraq-ui-egui"
-version = "0.20.1"
+version = "0.20.23"
 dependencies = [
  "egui",
  "egui_extras",
@@ -5596,6 +5767,7 @@ dependencies = [
  "epaint_default_fonts",
  "image",
  "log",
+ "resvg",
  "serde",
  "serde_json",
  "sheetswaraq-chart",
@@ -5605,15 +5777,20 @@ dependencies = [
  "sys-locale",
  "toml",
  "unicode-bidi",
+ "waraq-advisor",
  "waraq-automation",
  "waraq-behavior",
  "waraq-control",
  "waraq-host",
+ "waraq-i18n",
+ "waraq-icons",
  "waraq-keymap",
+ "waraq-licence",
  "waraq-print",
  "waraq-theme",
  "waraq-ui",
  "waraq-update",
+ "waraq-update-notice",
  "waraq-window",
  "web-sys",
  "web-time",
@@ -5622,7 +5799,7 @@ dependencies = [
 
 [[package]]
 name = "sheetswaraq-web"
-version = "0.20.1"
+version = "0.20.23"
 dependencies = [
  "eframe",
  "egui",
@@ -5641,7 +5818,7 @@ dependencies = [
 
 [[package]]
 name = "sheetswaraq-xlsx"
-version = "0.20.1"
+version = "0.20.23"
 dependencies = [
  "quick-xml 0.42.0",
  "sha2 0.11.1",
@@ -6445,6 +6622,60 @@ dependencies = [
 ]
 
 [[package]]
+name = "toml"
+version = "1.2.3+spec-1.1.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "26b1f26e9485c1fa43ee89fe76e9f3fb9e2e52bb227f8594b4d687496b83d073"
+dependencies = [
+ "indexmap",
+ "serde_core",
+ "serde_spanned",
+ "toml_datetime",
+ "toml_parser",
+ "toml_writer",
+ "winnow",
+]
+
+[[package]]
+name = "toml_datetime"
+version = "1.1.3+spec-1.1.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "173f25c883cd2176a2d8212155638c0a60d484a9d84546d270866f40f56b6e49"
+dependencies = [
+ "serde_core",
+]
+
+[[package]]
+name = "toml_edit"
+version = "0.25.22+spec-1.1.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "6b9e2f174230a9e221833335599d494f42b5888d57ba05bad4ea1eea52708a79"
+dependencies = [
+ "indexmap",
+ "serde_core",
+ "serde_spanned",
+ "toml_datetime",
+ "toml_parser",
+ "toml_writer",
+ "winnow",
+]
+
+[[package]]
+name = "toml_parser"
+version = "1.1.7+spec-1.1.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "0bb28d6e049a9766c3bd91a8326e6179f5b132dec87906bb97018ef7a2f3431a"
+dependencies = [
+ "winnow",
+]
+
+[[package]]
+name = "toml_writer"
+version = "1.2.0+spec-1.1.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "009dbb7700f11c55ef83aebbe4c0e9cf1f1ac0844bd8d6f00dc38f302026e13a"
+
+[[package]]
 name = "tower"
 version = "0.5.3"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -6792,9 +7023,18 @@ dependencies = [
 ]
 
 [[package]]
+name = "waraq-advisor"
+version = "0.1.0"
+dependencies = [
+ "egui",
+ "image",
+ "serde_json",
+]
+
+[[package]]
 name = "waraq-ai-agents"
 version = "0.1.0"
-source = "git+https://github.com/waraq-apps/waraq-libs?tag=v1.0.2-sheetswaraq#a1638ab67bce57665271407e1ea685ed52ac61c1"
+source = "git+https://github.com/waraq-apps/waraq-libs?tag=v1.0.22-menus#0684df10a4a66e5adff2b493cad9fa6f02a6fad8"
 dependencies = [
  "dirs",
  "serde",
@@ -6804,17 +7044,19 @@ dependencies = [
 [[package]]
 name = "waraq-appkit"
 version = "0.1.0"
-source = "git+https://github.com/waraq-apps/waraq-libs?tag=v1.0.2-sheetswaraq#a1638ab67bce57665271407e1ea685ed52ac61c1"
+source = "git+https://github.com/waraq-apps/waraq-libs?tag=v1.0.22-menus#0684df10a4a66e5adff2b493cad9fa6f02a6fad8"
 dependencies = [
  "block2 0.6.2",
+ "objc2 0.6.5",
  "objc2-app-kit 0.3.2",
+ "objc2-core-graphics",
  "objc2-foundation 0.3.2",
 ]
 
 [[package]]
 name = "waraq-atomic"
 version = "0.1.0"
-source = "git+https://github.com/waraq-apps/waraq-libs?tag=v1.0.2-sheetswaraq#a1638ab67bce57665271407e1ea685ed52ac61c1"
+source = "git+https://github.com/waraq-apps/waraq-libs?tag=v1.0.22-menus#0684df10a4a66e5adff2b493cad9fa6f02a6fad8"
 dependencies = [
  "rustix 1.1.6",
 ]
@@ -6822,7 +7064,7 @@ dependencies = [
 [[package]]
 name = "waraq-automation"
 version = "0.1.0"
-source = "git+https://github.com/waraq-apps/waraq-libs?tag=v1.0.2-sheetswaraq#a1638ab67bce57665271407e1ea685ed52ac61c1"
+source = "git+https://github.com/waraq-apps/waraq-libs?tag=v1.0.22-menus#0684df10a4a66e5adff2b493cad9fa6f02a6fad8"
 dependencies = [
  "base64 0.23.1",
  "egui",
@@ -6847,7 +7089,7 @@ dependencies = [
 [[package]]
 name = "waraq-behavior"
 version = "0.1.0"
-source = "git+https://github.com/waraq-apps/waraq-libs?tag=v1.0.2-sheetswaraq#a1638ab67bce57665271407e1ea685ed52ac61c1"
+source = "git+https://github.com/waraq-apps/waraq-libs?tag=v1.0.22-menus#0684df10a4a66e5adff2b493cad9fa6f02a6fad8"
 dependencies = [
  "accesskit",
  "bitflags 2.13.2",
@@ -6856,6 +7098,7 @@ dependencies = [
  "serde",
  "smallvec",
  "waraq-host",
+ "waraq-i18n",
  "waraq-keymap",
  "waraq-theme",
  "waraq-tracked",
@@ -6865,12 +7108,12 @@ dependencies = [
 [[package]]
 name = "waraq-cfb"
 version = "0.1.0"
-source = "git+https://github.com/waraq-apps/waraq-libs?tag=v1.0.2-sheetswaraq#a1638ab67bce57665271407e1ea685ed52ac61c1"
+source = "git+https://github.com/waraq-apps/waraq-libs?tag=v1.0.22-menus#0684df10a4a66e5adff2b493cad9fa6f02a6fad8"
 
 [[package]]
 name = "waraq-cloud-ui"
 version = "0.1.0"
-source = "git+https://github.com/waraq-apps/waraq-libs?tag=v1.0.2-sheetswaraq#a1638ab67bce57665271407e1ea685ed52ac61c1"
+source = "git+https://github.com/waraq-apps/waraq-libs?tag=v1.0.22-menus#0684df10a4a66e5adff2b493cad9fa6f02a6fad8"
 dependencies = [
  "egui",
 ]
@@ -6878,27 +7121,38 @@ dependencies = [
 [[package]]
 name = "waraq-codepage"
 version = "0.1.0"
-source = "git+https://github.com/waraq-apps/waraq-libs?tag=v1.0.2-sheetswaraq#a1638ab67bce57665271407e1ea685ed52ac61c1"
+source = "git+https://github.com/waraq-apps/waraq-libs?tag=v1.0.22-menus#0684df10a4a66e5adff2b493cad9fa6f02a6fad8"
 
 [[package]]
 name = "waraq-control"
 version = "0.1.0"
-source = "git+https://github.com/waraq-apps/waraq-libs?tag=v1.0.2-sheetswaraq#a1638ab67bce57665271407e1ea685ed52ac61c1"
+source = "git+https://github.com/waraq-apps/waraq-libs?tag=v1.0.22-menus#0684df10a4a66e5adff2b493cad9fa6f02a6fad8"
 dependencies = [
  "dirs",
- "getrandom 0.3.4",
  "log",
  "serde",
  "serde_json",
  "waraq-ai-agents",
  "waraq-atomic",
+ "waraq-control-protocol",
  "waraq-flags",
+ "waraq-platform",
+]
+
+[[package]]
+name = "waraq-control-protocol"
+version = "0.1.0"
+source = "git+https://github.com/waraq-apps/waraq-libs?tag=v1.0.22-menus#0684df10a4a66e5adff2b493cad9fa6f02a6fad8"
+dependencies = [
+ "getrandom 0.3.4",
+ "serde_json",
+ "subtle",
 ]
 
 [[package]]
 name = "waraq-csv"
 version = "0.1.0"
-source = "git+https://github.com/waraq-apps/waraq-libs?tag=v1.0.2-sheetswaraq#a1638ab67bce57665271407e1ea685ed52ac61c1"
+source = "git+https://github.com/waraq-apps/waraq-libs?tag=v1.0.22-menus#0684df10a4a66e5adff2b493cad9fa6f02a6fad8"
 dependencies = [
  "thiserror 2.0.21",
 ]
@@ -6906,7 +7160,7 @@ dependencies = [
 [[package]]
 name = "waraq-docpath"
 version = "0.1.0"
-source = "git+https://github.com/waraq-apps/waraq-libs?tag=v1.0.2-sheetswaraq#a1638ab67bce57665271407e1ea685ed52ac61c1"
+source = "git+https://github.com/waraq-apps/waraq-libs?tag=v1.0.22-menus#0684df10a4a66e5adff2b493cad9fa6f02a6fad8"
 dependencies = [
  "serde",
 ]
@@ -6914,7 +7168,7 @@ dependencies = [
 [[package]]
 name = "waraq-drawingml"
 version = "0.1.0"
-source = "git+https://github.com/waraq-apps/waraq-libs?tag=v1.0.2-sheetswaraq#a1638ab67bce57665271407e1ea685ed52ac61c1"
+source = "git+https://github.com/waraq-apps/waraq-libs?tag=v1.0.22-menus#0684df10a4a66e5adff2b493cad9fa6f02a6fad8"
 dependencies = [
  "chrono",
  "kurbo",
@@ -6936,7 +7190,7 @@ dependencies = [
 [[package]]
 name = "waraq-flags"
 version = "0.1.0"
-source = "git+https://github.com/waraq-apps/waraq-libs?tag=v1.0.2-sheetswaraq#a1638ab67bce57665271407e1ea685ed52ac61c1"
+source = "git+https://github.com/waraq-apps/waraq-libs?tag=v1.0.22-menus#0684df10a4a66e5adff2b493cad9fa6f02a6fad8"
 dependencies = [
  "dirs",
  "toml_edit",
@@ -6946,7 +7200,7 @@ dependencies = [
 [[package]]
 name = "waraq-font-catalog"
 version = "0.1.0"
-source = "git+https://github.com/waraq-apps/waraq-libs?tag=v1.0.2-sheetswaraq#a1638ab67bce57665271407e1ea685ed52ac61c1"
+source = "git+https://github.com/waraq-apps/waraq-libs?tag=v1.0.22-menus#0684df10a4a66e5adff2b493cad9fa6f02a6fad8"
 dependencies = [
  "harfrust 0.13.3",
  "kurbo",
@@ -6960,12 +7214,21 @@ dependencies = [
 [[package]]
 name = "waraq-fonts-build"
 version = "0.1.0"
-source = "git+https://github.com/waraq-apps/waraq-libs?tag=v1.0.2-sheetswaraq#a1638ab67bce57665271407e1ea685ed52ac61c1"
+source = "git+https://github.com/waraq-apps/waraq-libs?tag=v1.0.22-menus#0684df10a4a66e5adff2b493cad9fa6f02a6fad8"
+
+[[package]]
+name = "waraq-geom"
+version = "0.1.0"
+source = "git+https://github.com/waraq-apps/waraq-libs?tag=v1.0.22-menus#0684df10a4a66e5adff2b493cad9fa6f02a6fad8"
+dependencies = [
+ "kurbo",
+ "serde",
+]
 
 [[package]]
 name = "waraq-gridwaraq-format"
 version = "0.1.0"
-source = "git+https://github.com/waraq-apps/waraq-libs?tag=v1.0.2-sheetswaraq#a1638ab67bce57665271407e1ea685ed52ac61c1"
+source = "git+https://github.com/waraq-apps/waraq-libs?tag=v1.0.22-menus#0684df10a4a66e5adff2b493cad9fa6f02a6fad8"
 dependencies = [
  "serde",
  "serde_json",
@@ -6975,7 +7238,7 @@ dependencies = [
 [[package]]
 name = "waraq-host"
 version = "0.1.0"
-source = "git+https://github.com/waraq-apps/waraq-libs?tag=v1.0.2-sheetswaraq#a1638ab67bce57665271407e1ea685ed52ac61c1"
+source = "git+https://github.com/waraq-apps/waraq-libs?tag=v1.0.22-menus#0684df10a4a66e5adff2b493cad9fa6f02a6fad8"
 dependencies = [
  "bitflags 2.13.2",
  "egui",
@@ -6988,8 +7251,10 @@ dependencies = [
 [[package]]
 name = "waraq-i18n"
 version = "0.1.0"
-source = "git+https://github.com/waraq-apps/waraq-libs?tag=v1.0.2-sheetswaraq#a1638ab67bce57665271407e1ea685ed52ac61c1"
+source = "git+https://github.com/waraq-apps/waraq-libs?tag=v1.0.22-menus#0684df10a4a66e5adff2b493cad9fa6f02a6fad8"
 dependencies = [
+ "brotli",
+ "brotli-decompressor",
  "chrono",
  "fixed_decimal",
  "icu_calendar",
@@ -7014,9 +7279,14 @@ dependencies = [
 ]
 
 [[package]]
+name = "waraq-icons"
+version = "0.1.0"
+source = "git+https://github.com/waraq-apps/waraq-libs?tag=v1.7.0#96e956cadf61370853655492b873d1e21903cc33"
+
+[[package]]
 name = "waraq-keymap"
 version = "0.1.0"
-source = "git+https://github.com/waraq-apps/waraq-libs?tag=v1.0.2-sheetswaraq#a1638ab67bce57665271407e1ea685ed52ac61c1"
+source = "git+https://github.com/waraq-apps/waraq-libs?tag=v1.0.22-menus#0684df10a4a66e5adff2b493cad9fa6f02a6fad8"
 dependencies = [
  "egui",
  "serde",
@@ -7030,8 +7300,8 @@ dependencies = [
 
 [[package]]
 name = "waraq-licence"
-version = "1.0.0"
-source = "git+https://github.com/waraq-apps/waraq-licence?tag=v1.0.0#9e0efc8e0ffe3bf616299810ffe21eef246cdaef"
+version = "1.1.0"
+source = "git+https://github.com/waraq-apps/waraq-licence?tag=v1.1.0#dc3e78eba51dc0097ac3a8ad55a1885c2af6aecc"
 dependencies = [
  "base64 0.22.1",
  "egui",
@@ -7049,7 +7319,7 @@ dependencies = [
 [[package]]
 name = "waraq-math"
 version = "0.1.0"
-source = "git+https://github.com/waraq-apps/waraq-libs?tag=v1.0.2-sheetswaraq#a1638ab67bce57665271407e1ea685ed52ac61c1"
+source = "git+https://github.com/waraq-apps/waraq-libs?tag=v1.0.22-menus#0684df10a4a66e5adff2b493cad9fa6f02a6fad8"
 dependencies = [
  "roxmltree",
  "serde",
@@ -7059,7 +7329,7 @@ dependencies = [
 [[package]]
 name = "waraq-mcp-server"
 version = "0.1.0"
-source = "git+https://github.com/waraq-apps/waraq-libs?tag=v1.0.2-sheetswaraq#a1638ab67bce57665271407e1ea685ed52ac61c1"
+source = "git+https://github.com/waraq-apps/waraq-libs?tag=v1.0.22-menus#0684df10a4a66e5adff2b493cad9fa6f02a6fad8"
 dependencies = [
  "serde_json",
 ]
@@ -7067,15 +7337,16 @@ dependencies = [
 [[package]]
 name = "waraq-nightly"
 version = "0.1.0"
-source = "git+https://github.com/waraq-apps/waraq-libs?tag=v1.0.2-sheetswaraq#a1638ab67bce57665271407e1ea685ed52ac61c1"
+source = "git+https://github.com/waraq-apps/waraq-libs?tag=v1.0.22-menus#0684df10a4a66e5adff2b493cad9fa6f02a6fad8"
 dependencies = [
+ "uds_windows",
  "winsafe",
 ]
 
 [[package]]
 name = "waraq-odf"
 version = "0.1.0"
-source = "git+https://github.com/waraq-apps/waraq-libs?tag=v1.0.2-sheetswaraq#a1638ab67bce57665271407e1ea685ed52ac61c1"
+source = "git+https://github.com/waraq-apps/waraq-libs?tag=v1.0.22-menus#0684df10a4a66e5adff2b493cad9fa6f02a6fad8"
 dependencies = [
  "aes",
  "base64 0.23.1",
@@ -7093,7 +7364,7 @@ dependencies = [
 [[package]]
 name = "waraq-ods"
 version = "0.1.0"
-source = "git+https://github.com/waraq-apps/waraq-libs?tag=v1.0.2-sheetswaraq#a1638ab67bce57665271407e1ea685ed52ac61c1"
+source = "git+https://github.com/waraq-apps/waraq-libs?tag=v1.0.22-menus#0684df10a4a66e5adff2b493cad9fa6f02a6fad8"
 dependencies = [
  "thiserror 2.0.21",
  "waraq-odf",
@@ -7104,7 +7375,7 @@ dependencies = [
 [[package]]
 name = "waraq-offcrypto"
 version = "0.1.0"
-source = "git+https://github.com/waraq-apps/waraq-libs?tag=v1.0.2-sheetswaraq#a1638ab67bce57665271407e1ea685ed52ac61c1"
+source = "git+https://github.com/waraq-apps/waraq-libs?tag=v1.0.22-menus#0684df10a4a66e5adff2b493cad9fa6f02a6fad8"
 dependencies = [
  "aes",
  "base64 0.23.1",
@@ -7121,7 +7392,7 @@ dependencies = [
 [[package]]
 name = "waraq-opc"
 version = "0.1.0"
-source = "git+https://github.com/waraq-apps/waraq-libs?tag=v1.0.2-sheetswaraq#a1638ab67bce57665271407e1ea685ed52ac61c1"
+source = "git+https://github.com/waraq-apps/waraq-libs?tag=v1.0.22-menus#0684df10a4a66e5adff2b493cad9fa6f02a6fad8"
 dependencies = [
  "log",
  "thiserror 2.0.21",
@@ -7130,9 +7401,20 @@ dependencies = [
 ]
 
 [[package]]
+name = "waraq-pathops"
+version = "0.1.0"
+source = "git+https://github.com/waraq-apps/waraq-libs?tag=v1.0.22-menus#0684df10a4a66e5adff2b493cad9fa6f02a6fad8"
+dependencies = [
+ "kurbo",
+ "linesweeper",
+ "thiserror 2.0.21",
+ "waraq-geom",
+]
+
+[[package]]
 name = "waraq-pdf"
 version = "0.1.0"
-source = "git+https://github.com/waraq-apps/waraq-libs?tag=v1.0.2-sheetswaraq#a1638ab67bce57665271407e1ea685ed52ac61c1"
+source = "git+https://github.com/waraq-apps/waraq-libs?tag=v1.0.22-menus#0684df10a4a66e5adff2b493cad9fa6f02a6fad8"
 dependencies = [
  "serde",
 ]
@@ -7140,19 +7422,23 @@ dependencies = [
 [[package]]
 name = "waraq-platform"
 version = "0.1.0"
-source = "git+https://github.com/waraq-apps/waraq-libs?tag=v1.0.2-sheetswaraq#a1638ab67bce57665271407e1ea685ed52ac61c1"
+source = "git+https://github.com/waraq-apps/waraq-libs?tag=v1.0.22-menus#0684df10a4a66e5adff2b493cad9fa6f02a6fad8"
 dependencies = [
  "async-channel",
  "async-io",
  "async-process",
- "core-graphics2",
  "futures-lite",
  "js-sys",
  "log",
+ "notify",
  "objc2-app-kit 0.3.2",
+ "objc2-core-foundation",
+ "objc2-core-graphics",
  "rfd",
  "serde",
  "serde_json",
+ "sha2 0.10.9",
+ "waraq-appkit",
  "waraq-atomic",
  "waraq-docpath",
  "waraq-host",
@@ -7171,7 +7457,7 @@ dependencies = [
 [[package]]
 name = "waraq-print"
 version = "0.1.0"
-source = "git+https://github.com/waraq-apps/waraq-libs?tag=v1.0.2-sheetswaraq#a1638ab67bce57665271407e1ea685ed52ac61c1"
+source = "git+https://github.com/waraq-apps/waraq-libs?tag=v1.0.22-menus#0684df10a4a66e5adff2b493cad9fa6f02a6fad8"
 dependencies = [
  "egui",
  "js-sys",
@@ -7195,7 +7481,7 @@ dependencies = [
 [[package]]
 name = "waraq-quit"
 version = "0.1.0"
-source = "git+https://github.com/waraq-apps/waraq-libs?tag=v1.0.2-sheetswaraq#a1638ab67bce57665271407e1ea685ed52ac61c1"
+source = "git+https://github.com/waraq-apps/waraq-libs?tag=v1.0.22-menus#0684df10a4a66e5adff2b493cad9fa6f02a6fad8"
 dependencies = [
  "dispatch2",
  "objc2 0.6.5",
@@ -7207,7 +7493,7 @@ dependencies = [
 [[package]]
 name = "waraq-settings"
 version = "0.1.0"
-source = "git+https://github.com/waraq-apps/waraq-libs?tag=v1.0.2-sheetswaraq#a1638ab67bce57665271407e1ea685ed52ac61c1"
+source = "git+https://github.com/waraq-apps/waraq-libs?tag=v1.0.22-menus#0684df10a4a66e5adff2b493cad9fa6f02a6fad8"
 dependencies = [
  "dirs",
  "log",
@@ -7224,12 +7510,12 @@ dependencies = [
 [[package]]
 name = "waraq-sheet"
 version = "0.1.0"
-source = "git+https://github.com/waraq-apps/waraq-libs?tag=v1.0.2-sheetswaraq#a1638ab67bce57665271407e1ea685ed52ac61c1"
+source = "git+https://github.com/waraq-apps/waraq-libs?tag=v1.0.22-menus#0684df10a4a66e5adff2b493cad9fa6f02a6fad8"
 
 [[package]]
 name = "waraq-stream-codecs"
 version = "0.1.0"
-source = "git+https://github.com/waraq-apps/waraq-libs?tag=v1.0.2-sheetswaraq#a1638ab67bce57665271407e1ea685ed52ac61c1"
+source = "git+https://github.com/waraq-apps/waraq-libs?tag=v1.0.22-menus#0684df10a4a66e5adff2b493cad9fa6f02a6fad8"
 dependencies = [
  "fax",
  "hayro-ccitt",
@@ -7240,7 +7526,7 @@ dependencies = [
 [[package]]
 name = "waraq-svg"
 version = "0.1.0"
-source = "git+https://github.com/waraq-apps/waraq-libs?tag=v1.0.2-sheetswaraq#a1638ab67bce57665271407e1ea685ed52ac61c1"
+source = "git+https://github.com/waraq-apps/waraq-libs?tag=v1.0.22-menus#0684df10a4a66e5adff2b493cad9fa6f02a6fad8"
 dependencies = [
  "flate2",
  "kurbo",
@@ -7249,15 +7535,15 @@ dependencies = [
  "roxmltree",
  "thiserror 2.0.21",
  "usvg",
- "waraq-vector-geom",
- "waraq-vector-pathops",
+ "waraq-geom",
+ "waraq-pathops",
  "waraq-xml",
 ]
 
 [[package]]
 name = "waraq-theme"
 version = "0.1.0"
-source = "git+https://github.com/waraq-apps/waraq-libs?tag=v1.0.2-sheetswaraq#a1638ab67bce57665271407e1ea685ed52ac61c1"
+source = "git+https://github.com/waraq-apps/waraq-libs?tag=v1.0.22-menus#0684df10a4a66e5adff2b493cad9fa6f02a6fad8"
 dependencies = [
  "bitflags 2.13.2",
  "ecolor",
@@ -7272,12 +7558,12 @@ dependencies = [
 [[package]]
 name = "waraq-tracked"
 version = "0.1.0"
-source = "git+https://github.com/waraq-apps/waraq-libs?tag=v1.0.2-sheetswaraq#a1638ab67bce57665271407e1ea685ed52ac61c1"
+source = "git+https://github.com/waraq-apps/waraq-libs?tag=v1.0.22-menus#0684df10a4a66e5adff2b493cad9fa6f02a6fad8"
 
 [[package]]
 name = "waraq-ui"
 version = "0.1.0"
-source = "git+https://github.com/waraq-apps/waraq-libs?tag=v1.0.2-sheetswaraq#a1638ab67bce57665271407e1ea685ed52ac61c1"
+source = "git+https://github.com/waraq-apps/waraq-libs?tag=v1.0.22-menus#0684df10a4a66e5adff2b493cad9fa6f02a6fad8"
 dependencies = [
  "waraq-cloud-ui",
  "waraq-ui-canvas",
@@ -7291,7 +7577,7 @@ dependencies = [
 [[package]]
 name = "waraq-ui-canvas"
 version = "0.1.0"
-source = "git+https://github.com/waraq-apps/waraq-libs?tag=v1.0.2-sheetswaraq#a1638ab67bce57665271407e1ea685ed52ac61c1"
+source = "git+https://github.com/waraq-apps/waraq-libs?tag=v1.0.22-menus#0684df10a4a66e5adff2b493cad9fa6f02a6fad8"
 dependencies = [
  "egui",
  "serde",
@@ -7307,7 +7593,7 @@ dependencies = [
 [[package]]
 name = "waraq-ui-contract"
 version = "0.1.0"
-source = "git+https://github.com/waraq-apps/waraq-libs?tag=v1.0.2-sheetswaraq#a1638ab67bce57665271407e1ea685ed52ac61c1"
+source = "git+https://github.com/waraq-apps/waraq-libs?tag=v1.0.22-menus#0684df10a4a66e5adff2b493cad9fa6f02a6fad8"
 dependencies = [
  "accesskit",
  "egui",
@@ -7315,6 +7601,7 @@ dependencies = [
  "flate2",
  "inventory",
  "log",
+ "raw-window-handle",
  "scoped-tls",
  "serde",
  "serde_json",
@@ -7345,7 +7632,7 @@ dependencies = [
 [[package]]
 name = "waraq-ui-macros"
 version = "0.1.0"
-source = "git+https://github.com/waraq-apps/waraq-libs?tag=v1.0.2-sheetswaraq#a1638ab67bce57665271407e1ea685ed52ac61c1"
+source = "git+https://github.com/waraq-apps/waraq-libs?tag=v1.0.22-menus#0684df10a4a66e5adff2b493cad9fa6f02a6fad8"
 dependencies = [
  "proc-macro-crate",
  "proc-macro2",
@@ -7356,7 +7643,7 @@ dependencies = [
 [[package]]
 name = "waraq-ui-panels"
 version = "0.1.0"
-source = "git+https://github.com/waraq-apps/waraq-libs?tag=v1.0.2-sheetswaraq#a1638ab67bce57665271407e1ea685ed52ac61c1"
+source = "git+https://github.com/waraq-apps/waraq-libs?tag=v1.0.22-menus#0684df10a4a66e5adff2b493cad9fa6f02a6fad8"
 dependencies = [
  "egui",
  "serde",
@@ -7374,7 +7661,7 @@ dependencies = [
 [[package]]
 name = "waraq-ui-patterns"
 version = "0.1.0"
-source = "git+https://github.com/waraq-apps/waraq-libs?tag=v1.0.2-sheetswaraq#a1638ab67bce57665271407e1ea685ed52ac61c1"
+source = "git+https://github.com/waraq-apps/waraq-libs?tag=v1.0.22-menus#0684df10a4a66e5adff2b493cad9fa6f02a6fad8"
 dependencies = [
  "egui",
  "serde",
@@ -7395,7 +7682,7 @@ dependencies = [
 [[package]]
 name = "waraq-ui-shell"
 version = "0.1.0"
-source = "git+https://github.com/waraq-apps/waraq-libs?tag=v1.0.2-sheetswaraq#a1638ab67bce57665271407e1ea685ed52ac61c1"
+source = "git+https://github.com/waraq-apps/waraq-libs?tag=v1.0.22-menus#0684df10a4a66e5adff2b493cad9fa6f02a6fad8"
 dependencies = [
  "egui",
  "raw-window-handle",
@@ -7415,12 +7702,13 @@ dependencies = [
 [[package]]
 name = "waraq-ui-widgets"
 version = "0.1.0"
-source = "git+https://github.com/waraq-apps/waraq-libs?tag=v1.0.2-sheetswaraq#a1638ab67bce57665271407e1ea685ed52ac61c1"
+source = "git+https://github.com/waraq-apps/waraq-libs?tag=v1.0.22-menus#0684df10a4a66e5adff2b493cad9fa6f02a6fad8"
 dependencies = [
  "egui",
  "log",
  "serde",
  "smallvec",
+ "unicode-segmentation",
  "waraq-behavior",
  "waraq-host",
  "waraq-i18n",
@@ -7434,10 +7722,12 @@ dependencies = [
 [[package]]
 name = "waraq-update"
 version = "0.1.0"
-source = "git+https://github.com/waraq-apps/waraq-libs?tag=v1.0.2-sheetswaraq#a1638ab67bce57665271407e1ea685ed52ac61c1"
+source = "git+https://github.com/waraq-apps/waraq-libs?tag=v1.0.22-menus#0684df10a4a66e5adff2b493cad9fa6f02a6fad8"
 dependencies = [
+ "base64 0.22.1",
  "chrono",
  "dunce",
+ "ed25519-dalek",
  "egui",
  "flate2",
  "image",
@@ -7450,6 +7740,7 @@ dependencies = [
  "sha2 0.10.9",
  "tar",
  "tempfile",
+ "toml",
  "ureq",
  "verifysign",
  "waraq-host",
@@ -7461,30 +7752,20 @@ dependencies = [
 ]
 
 [[package]]
-name = "waraq-vector-geom"
-version = "0.18.0"
-source = "git+https://github.com/waraq-apps/waraq-libs?tag=v1.0.2-sheetswaraq#a1638ab67bce57665271407e1ea685ed52ac61c1"
+name = "waraq-update-notice"
+version = "0.1.0"
+source = "git+https://github.com/waraq-apps/waraq-libs?tag=v1.0.7-update-notice#5663a12f0321b711962965018a1cb5f7bf335d01"
 dependencies = [
- "kurbo",
- "serde",
- "thiserror 2.0.21",
-]
-
-[[package]]
-name = "waraq-vector-pathops"
-version = "0.18.0"
-source = "git+https://github.com/waraq-apps/waraq-libs?tag=v1.0.2-sheetswaraq#a1638ab67bce57665271407e1ea685ed52ac61c1"
-dependencies = [
- "kurbo",
- "linesweeper",
- "thiserror 2.0.21",
- "waraq-vector-geom",
+ "egui",
+ "serde_json",
+ "ureq",
+ "waraq-egui-kit",
 ]
 
 [[package]]
 name = "waraq-web-api"
 version = "0.1.0"
-source = "git+https://github.com/waraq-apps/waraq-libs?tag=v1.0.2-sheetswaraq#a1638ab67bce57665271407e1ea685ed52ac61c1"
+source = "git+https://github.com/waraq-apps/waraq-libs?tag=v1.0.22-menus#0684df10a4a66e5adff2b493cad9fa6f02a6fad8"
 dependencies = [
  "js-sys",
  "serde_json",
@@ -7495,7 +7776,7 @@ dependencies = [
 [[package]]
 name = "waraq-web-host"
 version = "0.1.0"
-source = "git+https://github.com/waraq-apps/waraq-libs?tag=v1.0.2-sheetswaraq#a1638ab67bce57665271407e1ea685ed52ac61c1"
+source = "git+https://github.com/waraq-apps/waraq-libs?tag=v1.0.22-menus#0684df10a4a66e5adff2b493cad9fa6f02a6fad8"
 dependencies = [
  "waraq-host",
  "waraq-platform",
@@ -7507,7 +7788,7 @@ dependencies = [
 [[package]]
 name = "waraq-win32"
 version = "0.1.0"
-source = "git+https://github.com/waraq-apps/waraq-libs?tag=v1.0.2-sheetswaraq#a1638ab67bce57665271407e1ea685ed52ac61c1"
+source = "git+https://github.com/waraq-apps/waraq-libs?tag=v1.0.22-menus#0684df10a4a66e5adff2b493cad9fa6f02a6fad8"
 dependencies = [
  "winsafe",
 ]
@@ -7515,7 +7796,7 @@ dependencies = [
 [[package]]
 name = "waraq-window"
 version = "0.1.0"
-source = "git+https://github.com/waraq-apps/waraq-libs?tag=v1.0.2-sheetswaraq#a1638ab67bce57665271407e1ea685ed52ac61c1"
+source = "git+https://github.com/waraq-apps/waraq-libs?tag=v1.0.22-menus#0684df10a4a66e5adff2b493cad9fa6f02a6fad8"
 dependencies = [
  "egui",
  "muda",
@@ -7539,7 +7820,7 @@ dependencies = [
 [[package]]
 name = "waraq-winprint-gdi"
 version = "0.1.0"
-source = "git+https://github.com/waraq-apps/waraq-libs?tag=v1.0.2-sheetswaraq#a1638ab67bce57665271407e1ea685ed52ac61c1"
+source = "git+https://github.com/waraq-apps/waraq-libs?tag=v1.0.22-menus#0684df10a4a66e5adff2b493cad9fa6f02a6fad8"
 dependencies = [
  "windows-sys 0.61.2",
 ]
@@ -7547,7 +7828,7 @@ dependencies = [
 [[package]]
 name = "waraq-xls"
 version = "0.1.0"
-source = "git+https://github.com/waraq-apps/waraq-libs?tag=v1.0.2-sheetswaraq#a1638ab67bce57665271407e1ea685ed52ac61c1"
+source = "git+https://github.com/waraq-apps/waraq-libs?tag=v1.0.22-menus#0684df10a4a66e5adff2b493cad9fa6f02a6fad8"
 dependencies = [
  "md-5",
  "miniz_oxide 0.9.1",
@@ -7560,7 +7841,7 @@ dependencies = [
 [[package]]
 name = "waraq-xlsx"
 version = "0.1.0"
-source = "git+https://github.com/waraq-apps/waraq-libs?tag=v1.0.2-sheetswaraq#a1638ab67bce57665271407e1ea685ed52ac61c1"
+source = "git+https://github.com/waraq-apps/waraq-libs?tag=v1.0.22-menus#0684df10a4a66e5adff2b493cad9fa6f02a6fad8"
 dependencies = [
  "thiserror 2.0.21",
  "waraq-drawingml",
@@ -7572,7 +7853,7 @@ dependencies = [
 [[package]]
 name = "waraq-xml"
 version = "0.1.0"
-source = "git+https://github.com/waraq-apps/waraq-libs?tag=v1.0.2-sheetswaraq#a1638ab67bce57665271407e1ea685ed52ac61c1"
+source = "git+https://github.com/waraq-apps/waraq-libs?tag=v1.0.22-menus#0684df10a4a66e5adff2b493cad9fa6f02a6fad8"
 dependencies = [
  "quick-xml 0.41.0",
  "serde",
@@ -7582,7 +7863,7 @@ dependencies = [
 [[package]]
 name = "waraq-zip"
 version = "0.1.0"
-source = "git+https://github.com/waraq-apps/waraq-libs?tag=v1.0.2-sheetswaraq#a1638ab67bce57665271407e1ea685ed52ac61c1"
+source = "git+https://github.com/waraq-apps/waraq-libs?tag=v1.0.22-menus#0684df10a4a66e5adff2b493cad9fa6f02a6fad8"
 dependencies = [
  "flate2",
  "thiserror 2.0.21",
@@ -7738,19 +8019,6 @@ name = "wayland-protocols-misc"
 version = "0.3.12"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "6e9567599ef23e09b8dad6e429e5738d4509dfc46b3b21f32841a304d16b29c8"
-dependencies = [
- "bitflags 2.13.2",
- "wayland-backend",
- "wayland-client",
- "wayland-protocols",
- "wayland-scanner",
-]
-
-[[package]]
-name = "wayland-protocols-plasma"
-version = "0.3.12"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "2b6d8cf1eb2c1c31ed1f5643c88a6e53538129d4af80030c8cabd1f9fa884d91"
 dependencies = [
  "bitflags 2.13.2",
  "wayland-backend",
@@ -8081,7 +8349,7 @@ checksum = "b8e83a14d34d0623b51dce9581199302a221863196a1dde71a7663a4c2be9deb"
 dependencies = [
  "windows-implement",
  "windows-interface",
- "windows-link",
+ "windows-link 0.2.1",
  "windows-result",
  "windows-strings",
 ]
@@ -8093,7 +8361,7 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "e1d6f90251fe18a279739e78025bd6ddc52a7e22f921070ccdc67dde84c605cb"
 dependencies = [
  "windows-core",
- "windows-link",
+ "windows-link 0.2.1",
  "windows-threading",
 ]
 
@@ -8126,13 +8394,19 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "f0805222e57f7521d6a62e36fa9163bc891acd422f971defe97d64e70d0a4fe5"
 
 [[package]]
+name = "windows-link"
+version = "0.101.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "f4e57b2aae53a240c62b65069a63eaf8d5fa747f5d0d8e670c5210a98847bce4"
+
+[[package]]
 name = "windows-numerics"
 version = "0.3.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "6e2e40844ac143cdb44aead537bbf727de9b044e107a0f1220392177d15b0f26"
 dependencies = [
  "windows-core",
- "windows-link",
+ "windows-link 0.2.1",
 ]
 
 [[package]]
@@ -8141,7 +8415,7 @@ version = "0.6.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "02752bf7fbdcce7f2a27a742f798510f3e5ad88dbe84871e5168e2120c3d5720"
 dependencies = [
- "windows-link",
+ "windows-link 0.2.1",
  "windows-result",
  "windows-strings",
 ]
@@ -8152,7 +8426,7 @@ version = "0.4.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "7781fa89eaf60850ac3d2da7af8e5242a5ea78d1a11c49bf2910bb5a73853eb5"
 dependencies = [
- "windows-link",
+ "windows-link 0.2.1",
 ]
 
 [[package]]
@@ -8161,7 +8435,7 @@ version = "0.5.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "7837d08f69c77cf6b07689544538e017c1bfcf57e34b4c0ff58e6c2cd3b37091"
 dependencies = [
- "windows-link",
+ "windows-link 0.2.1",
 ]
 
 [[package]]
@@ -8188,7 +8462,16 @@ version = "0.61.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "ae137229bcbd6cdf0f7b80a31df61766145077ddf49416a728b02cb3921ff3fc"
 dependencies = [
- "windows-link",
+ "windows-link 0.2.1",
+]
+
+[[package]]
+name = "windows-sys"
+version = "0.101.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "eed2df9f5f458664c87437f6758f0d93085b06433bf66b2b84c23c19f3d2012c"
+dependencies = [
+ "windows-link 0.101.0",
 ]
 
 [[package]]
@@ -8213,7 +8496,7 @@ version = "0.2.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "3949bd5b99cafdf1c7ca86b43ca564028dfe27d66958f2470940f73d86d75b37"
 dependencies = [
- "windows-link",
+ "windows-link 0.2.1",
 ]
 
 [[package]]
@@ -8267,7 +8550,7 @@ checksum = "589f6da84c646204747d1270a2a5661ea66ed1cced2631d546fdfb155959f9ec"
 [[package]]
 name = "winit"
 version = "0.30.13"
-source = "git+https://github.com/storytold/winit.git?rev=a517b3846ee8457d84ee4975110bfda6797c44dc#a517b3846ee8457d84ee4975110bfda6797c44dc"
+source = "git+https://github.com/storytold/winit.git?rev=3fd7ae64762f82a73b78bd24f453f82c4291067d#3fd7ae64762f82a73b78bd24f453f82c4291067d"
 dependencies = [
  "ahash",
  "android-activity",
@@ -8306,7 +8589,6 @@ dependencies = [
  "wayland-backend",
  "wayland-client",
  "wayland-protocols",
- "wayland-protocols-plasma",
  "web-sys",
  "web-time",
  "windows-sys 0.52.0",
@@ -8569,11 +8851,17 @@ checksum = "e450f9b2ed1dff33c94c12589a87338689467b9c4f5d8a5710bd09a847d2c8a7"
 
 [[package]]
 name = "xtask"
-version = "0.20.1"
+version = "0.20.23"
 dependencies = [
  "serde_json",
  "sheetswaraq-engine",
 ]
+
+[[package]]
+name = "xxhash-rust"
+version = "0.8.21"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "40de123dbb523ebcc00d61ec01840ad192578afc378d859f3429caa38308fad5"
 
 [[package]]
 name = "yoke"
@@ -8905,14 +9193,14 @@ dependencies = [
 [[patch.unused]]
 name = "egui_demo_lib"
 version = "0.37.0"
-source = "git+https://github.com/storytold/egui.git?rev=b9770908e0f304896f9658d239a7b29cf8af1564#b9770908e0f304896f9658d239a7b29cf8af1564"
+source = "git+https://github.com/storytold/egui.git?rev=6efc317490d9aaac118cd7a2bc9471b0a2eca96d#6efc317490d9aaac118cd7a2bc9471b0a2eca96d"
 
 [[patch.unused]]
 name = "egui_inspection"
 version = "0.37.0"
-source = "git+https://github.com/storytold/egui.git?rev=b9770908e0f304896f9658d239a7b29cf8af1564#b9770908e0f304896f9658d239a7b29cf8af1564"
+source = "git+https://github.com/storytold/egui.git?rev=6efc317490d9aaac118cd7a2bc9471b0a2eca96d#6efc317490d9aaac118cd7a2bc9471b0a2eca96d"
 
 [[patch.unused]]
 name = "egui_system_font_provider"
 version = "0.37.0"
-source = "git+https://github.com/storytold/egui.git?rev=b9770908e0f304896f9658d239a7b29cf8af1564#b9770908e0f304896f9658d239a7b29cf8af1564"
+source = "git+https://github.com/storytold/egui.git?rev=6efc317490d9aaac118cd7a2bc9471b0a2eca96d#6efc317490d9aaac118cd7a2bc9471b0a2eca96d"
