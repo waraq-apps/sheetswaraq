@@ -22,7 +22,7 @@ fn the_arabic_share_menu_has_no_english_items() {
         // Plain buttons, and the shared menu rows (menu items) the Share menu is made of.
         [egui::accesskit::Role::Button, egui::accesskit::Role::MenuItem]
             .into_iter()
-            .flat_map(|role| h.get_all_by_role(role).filter_map(|n| n.accesskit_node().label().map(|l| l.to_string())).collect::<Vec<_>>())
+            .flat_map(|role| h.query_all_by_role(role).filter_map(|n| n.accesskit_node().label().map(|l| l.to_string())).collect::<Vec<_>>())
             .collect()
     };
     // The menu's items are the buttons it adds: the ribbon under the popup stays out of it.
