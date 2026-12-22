@@ -404,13 +404,14 @@ pub(super) fn menu_icon(label: &str) -> Option<crate::icons::Icon> {
 
 pub(super) fn menu_items(app: &mut SheetApp, ui: &mut Ui, items: &[(&str, &str, serde_json::Value)]) {
     let mut buttons = Vec::new();
+    let width = items.iter().filter(|(label, ..)| *label != "-").map(|(label, ..)| crate::grid::menus::menu_row_width(ui, label)).fold(0.0_f32, f32::max);
     for (label, id, p) in items {
         if *label == "-" {
             ui.separator();
             continue;
         }
         // Each item with its icon from the shared set, as Excel's menus have (rule M7).
-        let response = crate::grid::menus::menu_row(ui, menu_icon(label), label);
+        let response = crate::grid::menus::menu_row_at_least(ui, menu_icon(label), label, width);
         if let Some(sequence) = keytip_table::item_letter(app.keytips.prefix().unwrap_or_default(), id) {
             keytip(app, ui, sequence, pos2(response.rect.right() - 10.0, response.rect.center().y));
         }
