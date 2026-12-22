@@ -318,7 +318,8 @@ fn chart_gallery(app: &mut SheetApp, ui: &mut Ui, name: &str, sections: crate::c
     // TEMPORARY (0.20.22): in Arabic the shared gallery (v1.0.20-menus) still stretches the menu
     // to about 600 points beside its tiles. Hold
     // the whole menu to the cards (a card and its gap measure 63 points) until waraq-libs does.
-    ui.set_max_width(columns as f32 * CARD_PITCH - CARD_GAP);
+    // Never narrower than three cards, so a one-tile gallery (Pie) keeps its headings whole.
+    ui.set_max_width(columns.max(3) as f32 * CARD_PITCH - CARD_GAP);
     let out = MenuGallery::new(lang.tr(name).to_owned(), &parts)
         .columns(columns)
         .thumb_side(THUMB_SIDE)
