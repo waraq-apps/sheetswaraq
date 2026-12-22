@@ -21,7 +21,7 @@ pub(crate) fn menu_row(ui: &mut Ui, label: &str, paint: impl FnOnce(&Painter, Re
     let y = response.rect.center().y;
     let (icon_x, text_x) = if rtl { (response.rect.right() - 16.0, response.rect.right() - 36.0) } else { (response.rect.left() + 16.0, response.rect.left() + 36.0) };
     paint(ui.painter(), Rect::from_center_size(pos2(icon_x, y), vec2(16.0, 16.0)));
-    let galley = crate::rtl::line(ui.painter(), &text, theme::ui_font(12.5), t.text);
+    let galley = crate::rtl::line(ui, &text);
     crate::rtl::paint_line(ui.painter(), text_x, y, galley, t.text);
     response
 }

@@ -724,6 +724,7 @@ pub(super) fn form_fields(app: &SheetApp, ui: &mut egui::Ui, d: &mut Dialog) {
     let number_label_w = shown
         .iter()
         .filter_map(|f| match f {
+            Field::Number { key, .. } if d.name == "pageSetup" && matches!(*key, "scale" | "fitWidth" | "fitHeight") => None,
             Field::Number { label, .. } if !label.contains("{n}") => Some(ui.painter().layout_no_wrap(lang.tr(label).to_owned(), body.clone(), egui::Color32::BLACK).size().x),
             _ => None,
         })
@@ -772,6 +773,8 @@ pub(super) fn form_fields(app: &SheetApp, ui: &mut egui::Ui, d: &mut Dialog) {
                         ui.checkbox(&mut d.show_password, lang.tr("Show password"));
                     });
                 }
+                // Page Setup's scale and fit boxes stand in their Scaling choices' rows.
+                Field::Number { key, .. } if d.name == "pageSetup" && matches!(key, "scale" | "fitWidth" | "fitHeight") => continue,
                 Field::Number { key, label } => {
                     // Label then box from the reading start: mirrored in Arabic.
                     ui.horizontal(|ui| ui.with_layout(crate::rtl::start(ui.ctx(), egui::Align::Center), |ui| {
@@ -819,11 +822,12 @@ pub(super) fn form_fields(app: &SheetApp, ui: &mut egui::Ui, d: &mut Dialog) {
                         if d.name == "dataValidation" || matches!(key, "paper" | "printQuality") {
                             let selected = options.iter().find(|(val, _)| *val == cur).map(|(_, text)| lang.tr(text)).unwrap_or("");
                             egui::ComboBox::from_id_salt(("dataValidation", key))
-                                .selected_text(selected)
+                                // Through the shared line layout: «ليتر (Letter)» keeps its brackets in Arabic.
+                                .selected_text(crate::rtl::line(ui, selected))
                                 .width(300.0)
                                 .show_ui(ui, |ui| {
                                     for (val, text) in options {
-                                        if ui.selectable_label(cur == val, lang.tr(text)).clicked() {
+                                        if ui.selectable_label(cur == val, crate::rtl::line(ui, lang.tr(text))).clicked() {
                                             d.set_value(key, json!(val));
                                         }
                                     }
@@ -838,7 +842,9 @@ pub(super) fn form_fields(app: &SheetApp, ui: &mut egui::Ui, d: &mut Dialog) {
                                     }
                                 }
                             };
-                            if key == "pageOrder" {
+                            if d.name == "pageSetup" && key == "scaling" {
+                                page_setup_scaling(ui, d, lang, &cur);
+                            } else if key == "pageOrder" {
                                 // Page Setup pictures the order beside its choices.
                                 ui.horizontal(|ui| {
                                     crate::rtl::vertical(ui, |ui| radios(ui, d));
@@ -868,6 +874,49 @@ pub(super) fn form_fields(app: &SheetApp, ui: &mut egui::Ui, d: &mut Dialog) {
             ui.end_row();
         }
     });
+}
+
+/// Page Setup's Scaling as Excel lays it out: each choice with its own boxes on its row
+/// ("Adjust to [100] % normal size", "Fit to [1] page(s) wide by [1] tall"), the other choice's
+/// boxes greyed.
+fn page_setup_scaling(ui: &mut egui::Ui, d: &mut Dialog, lang: crate::i18n::Language, cur: &str) {
+    let rows: [(&str, &str, &[(&str, f64, f64)]); 2] = [
+        ("adjust", "Adjust to {n} % normal size", &[("scale", 10.0, 400.0)]),
+        ("fit", "Fit to {n} page(s) wide by {n} tall", &[("fitWidth", 0.0, 32767.0), ("fitHeight", 0.0, 32767.0)]),
+    ];
+    for (val, label, boxes) in rows {
+        let on = cur == val;
+        ui.horizontal(|ui| {
+            ui.with_layout(crate::rtl::start(ui.ctx(), egui::Align::Center), |ui| {
+                let text = lang.tr(label);
+                let mut parts = text.split("{n}");
+                let first = parts.next().unwrap_or("").trim_end();
+                if ui.radio(on, first).on_hover_cursor(egui::CursorIcon::PointingHand).clicked() {
+                    d.set_value("scaling", json!(val));
+                }
+                for ((key, lo, hi), part) in boxes.iter().zip(parts) {
+                    let mut n = d.values.get(*key).and_then(Json::as_f64).unwrap_or(*lo);
+                    ui.style_mut().drag_value_text_style = egui::TextStyle::Body;
+                    let r = ui.add_enabled(
+                        on,
+                        egui::DragValue::new(&mut n)
+                            .speed(0.5)
+                            .range(*lo..=*hi)
+                            .max_decimals(0)
+                            .custom_formatter(|v, _| crate::widgets::trim_number(v, 0))
+                            .update_while_editing(true),
+                    );
+                    if r.changed() {
+                        d.values.insert((*key).into(), json!(n));
+                    }
+                    let part = part.trim();
+                    if !part.is_empty() {
+                        ui.add_enabled(on, egui::Label::new(part));
+                    }
+                }
+            });
+        });
+    }
 }
 
 /// Page Setup's picture of a page order: four pages, two tall and two wide, numbered in the

@@ -315,11 +315,17 @@ fn chart_gallery(app: &mut SheetApp, ui: &mut Ui, name: &str, sections: crate::c
     // Small tiles, at most three a row (Pie and Scatter only as wide as their longest section),
     // each named in its tooltip and as its accessible name.
     let columns = sections.iter().map(|(_, types)| types.len()).max().unwrap_or(1).clamp(1, 3);
-    // TEMPORARY (0.20.22): in Arabic the shared gallery (v1.0.20-menus) still stretches the menu
-    // to about 600 points beside its tiles. Hold
-    // the whole menu to the cards (a card and its gap measure 63 points) until waraq-libs does.
-    // Never narrower than three cards, so a one-tile gallery (Pie) keeps its headings whole.
-    ui.set_max_width(columns.max(3) as f32 * CARD_PITCH - CARD_GAP);
+    // TEMPORARY (until waraq-libs sizes the popup in Arabic): the shared gallery is as wide as its
+    // cards, or as its widest heading or "More Charts…" row (text plus 56 points), but the Arabic
+    // popup around it still stretches to about 600 points. Hold the menu to that same width.
+    let font = egui::TextStyle::Body.resolve(ui.style());
+    let widest = sections
+        .iter()
+        .map(|(heading, _)| lang.tr(heading))
+        .chain(std::iter::once(lang.tr("More Charts…")))
+        .map(|text| ui.painter().layout_no_wrap(text.to_owned(), font.clone(), egui::Color32::WHITE).size().x.ceil() + 56.0)
+        .fold(0.0_f32, f32::max);
+    ui.set_max_width((columns as f32 * CARD_PITCH - CARD_GAP).max(widest));
     let out = MenuGallery::new(lang.tr(name).to_owned(), &parts)
         .columns(columns)
         .thumb_side(THUMB_SIDE)
