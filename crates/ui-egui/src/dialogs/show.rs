@@ -826,11 +826,13 @@ pub(super) fn form_fields(app: &SheetApp, ui: &mut egui::Ui, d: &mut Dialog) {
                                 .selected_text(crate::rtl::line(ui, selected))
                                 .width(300.0)
                                 .show_ui(ui, |ui| {
-                                    for (val, text) in options {
-                                        if ui.selectable_label(cur == val, crate::rtl::line(ui, lang.tr(text))).clicked() {
-                                            d.set_value(key, json!(val));
+                                    crate::rtl::list(ui, |ui| {
+                                        for (val, text) in options {
+                                            if ui.selectable_label(cur == val, crate::rtl::line(ui, lang.tr(text))).clicked() {
+                                                d.set_value(key, json!(val));
+                                            }
                                         }
-                                    }
+                                    })
                                 })
                                 .response
                                 .labelled_by(field_label.id);

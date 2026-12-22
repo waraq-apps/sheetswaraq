@@ -969,11 +969,13 @@ fn save_as(app: &mut SheetApp, ui: &mut Ui, bs: &mut Backstage, out: &mut Outcom
             // Through the shared line layout, so a type's "(.xlsx)" reads right in Arabic.
             .selected_text(crate::rtl::line(ui, lang.tr(current)))
             .show_ui(ui, |ui| {
-                for (ext, label) in SAVE_TYPES {
-                    if ui.selectable_label(fmt == ext, crate::rtl::line(ui, lang.tr(label))).clicked() {
-                        bs.save_format = ext;
+                crate::rtl::list(ui, |ui| {
+                    for (ext, label) in SAVE_TYPES {
+                        if ui.selectable_label(fmt == ext, crate::rtl::line(ui, lang.tr(label))).clicked() {
+                            bs.save_format = ext;
+                        }
                     }
-                }
+                })
             })
             .response
             .labelled_by(label.id);
