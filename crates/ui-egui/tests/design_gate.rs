@@ -227,8 +227,8 @@ fn design_gate_screens() {
                     shot(&mut h, &format!("{page}-{tag}"));
                     if page == "save-as" {
                         // The file-type list open, to see each type's "(.xlsx)" in the reading order.
-                        if let Some(types) = h.query_all_by_role(egui::accesskit::Role::ComboBox).next() {
-                            types.click();
+                        let opened = h.query_all_by_role(egui::accesskit::Role::ComboBox).next().map(|types| types.click()).is_some();
+                        if opened {
                             h.run_steps(8);
                             shot(&mut h, &format!("save-as-types-{tag}"));
                             h.key_press(Key::Escape);
