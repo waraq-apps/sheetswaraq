@@ -41,6 +41,14 @@ fn pdf_pages(bytes: &[u8]) -> usize {
 #[test]
 #[ignore = "the release basics; run by the Windows build job"]
 fn open_edit_save_reopen_undo_export_and_print() {
+    // The shipped build embeds the Arabic faces (WARAQ_FONTS_DIR with WARAQ_FONTS_REQUIRED); a
+    // build without them prints Arabic as boxes, so this test is meaningless there and stops.
+    let mut probe = sheetswaraq_pdf::PdfDoc::new();
+    probe.add_page(100.0, 100.0).text(0.0, 50.0, 10.0, sheetswaraq_pdf::Font::Helvetica, [0, 0, 0], "مرحبا");
+    assert!(
+        !probe.missing_arabic_font(),
+        "built without the Arabic font bundle: set WARAQ_FONTS_DIR (and WARAQ_FONTS_REQUIRED=1) as the release build does"
+    );
     let dir = std::env::temp_dir().join(format!("sheetswaraq-basics-{}", std::process::id()));
     std::fs::create_dir_all(&dir).unwrap();
     let book = dir.join("Basics.xlsx");

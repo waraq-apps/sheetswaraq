@@ -29,7 +29,9 @@ All scores are printed. A damaged copy that passes fails the check (the measure 
 Manifest (JSON): {"entries": [{"label": "...", "file": "...", "pages": 3,
     "page_size": [595.3, 841.9], "arabic": true, "source": "optional: the PDF as sent"}, ...]}
 
-Usage: python check-pdf.py manifest.json [--pictures DIR]
+Usage: python check-pdf.py [manifest.json] [--pictures DIR] [--self-test FIXTURES]
+--self-test first proves the measure on real pages: FIXTURES/sent.pdf, printed-ok.pdf (must pass)
+and any printed-*.pdf that is wrong, such as printed-boxes.pdf and printed-unjoined.pdf (must fail).
 Needs: pip install pypdf pypdfium2 numpy scipy pillow
 --pictures writes every printed page beside the page sent (readable resolution) for the gate.
 """
@@ -44,7 +46,9 @@ from pypdf import PdfReader
 from scipy import ndimage
 
 TOLERANCE = 3.0  # points
-THRESHOLD = 0.90  # text-ink F1 a printed page must reach against the page sent
+THRESHOLD = 0.75  # text-ink score a printed page must reach against the page sent
+# Measured on real Windows spooler output (Microsoft Print To PDF, Dec 2026): right pages 0.88-0.99;
+# Arabic as boxes 0.00-0.18; Arabic with unjoined letters 0.00-0.36; synthetic damage up to 0.61.
 DPI = 150  # drawing resolution for comparing and for the gate pictures
 SIZE = (1400, 1400)  # comparing size after cropping to ink (aspect kept by padding)
 
@@ -80,7 +84,7 @@ def normalise(m):
         return np.zeros(SIZE[::-1], bool)
     crop = m[ys.min() : ys.max() + 1, xs.min() : xs.max() + 1]
     h, w = crop.shape
-    s = min(SIZE[0] / w, SIZE[1] / h)
+    s = min(1.0, SIZE[0] / w, SIZE[1] / h)  # never enlarge: that magnifies a 1 px shift
     img = Image.fromarray((crop * 255).astype(np.uint8)).resize((max(1, round(w * s)), max(1, round(h * s))), Image.BILINEAR)
     out = np.zeros(SIZE[::-1], bool)
     a = np.asarray(img) > 100
@@ -207,8 +211,35 @@ def check(entry, pictures):
     return not problems
 
 
+def self_test(folder):
+    """The measure must tell right from wrong on real pages: fixtures/sent.pdf against
+    printed-ok.pdf must pass, and against every other printed-*.pdf (boxes, unjoined letters, ...)
+    must fail. Returns True when it does."""
+    sent = text_ink(draw(os.path.join(folder, "sent.pdf"))[0])
+    ok = True
+    for name in sorted(os.listdir(folder)):
+        if not name.startswith("printed-") or not name.endswith(".pdf"):
+            continue
+        value = score(sent, text_ink(draw(os.path.join(folder, name))[0]))
+        should_pass = name == "printed-ok.pdf"
+        right = (value >= THRESHOLD) == should_pass
+        ok &= right
+        verdict = "passes" if value >= THRESHOLD else "fails"
+        print(f"{'OK  ' if right else 'FAIL'} self-test {name}: {value:.3f} {verdict} (threshold {THRESHOLD}, should {'pass' if should_pass else 'fail'})")
+    return ok
+
+
 def main():
     args = sys.argv[1:]
+    if "--self-test" in args:
+        i = args.index("--self-test")
+        folder = args[i + 1]
+        del args[i : i + 2]
+        if not self_test(folder):
+            print("print-check: the measure cannot tell right from wrong pages")
+            return 1
+        if not args:
+            return 0
     pictures = None
     if "--pictures" in args:
         i = args.index("--pictures")

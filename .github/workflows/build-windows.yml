@@ -196,7 +196,7 @@ jobs:
           Get-Content $env:WARAQ_PRINT_MANIFEST | ConvertFrom-Json | ForEach-Object { $_.entries } | ForEach-Object { Copy-Item $_.file $proof }
           # Part 2: page count, paper and orientation, no blank page, Arabic present.
           python -m pip install --quiet pypdf pypdfium2 numpy scipy pillow
-          python ci/print-check/check-pdf.py $env:WARAQ_PRINT_MANIFEST --pictures $proof
+          python ci/print-check/check-pdf.py $env:WARAQ_PRINT_MANIFEST --pictures $proof --self-test ci/print-check/fixtures
           if ($LASTEXITCODE -ne 0) { throw "print check failed" }
       - name: Upload print check
         if: ${{ !cancelled() }}
