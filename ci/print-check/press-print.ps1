@@ -70,14 +70,34 @@ function Save-Picture([string] $Name) {
     Write-Output "picture: $Name.png"
 }
 
-function Find-All([string[]] $Names) {
+# A name as a person reads it: no Arabic diacritics (تابِع = تابع), no access-key marks, trimmed.
+function Plain([string] $Name) {
+    if (-not $Name) { return '' }
+    ($Name -replace '[\u064B-\u0652\u0670&]', '').Trim()
+}
+
+# Every element of the window with a name and a place on screen (AccessKit builds its tree on the
+# first UI Automation query, so an empty answer is retried by the callers).
+function All-Named {
     $root = $AE::FromHandle($script:hwnd)
-    $found = @()
-    foreach ($n in $Names) {
-        $cond = New-Object System.Windows.Automation.PropertyCondition($AE::NameProperty, $n)
-        $found += @($root.FindAll([System.Windows.Automation.TreeScope]::Descendants, $cond))
-    }
-    $found | Where-Object { -not $_.Current.BoundingRectangle.IsEmpty -and $_.Current.BoundingRectangle.Width -gt 0 }
+    @($root.FindAll([System.Windows.Automation.TreeScope]::Descendants, [System.Windows.Automation.Condition]::TrueCondition)) |
+        Where-Object { $_.Current.Name -and -not $_.Current.BoundingRectangle.IsEmpty -and $_.Current.BoundingRectangle.Width -gt 0 }
+}
+
+# The elements named one of $Names: the same name first, else a name that holds it.
+function Find-All([string[]] $Names) {
+    $all = @(All-Named)
+    $script:lastSeen = $all
+    $want = $Names | ForEach-Object { Plain $_ }
+    $same = @($all | Where-Object { $want -contains (Plain $_.Current.Name) })
+    if ($same.Count) { return $same }
+    @($all | Where-Object { $n = Plain $_.Current.Name; @($want | Where-Object { $n.Contains($_) }).Count -gt 0 })
+}
+
+# What UI Automation saw last, for the gate when a search fails.
+function Save-Seen {
+    $lines = @($script:lastSeen | ForEach-Object { $b = $_.Current.BoundingRectangle; "{0}`t{1}`t{2:0},{3:0} {4:0}x{5:0}" -f $_.Current.ControlType.ProgrammaticName, $_.Current.Name, $b.X, $b.Y, $b.Width, $b.Height })
+    [System.IO.File]::WriteAllLines((Join-Path $Pictures 'exe-uia-names.txt'), [string[]] (@("$($lines.Count) named elements") + $lines), (New-Object System.Text.UTF8Encoding $false))
 }
 
 # The element named one of $Names; with -Largest the biggest of them (the Print page's big button,
@@ -132,30 +152,39 @@ if (-not $Printer -or -not $PrintFile) { throw 'run setup-file-printer.ps1 first
 Get-CimInstance Win32_Printer -Filter "Name='$Printer'" | Invoke-CimMethod -MethodName SetDefaultPrinter | Out-Null
 Remove-Item $PrintFile -Force -ErrorAction SilentlyContinue
 $script:lastLen = -1
+$script:lastSeen = @()
 
 $proc = Start-Process -FilePath $Exe -ArgumentList "`"$Workbook`"" -PassThru
 $script:hwnd = Wait-Until { $proc.Refresh(); if ($proc.HasExited) { throw "the exe exited ($($proc.ExitCode))" }; if ($proc.MainWindowHandle -ne 0) { $proc.MainWindowHandle } } 90 'the exe window'
 [WaraqNative]::ShowWindow($script:hwnd, 9) | Out-Null
-[WaraqNative]::MoveWindow($script:hwnd, 0, 0, 1400, 820, $true) | Out-Null
+# The runner's screen is 1024 x 768: the window fills it, less the taskbar.
+Add-Type -AssemblyName System.Windows.Forms
+$area = [System.Windows.Forms.Screen]::PrimaryScreen.WorkingArea
+$W = [Math]::Min(1400, $area.Width); $H = [Math]::Min(820, $area.Height)
+Write-Output "screen work area $($area.Width) x $($area.Height); window $W x $H"
+[WaraqNative]::MoveWindow($script:hwnd, 0, 0, $W, $H, $true) | Out-Null
 Start-Sleep -Seconds 6
 Save-Picture 'exe-01-start'
+# The accessibility tree comes up on the first query: wait for it, and keep what it shows.
+try { $n = Wait-Until { $c = @(All-Named).Count; if ($c -gt 20) { $c } } 30 'the accessibility tree'; Write-Output "accessibility tree: $n named elements" } catch { Write-Output "accessibility tree: $_" }
+$script:lastSeen = @(All-Named); Save-Seen
 
 try {
     # The licence card on a computer with no account: open read-only.
     $ro = $null
-    try { $ro = Find-One @('افتح للقراءة فقط', 'Open read-only') 20 } catch { Write-Output 'no licence card' }
+    try { $ro = Find-One @('تابع للقراءة فقط', 'Continue read-only', 'افتح للقراءة فقط', 'Open read-only') 20 } catch { Write-Output 'no licence card' }
     if ($ro) { Save-Picture 'exe-02-licence-card'; Click $ro }
     # The Arabic interface.
-    try { Click (Find-One @('العربية') 10) } catch { Write-Output 'no language button' }
+    try { Click (Find-One @('العربية') 5) } catch { Write-Output 'no language button' }
     Start-Sleep -Seconds 2
     Save-Picture 'exe-03-workbook-ar'
     # Narrow windows, then back.
-    foreach ($w in 1000, 760) {
-        [WaraqNative]::MoveWindow($script:hwnd, 0, 0, $w, 820, $true) | Out-Null
+    foreach ($w in 900, 760) {
+        [WaraqNative]::MoveWindow($script:hwnd, 0, 0, $w, $H, $true) | Out-Null
         Start-Sleep -Seconds 2
         Save-Picture "exe-narrow-$w"
     }
-    [WaraqNative]::MoveWindow($script:hwnd, 0, 0, 1400, 820, $true) | Out-Null
+    [WaraqNative]::MoveWindow($script:hwnd, 0, 0, $W, $H, $true) | Out-Null
     Start-Sleep -Seconds 2
 
     # 1. File > Print > Print.
@@ -176,7 +205,7 @@ try {
     Start-Sleep -Seconds 1
     $r = New-Object WaraqNative+RECT; [WaraqNative]::GetWindowRect($script:hwnd, [ref] $r) | Out-Null
     [WaraqNative]::SetForegroundWindow($script:hwnd) | Out-Null
-    [WaraqNative]::SetCursorPos($r.Left + 700, $r.Top + 420) | Out-Null
+    [WaraqNative]::SetCursorPos($r.Left + [int]($W / 2), $r.Top + [int]($H / 2)) | Out-Null
     [WaraqNative]::mouse_event(0x0002, 0, 0, 0, [UIntPtr]::Zero); [WaraqNative]::mouse_event(0x0004, 0, 0, 0, [UIntPtr]::Zero)
     Start-Sleep -Seconds 1
     $hkl = [WaraqNative]::LoadKeyboardLayout('00000401', 1)
@@ -194,6 +223,7 @@ try {
     Save-Picture 'exe-after-second-print'
 } catch {
     Save-Picture 'exe-failed'
+    Save-Seen
     throw
 } finally {
     if (-not $proc.HasExited) { $proc.Kill() }
