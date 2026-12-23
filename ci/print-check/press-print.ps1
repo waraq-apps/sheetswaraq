@@ -173,7 +173,18 @@ $script:jiggle = 7
 $script:rootInfo = @()
 
 $proc = Start-Process -FilePath $Exe -ArgumentList "`"$Workbook`"" -PassThru
-$script:hwnd = Wait-Until { $proc.Refresh(); if ($proc.HasExited) { throw "the exe exited ($($proc.ExitCode))" }; if ($proc.MainWindowHandle -ne 0) { $proc.MainWindowHandle } } 90 'the exe window'
+# The program's visible top-level window. Not MainWindowHandle: that can be winit's hidden
+# «Winit Thread Event Target» window, which has no accessibility tree.
+function App-Window {
+    $proc.Refresh()
+    if ($proc.HasExited) { throw "the exe exited ($($proc.ExitCode))" }
+    $cond = New-Object System.Windows.Automation.PropertyCondition($AE::ProcessIdProperty, $proc.Id)
+    $wins = @([System.Windows.Automation.AutomationElement]::RootElement.FindAll([System.Windows.Automation.TreeScope]::Children, $cond)) |
+        Where-Object { $_.Current.ClassName -ne 'Winit Thread Event Target' -and $_.Current.Name -and -not $_.Current.BoundingRectangle.IsEmpty } |
+        Sort-Object { $_.Current.BoundingRectangle.Width * $_.Current.BoundingRectangle.Height } -Descending
+    if ($wins) { Write-Output ("window: '{0}' class '{1}'" -f $wins[0].Current.Name, $wins[0].Current.ClassName) | Out-Host; [IntPtr] $wins[0].Current.NativeWindowHandle }
+}
+$script:hwnd = Wait-Until { App-Window } 90 'the exe window'
 [WaraqNative]::ShowWindow($script:hwnd, 9) | Out-Null
 # The runner's screen is 1024 x 768: the window fills it, less the taskbar.
 Add-Type -AssemblyName System.Windows.Forms
