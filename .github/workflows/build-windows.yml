@@ -178,20 +178,29 @@ jobs:
           SHEETSWARAQ_BUILD_SHA: ${{ github.sha }}
         run: |
           $ErrorActionPreference = 'Stop'
-          $out = Join-Path $env:RUNNER_TEMP 'waraq-print-out.pdf'
-          Start-Service Spooler
-          if (-not (Get-PrinterDriver -Name 'Microsoft Print To PDF' -ErrorAction SilentlyContinue)) {
-            Enable-WindowsOptionalFeature -Online -FeatureName Printing-PrintToPDFServices-Features -All -NoRestart | Out-Null
-          }
-          Add-PrinterPort -Name $out
-          Add-Printer -Name 'Waraq CI File Printer' -DriverName 'Microsoft Print To PDF' -PortName $out
-          Get-Printer -Name 'Waraq CI File Printer' | Format-List Name, DriverName, PortName
-          $env:WARAQ_CI_PRINTER = 'Waraq CI File Printer'
-          $env:WARAQ_CI_PRINT_FILE = $out
+          # Part 1 of the shared print check: a printer whose port is a file.
+          ./ci/print-check/setup-file-printer.ps1
+          $env:WARAQ_PRINT_MANIFEST = Join-Path $env:RUNNER_TEMP 'print-manifest.json'
           $cargoHome = if ($env:CARGO_HOME) { $env:CARGO_HOME } else { "$env:USERPROFILE\.cargo" }
           $env:CARGO_TARGET_X86_64_PC_WINDOWS_MSVC_RUSTFLAGS = "-C target-feature=+crt-static --remap-path-prefix=$cargoHome=deps --remap-path-prefix=$env:GITHUB_WORKSPACE=src"
+          # The app-specific part: open, edit, save, reopen, undo, export, then one print job per sheet.
           cargo test --release -p sheetswaraq --target x86_64-pc-windows-msvc --test basics_print -- --ignored --nocapture
           if ($LASTEXITCODE -ne 0) { throw "release basics failed" }
+          # Part 2: page count, paper and orientation, no blank page, Arabic present.
+          python -m pip install --quiet pypdf
+          python ci/print-check/check-pdf.py $env:WARAQ_PRINT_MANIFEST
+          if ($LASTEXITCODE -ne 0) { throw "print check failed" }
+          $proof = Join-Path $env:RUNNER_TEMP 'print-check'
+          New-Item -ItemType Directory -Force $proof | Out-Null
+          Copy-Item $env:WARAQ_PRINT_MANIFEST $proof
+          Get-Content $env:WARAQ_PRINT_MANIFEST | ConvertFrom-Json | ForEach-Object { $_.entries } | ForEach-Object { Copy-Item $_.file $proof }
+      - name: Upload print check
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: print-check
+          path: ${{ runner.temp }}/print-check
+          if-no-files-found: ignore
       - name: Package portable zip
         id: pack
         shell: pwsh

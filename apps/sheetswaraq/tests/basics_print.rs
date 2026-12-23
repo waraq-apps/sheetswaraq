@@ -79,48 +79,77 @@ fn open_edit_save_reopen_undo_export_and_print() {
     assert!(written.starts_with(b"%PDF-"));
     assert_eq!(pdf_pages(&written), expected, "the exported PDF has every page");
 
-    // Print: the PDF the Print page hands to the spooler.
-    let printed = again.execute("file.print", json!({})).unwrap();
-    assert_eq!(printed["pages"].as_u64().unwrap() as usize, expected, "print and export lay out the same pages");
-    let bytes = sheetswaraq_engine::io::base64_decode(printed["base64"].as_str().unwrap()).unwrap();
-    assert_eq!(pdf_pages(&bytes), expected);
+    // Print: the PDFs the Print page hands to the spooler, one job per sheet: a right-to-left
+    // Arabic sheet in portrait and a landscape sheet, each checked for its own paper.
+    again.execute("view.rightToLeft", json!({"on": true})).unwrap();
+    again.execute("pageLayout.pageSetup", json!({"orientation": "portrait", "paper": "A4"})).unwrap();
+    again.execute("home.insertSheet", json!({"name": "Landscape"})).unwrap();
+    again.execute("sheet.activate", json!({"sheet": "Landscape"})).unwrap();
+    let wide: Vec<_> = (1..=60).map(|r| (0..12).map(|c| json!(format!("خلية {r}-{c}"))).collect::<Vec<_>>()).collect();
+    again.execute("range.setValues", json!({"range": "A1:L60", "values": wide})).unwrap();
+    again.execute("pageLayout.pageSetup", json!({"orientation": "landscape", "paper": "A4"})).unwrap();
 
-    let (Ok(printer), Ok(out)) = (std::env::var("WARAQ_CI_PRINTER"), std::env::var("WARAQ_CI_PRINT_FILE")) else {
-        println!("BASICS: no CI file printer here; spooler print skipped ({expected} pages laid out)");
-        return;
-    };
-    let _ = std::fs::remove_file(&out);
-    // The same job the desktop app's Print button sends (apps/sheetswaraq/src/print.rs).
+    let printer = std::env::var("WARAQ_CI_PRINTER").ok();
+    let out = std::env::var("WARAQ_CI_PRINT_FILE").ok();
+    let mut manifest = vec![json!({"label": "export (the program's own PDF)", "file": pdf_path.to_string_lossy(), "pages": expected, "arabic": true})];
+    for (sheet, label) in [("Sheet1", "print: right-to-left sheet, A4 portrait"), ("Landscape", "print: landscape sheet, A4 landscape")] {
+        again.execute("sheet.activate", json!({"sheet": sheet})).unwrap();
+        let preview = again.execute("file.printPreview", json!({})).unwrap();
+        let first = &preview["pageList"][0];
+        let size = [first["width"].as_f64().unwrap(), first["height"].as_f64().unwrap()];
+        assert_eq!(size[0] > size[1], sheet == "Landscape", "{label}: the engine lays out the asked orientation ({size:?})");
+        let printed = again.execute("file.print", json!({})).unwrap();
+        let pages = printed["pages"].as_u64().unwrap() as usize;
+        assert_eq!(pages as u64, preview["pages"].as_u64().unwrap(), "{label}: print and preview agree");
+        let bytes = sheetswaraq_engine::io::base64_decode(printed["base64"].as_str().unwrap()).unwrap();
+        assert_eq!(pdf_pages(&bytes), pages, "{label}: the print PDF has every page");
+        let (Some(printer), Some(out)) = (printer.as_deref(), out.as_deref()) else {
+            println!("BASICS: no CI file printer here; {label} not sent to a spooler ({pages} pages laid out)");
+            continue;
+        };
+        let file = print_to_file(&bytes, printer, out);
+        let kept = dir.join(format!("printed-{sheet}.pdf"));
+        std::fs::write(&kept, &file).unwrap();
+        println!("BASICS: {label}: {} pages came back from {printer}", pdf_pages(&file));
+        manifest.push(json!({"label": label, "file": kept.to_string_lossy(), "pages": pages, "page_size": size, "arabic": true}));
+    }
+    // Part 2 of the shared print check (ci/print-check/check-pdf.py) reads this.
+    if let Ok(path) = std::env::var("WARAQ_PRINT_MANIFEST") {
+        std::fs::write(&path, serde_json::to_string_pretty(&json!({"entries": manifest})).unwrap()).unwrap();
+        println!("BASICS: manifest written to {path}");
+    }
+}
+
+/// Sends `bytes` the way the desktop app's Print button does (apps/sheetswaraq/src/print.rs) and
+/// returns the PDF the file printer wrote.
+fn print_to_file(bytes: &[u8], printer: &str, out: &str) -> Vec<u8> {
+    let _ = std::fs::remove_file(out);
     let job = waraq_print::Job {
-        printer: Some(printer.clone()),
+        printer: Some(printer.to_owned()),
         copies: 1,
         collate: true,
         scaling: waraq_print::Scaling::ShrinkToFit,
         title: "SheetsWaraq document".into(),
         ..Default::default()
     };
-    let receipt = waraq_print::submit(&bytes, &job).unwrap_or_else(|e| panic!("the spooler refused the job on {printer}: {e}"));
+    let receipt = waraq_print::submit(bytes, &job).unwrap_or_else(|e| panic!("the spooler refused the job on {printer}: {e}"));
     println!("BASICS: spooler accepted the job: {receipt}");
-    // The driver writes the file after the job leaves the queue: wait until it stops growing.
+    // The driver writes the file after the job leaves the queue: wait until it is finished.
     let deadline = std::time::Instant::now() + std::time::Duration::from_secs(180);
     let mut last = 0;
-    let file = loop {
+    loop {
         std::thread::sleep(std::time::Duration::from_secs(2));
-        let len = std::fs::metadata(&out).map(|m| m.len()).unwrap_or(0);
+        let len = std::fs::metadata(out).map(|m| m.len()).unwrap_or(0);
         if len > 0 && len == last
-            && let Ok(file) = std::fs::read(&out)
+            && let Ok(file) = std::fs::read(out)
             && file.ends_with_eof()
         {
-            break file;
+            assert!(file.starts_with(b"%PDF-"), "the printer's file is a PDF");
+            return file;
         }
         last = len;
         assert!(std::time::Instant::now() < deadline, "the printer wrote no finished file at {out} in 3 minutes ({len} bytes)");
-    };
-    assert!(file.starts_with(b"%PDF-"), "the printer's file is a PDF");
-    let got = pdf_pages(&file);
-    println!("BASICS: printed {got} pages to {out}, expected {expected}");
-    assert_eq!(got, expected, "every laid-out page reached the printer");
-    let _ = std::fs::remove_dir_all(&dir);
+    }
 }
 
 trait EndsWithEof {
