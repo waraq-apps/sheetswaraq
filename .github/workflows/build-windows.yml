@@ -272,6 +272,16 @@ jobs:
           python -m pip install --quiet pypdf pypdfium2 numpy scipy pillow
           python ci/print-check/check-pdf.py $env:WARAQ_PRINT_MANIFEST --pictures $proof --self-test ci/print-check/fixtures
           if ($LASTEXITCODE -ne 0) { throw "print check failed" }
+      # Part 3: the order of words in Arabic sentences with punctuation, numbers and an English word,
+      # on every page printed, against an independent bidi reference (python-bidi, pure Python).
+      - name: Word order check
+        if: ${{ !cancelled() }}
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          python -m pip install --quiet pypdfium2 numpy pillow "python-bidi==0.4.2" "arabic-reshaper==3.0.0"
+          python ci/print-check/check-bidi.py $env:WARAQ_PRINT_MANIFEST --font assets/waraq-fonts/ibm-plex-sans-arabic/IBMPlexSansArabic-400.ttf --pictures (Join-Path $env:RUNNER_TEMP 'print-check')
+          if ($LASTEXITCODE -ne 0) { throw "word order check failed" }
       - name: Upload print check
         if: ${{ !cancelled() }}
         uses: actions/upload-artifact@v4

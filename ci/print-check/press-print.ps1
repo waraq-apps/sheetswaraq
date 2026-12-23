@@ -162,7 +162,7 @@ function Wait-Printed([string] $Keep) {
     Copy-Item $file $Keep -Force
     Remove-Item $PrintFile -Force
     $script:lastLen = -1
-    Write-Output "printed: $Keep ($((Get-Item $Keep).Length) bytes)"
+    Write-Output "printed: $Keep ($((Get-Item $Keep).Length) bytes) at $((Get-Date).ToUniversalTime().ToString('HH:mm:ss')) UTC"
 }
 
 # How many P key presses the program's own log has seen (egui-winit's trace): tells whether a
