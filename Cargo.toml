@@ -31,35 +31,35 @@ sheetswaraq-math = { path = "crates/math" }
 # ui-egui, waraq-print in the app, waraq-web-api and waraq-web-host in the web app) comes from one
 # waraq-libs revision.
 # waraq-update: app-specific pretend versions apply to startup and manual checks.
-waraq-update = { git = "https://github.com/waraq-apps/waraq-libs", tag = "v1.0.29-menus", version = "=0.1.0", features = ["ui"] }
+waraq-update = { git = "https://github.com/waraq-apps/waraq-libs", tag = "v1.0.30-menus", version = "=0.1.0", features = ["ui"] }
 # PDF RunLength encoding; this revision also fixes the vendored JBIG2 dependency for Git consumers.
-waraq-pdf = { git = "https://github.com/waraq-apps/waraq-libs", tag = "v1.0.29-menus", version = "0.1.0", default-features = false }
-waraq-stream-codecs = { git = "https://github.com/waraq-apps/waraq-libs", tag = "v1.0.29-menus", version = "0.1.0" }
+waraq-pdf = { git = "https://github.com/waraq-apps/waraq-libs", tag = "v1.0.30-menus", version = "0.1.0", default-features = false }
+waraq-stream-codecs = { git = "https://github.com/waraq-apps/waraq-libs", tag = "v1.0.30-menus", version = "0.1.0" }
 # Compound files ([MS-CFB]) and password-encrypted OOXML packages ([MS-OFFCRYPTO]).
-waraq-cfb = { git = "https://github.com/waraq-apps/waraq-libs", tag = "v1.0.29-menus", version = "0.1.0" }
-waraq-offcrypto = { git = "https://github.com/waraq-apps/waraq-libs", tag = "v1.0.29-menus", version = "0.1.0" }
-waraq-ods = { git = "https://github.com/waraq-apps/waraq-libs", tag = "v1.0.29-menus", version = "0.1.0" }
+waraq-cfb = { git = "https://github.com/waraq-apps/waraq-libs", tag = "v1.0.30-menus", version = "0.1.0" }
+waraq-offcrypto = { git = "https://github.com/waraq-apps/waraq-libs", tag = "v1.0.30-menus", version = "0.1.0" }
+waraq-ods = { git = "https://github.com/waraq-apps/waraq-libs", tag = "v1.0.30-menus", version = "0.1.0" }
 # OPC zip packages (parts, relationships, the zip writer) under `crates/xlsx/src/package.rs`.
-waraq-opc = { git = "https://github.com/waraq-apps/waraq-libs", tag = "v1.0.29-menus", version = "0.1.0" }
+waraq-opc = { git = "https://github.com/waraq-apps/waraq-libs", tag = "v1.0.30-menus", version = "0.1.0" }
 # Delimited text (CSV, TSV) and SYLK; `crates/xlsx/src/csv.rs` and `crates/engine/src/io/sylk.rs`
 # turn them into workbooks.
-waraq-csv = { git = "https://github.com/waraq-apps/waraq-libs", tag = "v1.0.29-menus", version = "0.1.0" }
-waraq-math = { git = "https://github.com/waraq-apps/waraq-libs", tag = "v1.0.29-menus", version = "0.1.0" }
+waraq-csv = { git = "https://github.com/waraq-apps/waraq-libs", tag = "v1.0.30-menus", version = "0.1.0" }
+waraq-math = { git = "https://github.com/waraq-apps/waraq-libs", tag = "v1.0.30-menus", version = "0.1.0" }
 # The native JSON workbook (`.json`, `.scjson`): read, written, and kept newer macros written back.
-waraq-gridwaraq-format = { git = "https://github.com/waraq-apps/waraq-libs", tag = "v1.0.29-menus", version = "0.1.0" }
+waraq-gridwaraq-format = { git = "https://github.com/waraq-apps/waraq-libs", tag = "v1.0.30-menus", version = "0.1.0" }
 # Excel 97-2003 (.xls, BIFF8) workbooks; `crates/xlsx/src/xls.rs` maps them onto the model.
 # SpreadsheetML worksheet/drawing/string/package XML; workbook model mapping stays in sheetswaraq-xlsx.
-waraq-xlsx = { git = "https://github.com/waraq-apps/waraq-libs", tag = "v1.0.29-menus", version = "0.1.0" }
-waraq-xml = { git = "https://github.com/waraq-apps/waraq-libs", tag = "v1.0.29-menus", version = "0.1.0" }
-waraq-xls = { git = "https://github.com/waraq-apps/waraq-libs", tag = "v1.0.29-menus", version = "0.1.0" }
-waraq-drawingml = { git = "https://github.com/waraq-apps/waraq-libs", tag = "v1.0.29-menus", version = "0.1.0" }
-waraq-mcp-server = { git = "https://github.com/waraq-apps/waraq-libs", tag = "v1.0.29-menus", version = "=0.1.0" }
+waraq-xlsx = { git = "https://github.com/waraq-apps/waraq-libs", tag = "v1.0.30-menus", version = "0.1.0" }
+waraq-xml = { git = "https://github.com/waraq-apps/waraq-libs", tag = "v1.0.30-menus", version = "0.1.0" }
+waraq-xls = { git = "https://github.com/waraq-apps/waraq-libs", tag = "v1.0.30-menus", version = "0.1.0" }
+waraq-drawingml = { git = "https://github.com/waraq-apps/waraq-libs", tag = "v1.0.30-menus", version = "0.1.0" }
+waraq-mcp-server = { git = "https://github.com/waraq-apps/waraq-libs", tag = "v1.0.30-menus", version = "=0.1.0" }
 # Agents in the open window: the Waraq Hub's switch, the connection file and the CLI's live
 # client (`waraq-control`, feature `agents`), and the app's link host, control server and Agents page
 # (`waraq-automation`, features `agents` and `ui`).
-waraq-control = { git = "https://github.com/waraq-apps/waraq-libs", tag = "v1.0.29-menus", version = "0.1.0" }
-waraq-automation = { git = "https://github.com/waraq-apps/waraq-libs", tag = "v1.0.29-menus", version = "0.1.0" }
-waraq-nightly = { git = "https://github.com/waraq-apps/waraq-libs", tag = "v1.0.29-menus", version = "0.1.0" }
+waraq-control = { git = "https://github.com/waraq-apps/waraq-libs", tag = "v1.0.30-menus", version = "0.1.0" }
+waraq-automation = { git = "https://github.com/waraq-apps/waraq-libs", tag = "v1.0.30-menus", version = "0.1.0" }
+waraq-nightly = { git = "https://github.com/waraq-apps/waraq-libs", tag = "v1.0.30-menus", version = "0.1.0" }
 
 # foundation
 thiserror = "2"
@@ -101,15 +101,15 @@ skrifa = { version = "0.44", default-features = false, features = ["std"] }
 epaint_default_fonts = "0.37"
 # One native window per workbook: the window list, Window menu titles and the immediate-viewport
 # driver. Same waraq-libs revision as waraq-update above.
-waraq-window = { version = "0.1.0", git = "https://github.com/waraq-apps/waraq-libs", tag = "v1.0.29-menus", default-features = false, features = ["ui"] }
+waraq-window = { version = "0.1.0", git = "https://github.com/waraq-apps/waraq-libs", tag = "v1.0.30-menus", default-features = false, features = ["ui"] }
 # The UI runtime SheetsWaraq's egui UI is hosted by (`crates/ui-egui/src/framework.rs`): who the app is
 # to the framework's dialogs, the runtime's key bindings, the theme mode, window placement and the
 # printer controls. Same waraq-libs revision as above.
-waraq-behavior = { version = "0.1.0", git = "https://github.com/waraq-apps/waraq-libs", tag = "v1.0.29-menus" }
-waraq-host = { version = "0.1.0", git = "https://github.com/waraq-apps/waraq-libs", tag = "v1.0.29-menus" }
-waraq-keymap = { version = "0.1.0", git = "https://github.com/waraq-apps/waraq-libs", tag = "v1.0.29-menus" }
-waraq-theme = { version = "0.1.0", git = "https://github.com/waraq-apps/waraq-libs", tag = "v1.0.29-menus" }
-waraq-print = { version = "0.1.0", git = "https://github.com/waraq-apps/waraq-libs", tag = "v1.0.29-menus", features = ["ui"] }
+waraq-behavior = { version = "0.1.0", git = "https://github.com/waraq-apps/waraq-libs", tag = "v1.0.30-menus" }
+waraq-host = { version = "0.1.0", git = "https://github.com/waraq-apps/waraq-libs", tag = "v1.0.30-menus" }
+waraq-keymap = { version = "0.1.0", git = "https://github.com/waraq-apps/waraq-libs", tag = "v1.0.30-menus" }
+waraq-theme = { version = "0.1.0", git = "https://github.com/waraq-apps/waraq-libs", tag = "v1.0.30-menus" }
+waraq-print = { version = "0.1.0", git = "https://github.com/waraq-apps/waraq-libs", tag = "v1.0.30-menus", features = ["ui"] }
 
 [workspace.lints.rust]
 unsafe_code = "forbid"
