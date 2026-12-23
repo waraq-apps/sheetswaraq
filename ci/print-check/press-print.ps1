@@ -185,13 +185,13 @@ function Try-CtrlP([string] $Tag) {
     [WaraqNative]::SetForegroundWindow($script:hwnd) | Out-Null
     Press-Scan 0x1D; Press-Scan 0x19; Start-Sleep -Milliseconds 80; Press-Scan 0x19 -Up; Press-Scan 0x1D -Up
     Start-Sleep -Seconds 3
-    Save-Picture "exe-ctrlp-$Tag-keyboard"
+    Save-Picture "exe-ctrlp-$Tag-keyboard" | Out-Host
     if (Print-Page-Open) { return 'scan codes' }
     [WaraqNative]::keybd_event(0x11, 0x1D, 0, [UIntPtr]::Zero); [WaraqNative]::keybd_event(0x50, 0x19, 0, [UIntPtr]::Zero)
     Start-Sleep -Milliseconds 80
     [WaraqNative]::keybd_event(0x50, 0x19, 2, [UIntPtr]::Zero); [WaraqNative]::keybd_event(0x11, 0x1D, 2, [UIntPtr]::Zero)
     Start-Sleep -Seconds 3
-    Save-Picture "exe-ctrlp-$Tag-keyboard-vk"
+    Save-Picture "exe-ctrlp-$Tag-keyboard-vk" | Out-Host
     if (Print-Page-Open) { return 'virtual keys' }
     $null
 }
@@ -205,6 +205,9 @@ $script:lastSeen = @()
 $script:jiggle = 7
 $script:rootInfo = @()
 
+# The program's own log, with egui-winit's line for every key (logical and physical): what a
+# keystroke became inside the program, for when a shortcut does nothing.
+$env:RUST_LOG = 'info,egui_winit=trace'
 $proc = Start-Process -FilePath $Exe -ArgumentList "`"$Workbook`"" -PassThru
 # The program's visible top-level window. Not MainWindowHandle: that can be winit's hidden
 # «Winit Thread Event Target» window, which has no accessibility tree.
@@ -296,6 +299,13 @@ try {
     throw
 } finally {
     if (-not $proc.HasExited) { $proc.Kill() }
+    Start-Sleep -Seconds 1
+    $log = Get-ChildItem -Path $env:APPDATA, $env:LOCALAPPDATA -Recurse -Filter 'sheetswaraq.log' -ErrorAction SilentlyContinue | Sort-Object LastWriteTime -Descending | Select-Object -First 1
+    if ($log) {
+        Copy-Item $log.FullName (Join-Path $Pictures 'exe-sheetswaraq.log')
+        Write-Output "program log: $($log.FullName)"
+        Get-Content $log.FullName -Encoding UTF8 | Select-String -Pattern 'KeyP|ControlLeft' | Select-Object -Last 24 | ForEach-Object { "  $($_.Line)" }
+    } else { Write-Output 'program log: not found' }
 }
 
 # 3. Into the manifest, against the job the engine sent for the same sheet.
