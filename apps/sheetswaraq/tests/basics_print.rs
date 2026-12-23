@@ -93,7 +93,11 @@ fn open_edit_save_reopen_undo_export_and_print() {
     again.execute("pageLayout.pageSetup", json!({"orientation": "portrait", "paper": "A4"})).unwrap();
     again.execute("home.insertSheet", json!({"name": "Landscape"})).unwrap();
     again.execute("sheet.activate", json!({"sheet": "Landscape"})).unwrap();
-    let wide: Vec<_> = (1..=60).map(|r| (0..12).map(|c| json!(format!("خلية {r}-{c}"))).collect::<Vec<_>>()).collect();
+    // Each cell names its own address («خلية B10»), so a reader can check every printed cell: an
+    // address reads left to right even after Arabic, where «10-0» would show as «0-10» by the
+    // Unicode bidi rules (digits after an Arabic letter are Arabic numbers; the hyphen between them
+    // takes the paragraph's direction).
+    let wide: Vec<_> = (1..=60).map(|r| (0..12u8).map(|c| json!(format!("خلية {}{r}", (b'A' + c) as char))).collect::<Vec<_>>()).collect();
     again.execute("range.setValues", json!({"range": "A1:L60", "values": wide})).unwrap();
     again.execute("pageLayout.pageSetup", json!({"orientation": "landscape", "paper": "A4"})).unwrap();
 
@@ -124,6 +128,14 @@ fn open_edit_save_reopen_undo_export_and_print() {
         // The job as sent (its Arabic is text), then what the printer made of it, page by page.
         manifest.push(json!({"label": format!("{label} (sent)"), "file": source.to_string_lossy(), "pages": pages, "page_size": size, "arabic": true}));
         manifest.push(json!({"label": label, "file": kept.to_string_lossy(), "pages": pages, "page_size": size, "arabic": true, "source": source.to_string_lossy()}));
+    }
+    // The workbook these jobs were laid out from, the right-to-left sheet active, for the shipped
+    // exe to open and print with its own Print button (ci/print-check/press-print.ps1): its pages
+    // are checked against the job sent above.
+    if let Ok(path) = std::env::var("WARAQ_PRINT_WORKBOOK") {
+        again.execute("sheet.activate", json!({"sheet": "Sheet1"})).unwrap();
+        again.execute("file.saveAs", json!({"path": path})).unwrap();
+        println!("BASICS: workbook for the exe written to {path}");
     }
     // Part 2 of the shared print check (ci/print-check/check-pdf.py) reads this.
     if let Ok(path) = std::env::var("WARAQ_PRINT_MANIFEST") {

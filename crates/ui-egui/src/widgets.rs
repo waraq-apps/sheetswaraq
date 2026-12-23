@@ -554,13 +554,19 @@ impl MoreColors {
 /// through the swatches and Enter applies; the key events are stripped so the grid behind the popup
 /// does not also react (not while More Colors… is open, whose boxes take the keys).
 pub fn color_palette(ui: &mut Ui, theme_colors: &[u32; 12], none_label: &str) -> Option<String> {
-    palette(ui, theme_colors, none_label, true)
+    // The caller's label is English or already translated; either way it shows in the interface's
+    // language. The palette reads from the right in Arabic: headings, the None row and the swatches.
+    let none_label = crate::i18n::current(ui.ctx()).tr(none_label).to_owned();
+    crate::rtl::scope(ui, |ui| palette(ui, theme_colors, &none_label, true)).inner
 }
 
 /// [`color_palette`] without More Colors…, for a menu that closes on any click inside it (a sub-menu
 /// of a context menu), where the picker would vanish as soon as it is used. Recent Colors stays.
 pub fn color_palette_fixed(ui: &mut Ui, theme_colors: &[u32; 12], none_label: &str) -> Option<String> {
-    palette(ui, theme_colors, none_label, false)
+    // The caller's label is English or already translated; either way it shows in the interface's
+    // language. The palette reads from the right in Arabic: headings, the None row and the swatches.
+    let none_label = crate::i18n::current(ui.ctx()).tr(none_label).to_owned();
+    crate::rtl::scope(ui, |ui| palette(ui, theme_colors, &none_label, false)).inner
 }
 
 /// Shared body of [`color_palette`] and [`color_palette_fixed`]: a 7×10 palette (six tinted theme rows

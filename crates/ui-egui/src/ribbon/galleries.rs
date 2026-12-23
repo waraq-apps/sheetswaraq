@@ -5,8 +5,10 @@ use super::{Align2, Cat, Rect, Sense, SheetApp, Stroke, StrokeKind, Tokens, Ui, 
 pub(super) fn table_gallery(app: &mut SheetApp, ui: &mut Ui, cmd: &str) {
     ui.set_width(430.0);
     let Some(wb) = app.session.active().map(|d| d.wb.clone()) else { return };
+    let lang = crate::i18n::current(ui.ctx());
     for (fam, n) in [("Light", 21u32), ("Medium", 28), ("Dark", 11)] {
-        ui.label(egui::RichText::new(fam).strong());
+        // The family heading in the interface's language, at the reading start (the right in Arabic).
+        crate::rtl::scope(ui, |ui| ui.label(egui::RichText::new(lang.tr(fam)).strong()));
         egui::Grid::new(("tg", fam)).spacing(vec2(4.0, 4.0)).show(ui, |ui| {
             for i in 1..=n {
                 let name = format!("TableStyle{fam}{i}");
@@ -15,7 +17,7 @@ pub(super) fn table_gallery(app: &mut SheetApp, ui: &mut Ui, cmd: &str) {
                 if resp.hovered() {
                     ui.painter().rect_stroke(r.expand(1.5), 2.0, Stroke::new(2.0, Tokens::get(ui.ctx()).cat(Cat::Orange)), StrokeKind::Outside);
                 }
-                if resp.on_hover_text(&name).clicked() {
+                if resp.on_hover_text(format!("{} {} {i}", lang.tr("Table Style"), lang.tr(fam))).clicked() {
                     act(app, cmd, json!({"style": name}));
                     ui.close();
                 }
@@ -118,7 +120,7 @@ pub(super) fn cell_style_gallery(app: &mut SheetApp, ui: &mut Ui) {
         ("Number Format", &["Comma", "Comma [0]", "Currency", "Currency [0]", "Percent"]),
     ];
     for (g, names) in groups {
-        ui.label(egui::RichText::new(app.ui.language.tr(g)).strong());
+        crate::rtl::scope(ui, |ui| ui.label(egui::RichText::new(app.ui.language.tr(g)).strong()));
         egui::Grid::new(("csg", *g)).spacing(vec2(4.0, 4.0)).show(ui, |ui| {
             for (i, n) in names.iter().enumerate() {
                 // The built-in style keeps its English name: it is stored in the workbook and sent

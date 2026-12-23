@@ -7,7 +7,7 @@ name: Build Windows (SheetsWaraq)
 on:
   workflow_dispatch:
   push:
-    branches: [main]
+    branches: [main, fixes-0227]
     paths-ignore: ["README.md", "Cargo.lock"]
 
 concurrency:
@@ -184,6 +184,10 @@ jobs:
           # Part 1 of the shared print check: a printer whose port is a file.
           ./ci/print-check/setup-file-printer.ps1
           $env:WARAQ_PRINT_MANIFEST = Join-Path $env:RUNNER_TEMP 'print-manifest.json'
+          "WARAQ_PRINT_MANIFEST=$env:WARAQ_PRINT_MANIFEST" >> $env:GITHUB_ENV
+          # The workbook the shipped exe opens and prints after packaging (press-print.ps1).
+          $env:WARAQ_PRINT_WORKBOOK = Join-Path $env:RUNNER_TEMP 'exe-print.xlsx'
+          "WARAQ_PRINT_WORKBOOK=$env:WARAQ_PRINT_WORKBOOK" >> $env:GITHUB_ENV
           $cargoHome = if ($env:CARGO_HOME) { $env:CARGO_HOME } else { "$env:USERPROFILE\.cargo" }
           $env:CARGO_TARGET_X86_64_PC_WINDOWS_MSVC_RUSTFLAGS = "-C target-feature=+crt-static --remap-path-prefix=$cargoHome=deps --remap-path-prefix=$env:GITHUB_WORKSPACE=src"
           # The app-specific part: open, edit, save, reopen, undo, export, then one print job per sheet.
@@ -194,17 +198,6 @@ jobs:
           New-Item -ItemType Directory -Force $proof | Out-Null
           Copy-Item $env:WARAQ_PRINT_MANIFEST $proof
           Get-Content $env:WARAQ_PRINT_MANIFEST | ConvertFrom-Json | ForEach-Object { $_.entries } | ForEach-Object { Copy-Item $_.file $proof }
-          # Part 2: page count, paper and orientation, no blank page, Arabic present.
-          python -m pip install --quiet pypdf pypdfium2 numpy scipy pillow
-          python ci/print-check/check-pdf.py $env:WARAQ_PRINT_MANIFEST --pictures $proof --self-test ci/print-check/fixtures
-          if ($LASTEXITCODE -ne 0) { throw "print check failed" }
-      - name: Upload print check
-        if: ${{ !cancelled() }}
-        uses: actions/upload-artifact@v4
-        with:
-          name: print-check
-          path: ${{ runner.temp }}/print-check
-          if-no-files-found: ignore
       - name: Package portable zip
         id: pack
         shell: pwsh
@@ -257,6 +250,35 @@ jobs:
           "tag=$Tag" >> $env:GITHUB_OUTPUT
           "sha=$Sha" >> $env:GITHUB_OUTPUT
           "size=$Size" >> $env:GITHUB_OUTPUT
+      # Rule 14 in the shipped exe itself: File > Print > Print, then Ctrl+P on the Arabic keyboard
+      # (physical keys) and a second print in the same session, both to the file printer; pictures
+      # of the pages it passes go to the gate.
+      - name: Print from the shipped exe
+        if: ${{ !cancelled() && steps.pack.outcome == 'success' }}
+        shell: powershell
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $exe = Join-Path (Resolve-Path 'dist') "${{ steps.pack.outputs.name }}\SheetsWaraq.exe"
+          & ./ci/print-check/press-print.ps1 -Exe $exe -Workbook $env:WARAQ_PRINT_WORKBOOK -Manifest $env:WARAQ_PRINT_MANIFEST -Pictures (Join-Path $env:RUNNER_TEMP 'print-check')
+      # Part 2 of the print check: page count, paper and orientation, no blank page, Arabic present,
+      # every printed page like the job sent, and the measure proven on real wrong pages.
+      - name: Print check
+        if: ${{ !cancelled() }}
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $proof = Join-Path $env:RUNNER_TEMP 'print-check'
+          Copy-Item $env:WARAQ_PRINT_MANIFEST $proof -Force
+          python -m pip install --quiet pypdf pypdfium2 numpy scipy pillow
+          python ci/print-check/check-pdf.py $env:WARAQ_PRINT_MANIFEST --pictures $proof --self-test ci/print-check/fixtures
+          if ($LASTEXITCODE -ne 0) { throw "print check failed" }
+      - name: Upload print check
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: print-check
+          path: ${{ runner.temp }}/print-check
+          if-no-files-found: ignore
       # The owner's rule: the old name may appear only in the licence texts (bytes and UTF-16).
       - name: Forbidden word gate
         shell: pwsh
