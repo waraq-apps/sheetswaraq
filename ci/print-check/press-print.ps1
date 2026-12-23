@@ -43,6 +43,7 @@ public static class WaraqNative {
     [DllImport("user32.dll")] public static extern IntPtr GetKeyboardLayout(uint thread);
     [DllImport("user32.dll")] public static extern bool SetProcessDPIAware();
     [DllImport("user32.dll")] public static extern IntPtr GetForegroundWindow();
+    [DllImport("user32.dll")] public static extern bool SystemParametersInfo(uint action, uint param, ref IntPtr value, uint flags);
 }
 "@
 [WaraqNative]::SetProcessDPIAware() | Out-Null
@@ -173,8 +174,9 @@ function Keys-Seen {
 }
 
 # Whether File is open (Ctrl+P opens it on its Print page): its Back entry is there.
-function Print-Page-Open {
-    @(Find-All @('رجوع', 'Back')).Count -gt 0
+# The accessibility tree can lag a frame behind, so the keys must also be in the program's log.
+function Print-Page-Open([int] $KeysBefore) {
+    (Keys-Seen) -gt $KeysBefore -and @(Find-All @('رجوع', 'Back')).Count -gt 0
 }
 
 # Escape to the sheet and a click in it, so the grid has the keyboard.
@@ -194,16 +196,17 @@ function Try-CtrlP([string] $Tag) {
     [WaraqNative]::SetForegroundWindow($script:hwnd) | Out-Null
     $fg = [WaraqNative]::GetForegroundWindow()
     Write-Output ("{0} keyboard: the foreground window is {1}" -f $Tag, $(if ($fg -eq $script:hwnd) { 'the program' } else { "another window (0x{0:X})" -f $fg.ToInt64() }))
+    $before = Keys-Seen
     Press-Scan 0x1D; Press-Scan 0x19; Start-Sleep -Milliseconds 80; Press-Scan 0x19 -Up; Press-Scan 0x1D -Up
     Start-Sleep -Seconds 3
     Save-Picture "exe-ctrlp-$Tag-keyboard" | Out-Host
-    if (Print-Page-Open) { return 'scan codes' }
+    if (Print-Page-Open $before) { return 'scan codes' }
     [WaraqNative]::keybd_event(0x11, 0x1D, 0, [UIntPtr]::Zero); [WaraqNative]::keybd_event(0x50, 0x19, 0, [UIntPtr]::Zero)
     Start-Sleep -Milliseconds 80
     [WaraqNative]::keybd_event(0x50, 0x19, 2, [UIntPtr]::Zero); [WaraqNative]::keybd_event(0x11, 0x1D, 2, [UIntPtr]::Zero)
     Start-Sleep -Seconds 3
     Save-Picture "exe-ctrlp-$Tag-keyboard-vk" | Out-Host
-    if (Print-Page-Open) { return 'virtual keys' }
+    if (Print-Page-Open $before) { return 'virtual keys' }
     $null
 }
 
@@ -219,6 +222,11 @@ $script:rootInfo = @()
 # The program's own log, with egui-winit's line for every key (logical and physical): what a
 # keystroke became inside the program, for when a shortcut does nothing.
 $env:RUST_LOG = 'info,egui_winit=trace'
+# The Arabic keyboard from the program's first moment, as an Arabic user has it: the default input
+# language for new threads. Switching a running window's layout (WM_INPUTLANGCHANGEREQUEST) left
+# the runner delivering no key to the program at all, which tested the runner, not the program.
+$hklArabic = [WaraqNative]::LoadKeyboardLayout('00000401', 1)
+if (-not [WaraqNative]::SystemParametersInfo(0x005A, 0, [ref] $hklArabic, 2)) { throw 'could not make the Arabic keyboard the default' }   # SPI_SETDEFAULTINPUTLANG
 $proc = Start-Process -FilePath $Exe -ArgumentList "`"$Workbook`"" -PassThru
 # The program's visible top-level window. Not MainWindowHandle: that can be winit's hidden
 # «Winit Thread Event Target» window, which has no accessibility tree.
@@ -284,26 +292,17 @@ try {
     [WaraqNative]::SetCursorPos($r.Left + [int]($W / 2), $r.Top + [int]($H / 2)) | Out-Null
     [WaraqNative]::mouse_event(0x0002, 0, 0, 0, [UIntPtr]::Zero); [WaraqNative]::mouse_event(0x0004, 0, 0, 0, [UIntPtr]::Zero)
     Start-Sleep -Seconds 1
-    # The control: the same keys on the English keyboard first, so a failure says whose it is.
-    $script:ctrlpEnglish = Try-CtrlP 'english'
-    Write-Output "Ctrl+P on the English keyboard: $(if ($script:ctrlpEnglish) { "opens Print ($script:ctrlpEnglish)" } else { 'nothing' })"
-    if ($script:ctrlpEnglish) { Back-To-Sheet }
-    $hkl = [WaraqNative]::LoadKeyboardLayout('00000401', 1)
-    [WaraqNative]::PostMessage($script:hwnd, 0x0050, [IntPtr]::Zero, $hkl) | Out-Null   # WM_INPUTLANGCHANGEREQUEST
-    Start-Sleep -Seconds 2
     $thread = [WaraqNative]::GetWindowThreadProcessId($script:hwnd, [IntPtr]::Zero)
     $layout = ([WaraqNative]::GetKeyboardLayout($thread).ToInt64() -band 0xFFFF)
     Write-Output ("keyboard layout of the window: 0x{0:X4}" -f $layout)
-    if ($layout -ne 0x0401) { throw ("the window's keyboard is 0x{0:X4}, not Arabic (0x0401)" -f $layout) }
-    Back-To-Sheet
+    if ($layout -ne 0x0401) { throw ("the window's keyboard is 0x{0:X4}, not Arabic (0x0401): the fault is in the script" -f $layout) }
     $keysBefore = Keys-Seen
     $arabic = Try-CtrlP 'arabic'
     if (-not $arabic) {
         $keysAfter = Keys-Seen
         Write-Output "P presses in the program's log: $keysBefore before the Arabic try, $keysAfter after"
-        $verdict = if ($keysAfter -le $keysBefore) { 'the script: no key press reached the program after the switch to the Arabic keyboard' }
-            elseif ($script:ctrlpEnglish) { "the program: the keys reached it, and Ctrl+P opens Print on the English keyboard ($script:ctrlpEnglish) but not on the Arabic one" }
-            else { 'the script: Ctrl+P opened Print on neither keyboard' }
+        $verdict = if ($keysAfter -le $keysBefore) { 'the script: no key press reached the program' }
+            else { 'the program: the P key reached it on the Arabic keyboard and Print did not open' }
         throw "Ctrl+P on the Arabic keyboard did not open Print; the fault is in $verdict"
     }
     Write-Output "Ctrl+P on the Arabic keyboard ($arabic) opened Print"
