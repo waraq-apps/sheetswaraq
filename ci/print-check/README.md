@@ -30,7 +30,7 @@ One job is printed at a time, because the printer writes every job to the same f
     ./ci/print-check/setup-file-printer.ps1
     $env:WARAQ_PRINT_MANIFEST = Join-Path $env:RUNNER_TEMP 'print-manifest.json'
     cargo test --release -p <app> --target x86_64-pc-windows-msvc --test <basics test> -- --ignored --nocapture
-    python -m pip install --quiet pypdf pypdfium2
+    python -m pip install --quiet pypdf pypdfium2 numpy scipy pillow
     python ci/print-check/check-pdf.py $env:WARAQ_PRINT_MANIFEST
 ```
 

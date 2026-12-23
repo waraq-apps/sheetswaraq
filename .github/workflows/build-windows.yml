@@ -174,6 +174,9 @@ jobs:
       - name: Release basics (print to a file printer)
         shell: pwsh
         env:
+          # The same font bundle as the shipped build: without it the PDF has no Arabic face.
+          WARAQ_FONTS_DIR: ${{ github.workspace }}\waraq-fonts
+          WARAQ_FONTS_REQUIRED: "1"
           SHEETSWARAQ_BUILD_CHANNEL: stable
           SHEETSWARAQ_BUILD_SHA: ${{ github.sha }}
         run: |
@@ -192,7 +195,7 @@ jobs:
           Copy-Item $env:WARAQ_PRINT_MANIFEST $proof
           Get-Content $env:WARAQ_PRINT_MANIFEST | ConvertFrom-Json | ForEach-Object { $_.entries } | ForEach-Object { Copy-Item $_.file $proof }
           # Part 2: page count, paper and orientation, no blank page, Arabic present.
-          python -m pip install --quiet pypdf pypdfium2
+          python -m pip install --quiet pypdf pypdfium2 numpy scipy pillow
           python ci/print-check/check-pdf.py $env:WARAQ_PRINT_MANIFEST --pictures $proof
           if ($LASTEXITCODE -ne 0) { throw "print check failed" }
       - name: Upload print check
