@@ -86,6 +86,7 @@ jobs:
           mkdir -p "$WARAQ_OUT"
           cargo test -p sheetswaraq-ui-egui --test waraq_arabic_render -- --ignored --nocapture
           cargo test -p sheetswaraq --test owner_never_locked -- --ignored --nocapture
+          cargo test -p sheetswaraq --test basics_print -- --ignored --nocapture
       - name: Design gate screenshots
         if: ${{ !cancelled() }}
         env:
@@ -167,6 +168,43 @@ jobs:
           $env:SHEETSWARAQ_BUILD_DATE = (Get-Date).ToUniversalTime().ToString('yyyy-MM-dd')
           cargo build --release -p sheetswaraq -p sheetswaraq-cli --target x86_64-pc-windows-msvc
           if ($LASTEXITCODE -ne 0) { throw "cargo build failed" }
+      # Design gate rule 14: open, edit, save, reopen, undo, export and print in this build, the
+      # print going through the real Windows spooler to a PDF printer whose port is a file, with
+      # the printed page count checked against the engine's.
+      - name: Release basics (print to a file printer)
+        shell: pwsh
+        env:
+          # The same font bundle as the shipped build: without it the PDF has no Arabic face.
+          WARAQ_FONTS_DIR: ${{ github.workspace }}\waraq-fonts
+          WARAQ_FONTS_REQUIRED: "1"
+          SHEETSWARAQ_BUILD_CHANNEL: stable
+          SHEETSWARAQ_BUILD_SHA: ${{ github.sha }}
+        run: |
+          $ErrorActionPreference = 'Stop'
+          # Part 1 of the shared print check: a printer whose port is a file.
+          ./ci/print-check/setup-file-printer.ps1
+          $env:WARAQ_PRINT_MANIFEST = Join-Path $env:RUNNER_TEMP 'print-manifest.json'
+          $cargoHome = if ($env:CARGO_HOME) { $env:CARGO_HOME } else { "$env:USERPROFILE\.cargo" }
+          $env:CARGO_TARGET_X86_64_PC_WINDOWS_MSVC_RUSTFLAGS = "-C target-feature=+crt-static --remap-path-prefix=$cargoHome=deps --remap-path-prefix=$env:GITHUB_WORKSPACE=src"
+          # The app-specific part: open, edit, save, reopen, undo, export, then one print job per sheet.
+          cargo test --release -p sheetswaraq --target x86_64-pc-windows-msvc --test basics_print -- --ignored --nocapture
+          if ($LASTEXITCODE -ne 0) { throw "release basics failed" }
+          # Keep the PDFs for the gate first, so a failed check still leaves its evidence.
+          $proof = Join-Path $env:RUNNER_TEMP 'print-check'
+          New-Item -ItemType Directory -Force $proof | Out-Null
+          Copy-Item $env:WARAQ_PRINT_MANIFEST $proof
+          Get-Content $env:WARAQ_PRINT_MANIFEST | ConvertFrom-Json | ForEach-Object { $_.entries } | ForEach-Object { Copy-Item $_.file $proof }
+          # Part 2: page count, paper and orientation, no blank page, Arabic present.
+          python -m pip install --quiet pypdf pypdfium2 numpy scipy pillow
+          python ci/print-check/check-pdf.py $env:WARAQ_PRINT_MANIFEST --pictures $proof --self-test ci/print-check/fixtures
+          if ($LASTEXITCODE -ne 0) { throw "print check failed" }
+      - name: Upload print check
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: print-check
+          path: ${{ runner.temp }}/print-check
+          if-no-files-found: ignore
       - name: Package portable zip
         id: pack
         shell: pwsh

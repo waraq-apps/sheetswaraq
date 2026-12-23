@@ -182,7 +182,7 @@ pub fn title_bar(app: &mut SheetApp, ui: &mut Ui) {
     });
 }
 
-/// The update control: a grey icon when nothing waits (pressing it checks), a spinner while a
+/// The update control: the refresh picture in its own colours when nothing waits (pressing it checks), a spinner while a
 /// check runs, and a blue icon with the count when an update is ready (pressing it restarts into it).
 fn update_control(app: &mut SheetApp, ui: &mut Ui) {
     use crate::UpdateIcon;
@@ -201,7 +201,8 @@ fn update_control(app: &mut SheetApp, ui: &mut Ui) {
     }
     let glyph = egui::Rect::from_center_size(rect.center(), vec2(16.0, 16.0));
     match icon {
-        UpdateIcon::Idle => crate::icons::paint(ui.painter(), glyph, Icon::Update, t.text_disabled),
+        // In its colours like the other title-bar controls: it is a live button, not a disabled one.
+        UpdateIcon::Idle => crate::icons::paint(ui.painter(), glyph, Icon::Update, t.text),
         UpdateIcon::Checking => {
             ui.put(glyph, egui::Spinner::new().size(14.0).color(t.accent));
         }

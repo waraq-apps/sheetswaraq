@@ -46,7 +46,7 @@ sheetswaraq-mcp = { workspace = true }
 waraq-control = { workspace = true, features = ["agents"] }
 # `--control`: the framework's control server and its token, the ones the agents link runs.
 waraq-automation = { workspace = true, features = ["agents", "ui"] }
-waraq-ui = { git = "https://github.com/waraq-apps/waraq-libs", tag = "v1.0.23-menus" }
+waraq-ui = { git = "https://github.com/waraq-apps/waraq-libs", tag = "v1.0.31-menus" }
 
 [target.'cfg(any(target_os = "linux", target_os = "freebsd"))'.dependencies]
 arboard = { workspace = true, features = ["image-data", "wayland-data-control"] }
@@ -85,6 +85,8 @@ p256 = { version = "0.13", default-features = false, features = ["ecdsa", "std"]
 base64 = "0.22"
 serde_json = "1"
 egui_kittest = { workspace = true, features = ["wgpu"] }
+# The release basics refuse a build without the Arabic font bundle the shipped exe carries.
+sheetswaraq-pdf = { workspace = true }
 
 [[test]]
 name = "mac_menu_appkit"
