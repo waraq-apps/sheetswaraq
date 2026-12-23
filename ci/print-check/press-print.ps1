@@ -226,7 +226,13 @@ $env:RUST_LOG = 'info,egui_winit=trace'
 # language for new threads. Switching a running window's layout (WM_INPUTLANGCHANGEREQUEST) left
 # the runner delivering no key to the program at all, which tested the runner, not the program.
 $hklArabic = [WaraqNative]::LoadKeyboardLayout('00000401', 1)
-if (-not [WaraqNative]::SystemParametersInfo(0x005A, 0, [ref] $hklArabic, 2)) { throw 'could not make the Arabic keyboard the default' }   # SPI_SETDEFAULTINPUTLANG
+# The user's language list with Arabic first and its keyboard as the default input method, as an
+# Arabic Windows has it, then the system default for new threads.
+$langs = New-WinUserLanguageList ar-SA
+$langs.Add('en-US')
+Set-WinUserLanguageList $langs -Force -WarningAction SilentlyContinue
+Set-WinDefaultInputMethodOverride -InputTip '0401:00000401'
+if (-not [WaraqNative]::SystemParametersInfo(0x005A, 0, [ref] $hklArabic, 2)) { Write-Output 'SPI_SETDEFAULTINPUTLANG refused' }
 $proc = Start-Process -FilePath $Exe -ArgumentList "`"$Workbook`"" -PassThru
 # The program's visible top-level window. Not MainWindowHandle: that can be winit's hidden
 # «Winit Thread Event Target» window, which has no accessibility tree.
@@ -294,7 +300,18 @@ try {
     Start-Sleep -Seconds 1
     $thread = [WaraqNative]::GetWindowThreadProcessId($script:hwnd, [IntPtr]::Zero)
     $layout = ([WaraqNative]::GetKeyboardLayout($thread).ToInt64() -band 0xFFFF)
-    Write-Output ("keyboard layout of the window: 0x{0:X4}" -f $layout)
+    Write-Output ("keyboard layout of the window at start: 0x{0:X4}" -f $layout)
+    # Not Arabic yet: switch the way a user does, Left Alt+Shift (the Windows language hotkey).
+    for ($try = 0; $try -lt 3 -and $layout -ne 0x0401; $try++) {
+        [WaraqNative]::SetForegroundWindow($script:hwnd) | Out-Null
+        [WaraqNative]::keybd_event(0xA4, 0x38, 0, [UIntPtr]::Zero); [WaraqNative]::keybd_event(0xA0, 0x2A, 0, [UIntPtr]::Zero)
+        Start-Sleep -Milliseconds 100
+        [WaraqNative]::keybd_event(0xA0, 0x2A, 2, [UIntPtr]::Zero); [WaraqNative]::keybd_event(0xA4, 0x38, 2, [UIntPtr]::Zero)
+        Start-Sleep -Seconds 1
+        $layout = ([WaraqNative]::GetKeyboardLayout($thread).ToInt64() -band 0xFFFF)
+        Write-Output ("keyboard layout after Alt+Shift: 0x{0:X4}" -f $layout)
+    }
+    Back-To-Sheet
     if ($layout -ne 0x0401) { throw ("the window's keyboard is 0x{0:X4}, not Arabic (0x0401): the fault is in the script" -f $layout) }
     $keysBefore = Keys-Seen
     $arabic = Try-CtrlP 'arabic'
