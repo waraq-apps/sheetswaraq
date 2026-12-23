@@ -79,6 +79,13 @@ function Plain([string] $Name) {
 # Every element of the window with a name and a place on screen (AccessKit builds its tree on the
 # first UI Automation query, so an empty answer is retried by the callers).
 function All-Named {
+    # The app draws only when something happens, and AccessKit sends its tree on the next frame
+    # after the first query: a pointer move over the window gives it that frame.
+    $r = New-Object WaraqNative+RECT
+    [WaraqNative]::GetWindowRect($script:hwnd, [ref] $r) | Out-Null
+    $script:jiggle = -$script:jiggle
+    [WaraqNative]::SetCursorPos([int](($r.Left + $r.Right) / 2) + $script:jiggle, $r.Bottom - 60) | Out-Null
+    Start-Sleep -Milliseconds 150
     $root = $AE::FromHandle($script:hwnd)
     @($root.FindAll([System.Windows.Automation.TreeScope]::Descendants, [System.Windows.Automation.Condition]::TrueCondition)) |
         Where-Object { $_.Current.Name -and -not $_.Current.BoundingRectangle.IsEmpty -and $_.Current.BoundingRectangle.Width -gt 0 }
@@ -96,8 +103,17 @@ function Find-All([string[]] $Names) {
 
 # What UI Automation saw last, for the gate when a search fails.
 function Save-Seen {
+    # The window as UI Automation sees it, and its raw children, for when nothing is named.
+    try {
+        $root = $AE::FromHandle($script:hwnd)
+        $c = $root.Current
+        $walker = [System.Windows.Automation.TreeWalker]::RawViewWalker
+        $kids = @(); $k = $walker.GetFirstChild($root)
+        while ($k -and $kids.Count -lt 40) { $kids += ("  child: {0} '{1}' class '{2}' framework '{3}'" -f $k.Current.ControlType.ProgrammaticName, $k.Current.Name, $k.Current.ClassName, $k.Current.FrameworkId); $k = $walker.GetNextSibling($k) }
+        $script:rootInfo = @(("root: {0} '{1}' class '{2}' framework '{3}' pid {4}" -f $c.ControlType.ProgrammaticName, $c.Name, $c.ClassName, $c.FrameworkId, $c.ProcessId)) + $kids
+    } catch { $script:rootInfo = @("root: $_") }
     $lines = @($script:lastSeen | ForEach-Object { $b = $_.Current.BoundingRectangle; "{0}`t{1}`t{2:0},{3:0} {4:0}x{5:0}" -f $_.Current.ControlType.ProgrammaticName, $_.Current.Name, $b.X, $b.Y, $b.Width, $b.Height })
-    [System.IO.File]::WriteAllLines((Join-Path $Pictures 'exe-uia-names.txt'), [string[]] (@("$($lines.Count) named elements") + $lines), (New-Object System.Text.UTF8Encoding $false))
+    [System.IO.File]::WriteAllLines((Join-Path $Pictures 'exe-uia-names.txt'), [string[]] (@("$($lines.Count) named elements") + $script:rootInfo + $lines), (New-Object System.Text.UTF8Encoding $false))
 }
 
 # The element named one of $Names; with -Largest the biggest of them (the Print page's big button,
@@ -153,6 +169,8 @@ Get-CimInstance Win32_Printer -Filter "Name='$Printer'" | Invoke-CimMethod -Meth
 Remove-Item $PrintFile -Force -ErrorAction SilentlyContinue
 $script:lastLen = -1
 $script:lastSeen = @()
+$script:jiggle = 7
+$script:rootInfo = @()
 
 $proc = Start-Process -FilePath $Exe -ArgumentList "`"$Workbook`"" -PassThru
 $script:hwnd = Wait-Until { $proc.Refresh(); if ($proc.HasExited) { throw "the exe exited ($($proc.ExitCode))" }; if ($proc.MainWindowHandle -ne 0) { $proc.MainWindowHandle } } 90 'the exe window'
