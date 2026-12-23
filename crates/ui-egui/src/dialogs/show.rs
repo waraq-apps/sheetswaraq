@@ -410,7 +410,7 @@ pub fn show(app: &mut SheetApp, ctx: &egui::Context) {
                     let accent = crate::theme::Tokens::get(ui.ctx()).accent;
                     let enter = ui.input(|i| i.key_pressed(egui::Key::Enter));
                     // Save first (the default: filled, and Enter presses it), then Don't Save, then Cancel, at the
-                    // reading end of the window: right in English, left in Arabic.
+                    // end edge of the window, Save first in reading order (as ok_cancel does).
                     ui.with_layout(crate::rtl::end(ui.ctx()), |ui| {
                         for (label, answer) in
                             [("Cancel", crate::SaveAnswer::Cancel), ("Don't Save", crate::SaveAnswer::DontSave), ("Save", crate::SaveAnswer::Save)]
@@ -621,18 +621,21 @@ pub(super) fn ok_cancel_enabled(ui: &mut egui::Ui, confirm: &mut bool, open: &mu
     // A row as tall as the buttons: a right-to-left layout straight in the window takes all the
     // height it is offered, which stretched every form dialog to the screen's height.
     ui.horizontal(|ui| {
+        // Like the save prompt: the row at the window's end edge, OK first in reading order
+        // (left of Cancel in English, right of it in Arabic). The end layout places from the end
+        // edge inward, so Cancel goes in first.
         ui.with_layout(crate::rtl::end(ui.ctx()), |ui| {
             let lang = crate::i18n::current(ui.ctx());
             let t = crate::theme::Tokens::get(ui.ctx());
+            if ui.button(format!(" {} ", lang.tr("Cancel"))).clicked() {
+                *open = false;
+            }
             let ok =
                 ui.add_enabled(enabled, egui::Button::new(egui::RichText::new(format!("   {}   ", lang.tr("OK"))).color(t.on_accent)).fill(t.accent));
             // Consume Enter so a newly opened error message cannot dismiss itself (#2189).
             let enter = enabled && ui.input_mut(|i| i.consume_key(egui::Modifiers::NONE, Key::Enter));
             if enabled && (ok.clicked() || enter) {
                 *confirm = true;
-            }
-            if ui.button(format!(" {} ", lang.tr("Cancel"))).clicked() {
-                *open = false;
             }
         });
     });

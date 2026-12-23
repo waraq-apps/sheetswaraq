@@ -108,19 +108,23 @@ pub fn title_bar(app: &mut SheetApp, ui: &mut Ui) {
                 app.run_or_alert("edit.redo", json!({}));
             }
             let more = icon_button(ui, Icon::More, t.text_dim, "More commands", vec2(26.0, ch));
+            // The same rows as every other menu: icon column, text from the reading edge, one line.
             egui::Popup::menu(&more).show(|ui| {
-                for (label, id) in [
-                    ("New Workbook", "file.new"),
-                    ("Open…", "file.open"),
-                    ("Save As…", "file.saveAs"),
-                    ("Sort A to Z", "data.sortAscending"),
-                    ("Calculate Now", "formulas.calculateNow"),
+                ui.spacing_mut().item_spacing.y = 0.0;
+                for (icon, label, id) in [
+                    (Some(Icon::NewFile), "New Workbook", "file.new"),
+                    (Some(Icon::Folder), "Open…", "file.open"),
+                    (Some(Icon::Save), "Save As…", "file.saveAs"),
+                    (Some(Icon::SortAsc), "Sort A to Z", "data.sortAscending"),
+                    (None, "Calculate Now", "formulas.calculateNow"),
                 ] {
-                    if ui.button(crate::i18n::current(ui.ctx()).tr(label)).clicked() {
+                    if crate::grid::menus::menu_row(ui, icon, label).clicked() {
+                        ui.close();
                         app.run_or_alert(id, json!({}));
                     }
                 }
-                if ui.button(crate::i18n::current(ui.ctx()).tr("Print…")).clicked() {
+                if crate::grid::menus::menu_row(ui, Some(Icon::Print), "Print…").clicked() {
+                    ui.close();
                     app.print_now(json!({}));
                 }
             });
