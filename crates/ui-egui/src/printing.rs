@@ -93,9 +93,19 @@ pub fn feedback(message: &Feedback, language: crate::i18n::Language, translate: 
         Feedback::DiscoveryFailed => translate("Printer discovery failed."),
         Feedback::Submitting => translate("Submitting print job…"),
         Feedback::Submitted(receipt) if receipt.trim().is_empty() => translate("Print job submitted."),
-        Feedback::Submitted(receipt) => translate("Print job submitted: {receipt}").replace("{receipt}", receipt),
+        // Windows' receipt is a technical line ("spooled 4 sheet(s)"): said in the interface language.
+        Feedback::Submitted(receipt) => match spooled_pages(receipt) {
+            Some(n) => translate("Sent to the printer (pages: {n}).").replace("{n}", n),
+            None => translate("Print job submitted: {receipt}").replace("{receipt}", receipt),
+        },
         Feedback::Failed(error) => translate("Print failed: {error}").replace("{error}", &language.tr_error(error)),
         Feedback::WorkerStopped => translate("Print failed: the printing worker stopped."),
         _ => String::new(),
     }
+}
+
+/// The page count in Windows' receipt "spooled 4 sheet(s)", a technical line the interface says in its own words.
+fn spooled_pages(receipt: &str) -> Option<&str> {
+    let n = receipt.trim().strip_prefix("spooled ")?.strip_suffix(" sheet(s)")?;
+    (!n.is_empty() && n.bytes().all(|b| b.is_ascii_digit())).then_some(n)
 }

@@ -163,6 +163,39 @@ function Wait-Printed([string] $Keep) {
     Write-Output "printed: $Keep ($((Get-Item $Keep).Length) bytes)"
 }
 
+# Whether File is open (Ctrl+P opens it on its Print page): its Back entry is there.
+function Print-Page-Open {
+    @(Find-All @('رجوع', 'Back')).Count -gt 0
+}
+
+# Escape to the sheet and a click in it, so the grid has the keyboard.
+function Back-To-Sheet {
+    [WaraqNative]::keybd_event(0x1B, 0, 0, [UIntPtr]::Zero); [WaraqNative]::keybd_event(0x1B, 0, 2, [UIntPtr]::Zero)
+    Start-Sleep -Seconds 1
+    $r = New-Object WaraqNative+RECT; [WaraqNative]::GetWindowRect($script:hwnd, [ref] $r) | Out-Null
+    [WaraqNative]::SetForegroundWindow($script:hwnd) | Out-Null
+    [WaraqNative]::SetCursorPos($r.Left + [int](($r.Right - $r.Left) / 2), $r.Top + [int](($r.Bottom - $r.Top) / 2)) | Out-Null
+    [WaraqNative]::mouse_event(0x0002, 0, 0, 0, [UIntPtr]::Zero); [WaraqNative]::mouse_event(0x0004, 0, 0, 0, [UIntPtr]::Zero)
+    Start-Sleep -Seconds 1
+}
+
+# Ctrl+P as a keyboard sends it (scan codes, the layout picks the character), then as virtual keys
+# if that did nothing. Returns how it opened Print ('scan codes' / 'virtual keys'), or $null.
+function Try-CtrlP([string] $Tag) {
+    [WaraqNative]::SetForegroundWindow($script:hwnd) | Out-Null
+    Press-Scan 0x1D; Press-Scan 0x19; Start-Sleep -Milliseconds 80; Press-Scan 0x19 -Up; Press-Scan 0x1D -Up
+    Start-Sleep -Seconds 3
+    Save-Picture "exe-ctrlp-$Tag-keyboard"
+    if (Print-Page-Open) { return 'scan codes' }
+    [WaraqNative]::keybd_event(0x11, 0x1D, 0, [UIntPtr]::Zero); [WaraqNative]::keybd_event(0x50, 0x19, 0, [UIntPtr]::Zero)
+    Start-Sleep -Milliseconds 80
+    [WaraqNative]::keybd_event(0x50, 0x19, 2, [UIntPtr]::Zero); [WaraqNative]::keybd_event(0x11, 0x1D, 2, [UIntPtr]::Zero)
+    Start-Sleep -Seconds 3
+    Save-Picture "exe-ctrlp-$Tag-keyboard-vk"
+    if (Print-Page-Open) { return 'virtual keys' }
+    $null
+}
+
 if (-not $Printer -or -not $PrintFile) { throw 'run setup-file-printer.ps1 first (WARAQ_CI_PRINTER, WARAQ_CI_PRINT_FILE)' }
 # The exe prints to the printer its Print page picks: the default one.
 Get-CimInstance Win32_Printer -Filter "Name='$Printer'" | Invoke-CimMethod -MethodName SetDefaultPrinter | Out-Null
@@ -237,6 +270,10 @@ try {
     [WaraqNative]::SetCursorPos($r.Left + [int]($W / 2), $r.Top + [int]($H / 2)) | Out-Null
     [WaraqNative]::mouse_event(0x0002, 0, 0, 0, [UIntPtr]::Zero); [WaraqNative]::mouse_event(0x0004, 0, 0, 0, [UIntPtr]::Zero)
     Start-Sleep -Seconds 1
+    # The control: the same keys on the English keyboard first, so a failure says whose it is.
+    $script:ctrlpEnglish = Try-CtrlP 'english'
+    Write-Output "Ctrl+P on the English keyboard: $(if ($script:ctrlpEnglish) { "opens Print ($script:ctrlpEnglish)" } else { 'nothing' })"
+    if ($script:ctrlpEnglish) { Back-To-Sheet }
     $hkl = [WaraqNative]::LoadKeyboardLayout('00000401', 1)
     [WaraqNative]::PostMessage($script:hwnd, 0x0050, [IntPtr]::Zero, $hkl) | Out-Null   # WM_INPUTLANGCHANGEREQUEST
     Start-Sleep -Seconds 2
@@ -244,9 +281,12 @@ try {
     $layout = ([WaraqNative]::GetKeyboardLayout($thread).ToInt64() -band 0xFFFF)
     Write-Output ("keyboard layout of the window: 0x{0:X4}" -f $layout)
     if ($layout -ne 0x0401) { throw ("the window's keyboard is 0x{0:X4}, not Arabic (0x0401)" -f $layout) }
-    Press-Scan 0x1D; Press-Scan 0x19; Start-Sleep -Milliseconds 80; Press-Scan 0x19 -Up; Press-Scan 0x1D -Up   # Ctrl+P
-    Start-Sleep -Seconds 3
-    Save-Picture 'exe-ctrlp-arabic-keyboard'
+    $arabic = Try-CtrlP 'arabic'
+    if (-not $arabic) {
+        $verdict = if ($script:ctrlpEnglish) { "the program: Ctrl+P opens Print on the English keyboard ($script:ctrlpEnglish) but not on the Arabic one" } else { 'the script: Ctrl+P reached the program on neither keyboard' }
+        throw "Ctrl+P on the Arabic keyboard did not open Print; the fault is in $verdict"
+    }
+    Write-Output "Ctrl+P on the Arabic keyboard ($arabic) opened Print"
     Click (Find-One @('طباعة', 'Print') 20 -Largest)
     Wait-Printed (Join-Path $Pictures 'printed-exe-ctrlp.pdf')
     Save-Picture 'exe-after-second-print'

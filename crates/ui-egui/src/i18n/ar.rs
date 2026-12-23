@@ -1709,6 +1709,7 @@ pub(super) fn translate(text: &str) -> Option<&'static str> {
         "Format Selection" => "تنسيق التحديد",
         "From Table/Range" => "من جدول/نطاق",
         "From Text/CSV" => "من نص/CSV",
+        "Sent to the printer (pages: {n})." => "أُرسلت إلى الطابعة (عدد الصفحات: {n}).",
         "From Text/CSV…" => "من نص/CSV…",
         "From Clipboard…" => "من الحافظة…",
         "Get Data" => "إحضار البيانات",
