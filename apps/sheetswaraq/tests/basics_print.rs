@@ -108,10 +108,14 @@ fn open_edit_save_reopen_undo_export_and_print() {
             continue;
         };
         let file = print_to_file(&bytes, printer, out);
+        let source = dir.join(format!("source-{sheet}.pdf"));
+        std::fs::write(&source, &bytes).unwrap();
         let kept = dir.join(format!("printed-{sheet}.pdf"));
         std::fs::write(&kept, &file).unwrap();
         println!("BASICS: {label}: {} pages came back from {printer}", pdf_pages(&file));
-        manifest.push(json!({"label": label, "file": kept.to_string_lossy(), "pages": pages, "page_size": size, "arabic": true}));
+        // The job as sent (its Arabic is text), then what the printer made of it, page by page.
+        manifest.push(json!({"label": format!("{label} (sent)"), "file": source.to_string_lossy(), "pages": pages, "page_size": size, "arabic": true}));
+        manifest.push(json!({"label": label, "file": kept.to_string_lossy(), "pages": pages, "page_size": size, "arabic": true, "source": source.to_string_lossy()}));
     }
     // Part 2 of the shared print check (ci/print-check/check-pdf.py) reads this.
     if let Ok(path) = std::env::var("WARAQ_PRINT_MANIFEST") {

@@ -186,14 +186,15 @@ jobs:
           # The app-specific part: open, edit, save, reopen, undo, export, then one print job per sheet.
           cargo test --release -p sheetswaraq --target x86_64-pc-windows-msvc --test basics_print -- --ignored --nocapture
           if ($LASTEXITCODE -ne 0) { throw "release basics failed" }
-          # Part 2: page count, paper and orientation, no blank page, Arabic present.
-          python -m pip install --quiet pypdf
-          python ci/print-check/check-pdf.py $env:WARAQ_PRINT_MANIFEST
-          if ($LASTEXITCODE -ne 0) { throw "print check failed" }
+          # Keep the PDFs for the gate first, so a failed check still leaves its evidence.
           $proof = Join-Path $env:RUNNER_TEMP 'print-check'
           New-Item -ItemType Directory -Force $proof | Out-Null
           Copy-Item $env:WARAQ_PRINT_MANIFEST $proof
           Get-Content $env:WARAQ_PRINT_MANIFEST | ConvertFrom-Json | ForEach-Object { $_.entries } | ForEach-Object { Copy-Item $_.file $proof }
+          # Part 2: page count, paper and orientation, no blank page, Arabic present.
+          python -m pip install --quiet pypdf pypdfium2
+          python ci/print-check/check-pdf.py $env:WARAQ_PRINT_MANIFEST --pictures $proof
+          if ($LASTEXITCODE -ne 0) { throw "print check failed" }
       - name: Upload print check
         if: ${{ !cancelled() }}
         uses: actions/upload-artifact@v4

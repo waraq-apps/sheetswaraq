@@ -9,14 +9,15 @@ One print check for every Waraq program. It proves on a Windows CI runner that a
    - lays out the document;
    - sends each print job the way the program's Print button does (`waraq_print::submit` with the same `Job`);
    - waits for the file printer's PDF and keeps a copy;
-   - writes the manifest that `WARAQ_PRINT_MANIFEST` names: `{"entries": [{"label", "file", "pages", "page_size": [w, h] in pt, "arabic": bool}]}`. Include the program's own export too.
-3. **`check-pdf.py`** is shared and needs `pip install pypdf`. For every entry it checks:
+   - writes the manifest that `WARAQ_PRINT_MANIFEST` names: `{"entries": [{"label", "file", "pages", "page_size": [w, h] in pt, "arabic": bool, "source": the job as sent (printer outputs only)}]}`. Include the program's own export too.
+3. **`check-pdf.py`** is shared and needs `pip install pypdf pypdfium2`. For every entry it checks:
    - the page count equals the laid-out count;
    - each page has the expected paper and orientation, within 3 pt;
-   - no page is blank;
-   - Arabic text is present where asked.
+   - no page is blank (it has ink when drawn);
+   - Arabic text is present where asked, as text, or else every page is drawn like the job sent;
+   - with `source` (the job as sent), every printed page looks like the page sent (correlation ≥ 0.90).
 
-   It prints one line per PDF and exits 1 on any failure.
+   "Microsoft Print To PDF" keeps no text layer for shaped Arabic glyphs. So the Arabic of a printed file is proven by the job as sent (checked as text) plus the page-by-page likeness of what came out. `--pictures DIR` writes every page as a PNG for the gate. The checker prints one line per PDF and exits 1 on any failure.
 
 One job is printed at a time, because the printer writes every job to the same file. Copy it before the next job.
 
@@ -29,7 +30,7 @@ One job is printed at a time, because the printer writes every job to the same f
     ./ci/print-check/setup-file-printer.ps1
     $env:WARAQ_PRINT_MANIFEST = Join-Path $env:RUNNER_TEMP 'print-manifest.json'
     cargo test --release -p <app> --target x86_64-pc-windows-msvc --test <basics test> -- --ignored --nocapture
-    python -m pip install --quiet pypdf
+    python -m pip install --quiet pypdf pypdfium2
     python ci/print-check/check-pdf.py $env:WARAQ_PRINT_MANIFEST
 ```
 
