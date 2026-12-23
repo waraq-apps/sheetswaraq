@@ -592,6 +592,12 @@ fn palette(ui: &mut Ui, theme_colors: &[u32; 12], none_label: &str, more_colors:
         ui.input(|i| {
             dl = i.key_pressed(egui::Key::ArrowLeft);
             dr = i.key_pressed(egui::Key::ArrowRight);
+        });
+        // In Arabic the colours run from the right: the arrow keys follow what is seen.
+        if crate::rtl::on(ui.ctx()) {
+            std::mem::swap(&mut dl, &mut dr);
+        }
+        ui.input(|i| {
             du = i.key_pressed(egui::Key::ArrowUp);
             dd = i.key_pressed(egui::Key::ArrowDown);
             ent = i.key_pressed(egui::Key::Enter);
@@ -664,8 +670,12 @@ fn palette(ui: &mut Ui, theme_colors: &[u32; 12], none_label: &str, more_colors:
     ui.label(egui::RichText::new(crate::i18n::current(ui.ctx()).tr("Theme Colors")).small());
     let order = [0usize, 1, 2, 3, 4, 5, 6, 7, 8, 9];
     let tints = [0.0f64, 0.8, 0.6, 0.4, -0.25, -0.5];
-    egui::Grid::new(ui.scope_id().with("theme_grid")).spacing(vec2(2.0, 2.0)).show(ui, |ui| {
-        for (row, tint) in tints.iter().enumerate() {
+    // Rows that follow the reading direction, like the standard colours below (a grid does not
+    // mirror): in Arabic the first colour is at the right.
+    ui.spacing_mut().item_spacing.y = 2.0;
+    for (row, tint) in tints.iter().enumerate() {
+        ui.horizontal(|ui| {
+            ui.spacing_mut().item_spacing.x = 2.0;
             for (col, &i) in order.iter().enumerate() {
                 let base = theme_colors.get(i).copied().unwrap_or(0);
                 let rgb = [(base >> 16) as u8, (base >> 8) as u8, base as u8];
@@ -681,9 +691,8 @@ fn palette(ui: &mut Ui, theme_colors: &[u32; 12], none_label: &str, more_colors:
                     picked = Some(theme_hex(base, *tint));
                 }
             }
-            ui.end_row();
-        }
-    });
+        });
+    }
     ui.label(egui::RichText::new(crate::i18n::current(ui.ctx()).tr("Standard Colors")).small());
     ui.horizontal(|ui| {
         ui.spacing_mut().item_spacing.x = 2.0;

@@ -1709,6 +1709,8 @@ pub(super) fn translate(text: &str) -> Option<&'static str> {
         "Format Selection" => "تنسيق التحديد",
         "From Table/Range" => "من جدول/نطاق",
         "From Text/CSV" => "من نص/CSV",
+        "From Text/CSV…" => "من نص/CSV…",
+        "From Clipboard…" => "من الحافظة…",
         "Get Data" => "إحضار البيانات",
         "Grand Totals" => "الإجماليات الكلية",
         "Group Field" => "تجميع الحقل",

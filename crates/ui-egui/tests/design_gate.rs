@@ -181,6 +181,38 @@ fn shot(h: &mut Harness, name: &str) {
     h.render().expect("render").save(out.join(format!("{name}.png"))).expect("save");
 }
 
+/// Every layer on screen at this moment, top first (sampled on an 8 px grid, the only way the
+/// layer list is reachable here), each with its order, id and area rect, plus every widget named
+/// `label` (the tile and its tooltip): for the popup library when a tooltip covers a tile.
+fn layers(h: &Harness, label: &str, name: &str) {
+    let out = std::path::PathBuf::from(std::env::var("WARAQ_OUT").expect("WARAQ_OUT"));
+    let screen = h.ctx.content_rect();
+    let mut seen: Vec<egui::LayerId> = Vec::new();
+    let mut y = screen.top();
+    while y < screen.bottom() {
+        let mut x = screen.left();
+        while x < screen.right() {
+            if let Some(l) = h.ctx.layer_id_at(egui::pos2(x, y))
+                && !seen.contains(&l)
+            {
+                seen.push(l);
+            }
+            x += 8.0;
+        }
+        y += 8.0;
+    }
+    let mut lines = vec![format!("screen {screen:?}"), "layers found under the pointer grid (order, id, area rect):".to_owned()];
+    for l in &seen {
+        let rect = h.ctx.memory(|m| m.area_rect(l.id));
+        lines.push(format!("  {:?}\t{:?}\t{rect:?}", l.order, l.id));
+    }
+    lines.push(format!("widgets named «{label}» (accessibility rects):"));
+    for node in h.query_all_by_label(label) {
+        lines.push(format!("  {:?}\t{:?}", node.accesskit_node().role(), node.rect()));
+    }
+    std::fs::write(out.join(format!("{name}-layers.txt")), lines.join("\n")).expect("save layers");
+}
+
 #[test]
 #[ignore = "writes screenshots; run by the build workflow"]
 fn design_gate_screens() {
@@ -282,6 +314,7 @@ fn design_gate_screens() {
                         std::thread::sleep(std::time::Duration::from_millis(700));
                         h.run_steps(6);
                         shot(&mut h, &format!("{slug}-tooltip-{tag}"));
+                        layers(&h, &name, &format!("{slug}-tooltip-{tag}"));
                     }
                     h.key_press(Key::Escape);
                     h.run_steps(3);
