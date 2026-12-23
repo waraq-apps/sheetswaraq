@@ -274,8 +274,10 @@ jobs:
           if ($LASTEXITCODE -ne 0) { throw "print check failed" }
       # Part 3: the order of words in Arabic sentences with punctuation, numbers and an English word,
       # on every page printed, against an independent bidi reference (python-bidi, pure Python).
+      # Reported, not yet a gate: its measure is new and has not met real pages yet.
       - name: Word order check
         if: ${{ !cancelled() }}
+        continue-on-error: true
         shell: pwsh
         run: |
           $ErrorActionPreference = 'Stop'
