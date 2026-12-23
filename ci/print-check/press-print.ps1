@@ -42,6 +42,7 @@ public static class WaraqNative {
     [DllImport("user32.dll")] public static extern uint GetWindowThreadProcessId(IntPtr h, IntPtr pid);
     [DllImport("user32.dll")] public static extern IntPtr GetKeyboardLayout(uint thread);
     [DllImport("user32.dll")] public static extern bool SetProcessDPIAware();
+    [DllImport("user32.dll")] public static extern IntPtr GetForegroundWindow();
 }
 "@
 [WaraqNative]::SetProcessDPIAware() | Out-Null
@@ -163,6 +164,14 @@ function Wait-Printed([string] $Keep) {
     Write-Output "printed: $Keep ($((Get-Item $Keep).Length) bytes)"
 }
 
+# How many P key presses the program's own log has seen (egui-winit's trace): tells whether a
+# keystroke reached the program at all.
+function Keys-Seen {
+    $f = Join-Path $env:APPDATA 'SheetsWaraq\logs\sheetswaraq.log'
+    if (-not (Test-Path $f)) { return -1 }
+    @(Get-Content $f -Encoding UTF8 | Select-String -SimpleMatch 'physical Code(KeyP)').Count
+}
+
 # Whether File is open (Ctrl+P opens it on its Print page): its Back entry is there.
 function Print-Page-Open {
     @(Find-All @('رجوع', 'Back')).Count -gt 0
@@ -183,6 +192,8 @@ function Back-To-Sheet {
 # if that did nothing. Returns how it opened Print ('scan codes' / 'virtual keys'), or $null.
 function Try-CtrlP([string] $Tag) {
     [WaraqNative]::SetForegroundWindow($script:hwnd) | Out-Null
+    $fg = [WaraqNative]::GetForegroundWindow()
+    Write-Output ("{0} keyboard: the foreground window is {1}" -f $Tag, $(if ($fg -eq $script:hwnd) { 'the program' } else { "another window (0x{0:X})" -f $fg.ToInt64() }))
     Press-Scan 0x1D; Press-Scan 0x19; Start-Sleep -Milliseconds 80; Press-Scan 0x19 -Up; Press-Scan 0x1D -Up
     Start-Sleep -Seconds 3
     Save-Picture "exe-ctrlp-$Tag-keyboard" | Out-Host
@@ -284,9 +295,15 @@ try {
     $layout = ([WaraqNative]::GetKeyboardLayout($thread).ToInt64() -band 0xFFFF)
     Write-Output ("keyboard layout of the window: 0x{0:X4}" -f $layout)
     if ($layout -ne 0x0401) { throw ("the window's keyboard is 0x{0:X4}, not Arabic (0x0401)" -f $layout) }
+    Back-To-Sheet
+    $keysBefore = Keys-Seen
     $arabic = Try-CtrlP 'arabic'
     if (-not $arabic) {
-        $verdict = if ($script:ctrlpEnglish) { "the program: Ctrl+P opens Print on the English keyboard ($script:ctrlpEnglish) but not on the Arabic one" } else { 'the script: Ctrl+P reached the program on neither keyboard' }
+        $keysAfter = Keys-Seen
+        Write-Output "P presses in the program's log: $keysBefore before the Arabic try, $keysAfter after"
+        $verdict = if ($keysAfter -le $keysBefore) { 'the script: no key press reached the program after the switch to the Arabic keyboard' }
+            elseif ($script:ctrlpEnglish) { "the program: the keys reached it, and Ctrl+P opens Print on the English keyboard ($script:ctrlpEnglish) but not on the Arabic one" }
+            else { 'the script: Ctrl+P opened Print on neither keyboard' }
         throw "Ctrl+P on the Arabic keyboard did not open Print; the fault is in $verdict"
     }
     Write-Output "Ctrl+P on the Arabic keyboard ($arabic) opened Print"
