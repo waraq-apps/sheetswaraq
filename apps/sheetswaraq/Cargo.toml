@@ -13,7 +13,7 @@ workspace = true
 [dependencies]
 waraq-licence = { git = "https://github.com/waraq-apps/waraq-licence", tag = "v1.3.0", features = ["ui"] }
 # The in-app notice of a newer version (waraq-libs crates/update-notice); the Hub installs it.
-waraq-update-notice = { git = "https://github.com/waraq-apps/waraq-libs", tag = "v1.0.7-update-notice" }
+waraq-update-notice = { git = "https://github.com/waraq-apps/waraq-libs", tag = "v1.0.11-update-notice" }
 sheetswaraq-engine = { workspace = true }
 sheetswaraq-ui-egui = { workspace = true }
 sheetswaraq-sandbox = { workspace = true }
