@@ -94,7 +94,10 @@ fn open_edit_save_reopen_undo_export_and_print() {
     assert_eq!(value(&mut again, "C3"), json!("نص 3"), "Arabic text comes back");
     assert_eq!(value(&mut again, "D1"), json!(11325.0), "the formula comes back");
 
-    // Export a PDF file.
+    // Export a PDF file, from the right-to-left sheet: its Arabic sentences in column A then start at
+    // the page's right edge. Exported left to right they ran off the left edge (as in Excel), which
+    // left «المجموع: 0» of «المجموع: 150» on the page, a misleading sample.
+    again.execute("view.rightToLeft", json!({"on": true})).unwrap();
     let pdf_path = dir.join("Basics.pdf");
     let exported = again.execute("file.exportPdf", json!({"path": pdf_path.to_string_lossy()})).unwrap();
     let expected = exported["pages"].as_u64().unwrap() as usize;
@@ -105,7 +108,6 @@ fn open_edit_save_reopen_undo_export_and_print() {
 
     // Print: the PDFs the Print page hands to the spooler, one job per sheet: a right-to-left
     // Arabic sheet in portrait and a landscape sheet, each checked for its own paper.
-    again.execute("view.rightToLeft", json!({"on": true})).unwrap();
     again.execute("pageLayout.pageSetup", json!({"orientation": "portrait", "paper": "A4"})).unwrap();
     again.execute("home.insertSheet", json!({"name": "Landscape"})).unwrap();
     again.execute("sheet.activate", json!({"sheet": "Landscape"})).unwrap();
