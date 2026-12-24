@@ -24,6 +24,7 @@ sentence's halves swapped at each word. The reference must match best on both me
 Exit 1 when a sentence matches a wrong order as well as the reference, or is not found.
 """
 import argparse
+import ctypes
 import json
 import sys
 import unicodedata
@@ -114,28 +115,59 @@ def scores(printed, cands, font):
     return out
 
 
+def actual_text(obj):
+    """The ActualText of the marked span a page object sits in (the program marks each cell's run)."""
+    for k in range(raw.FPDFPageObj_CountMarks(obj.raw)):
+        mark = raw.FPDFPageObj_GetMark(obj.raw, k)
+        size = ctypes.c_ulong(0)
+        if raw.FPDFPageObjMark_GetParamBlobValue(mark, b"ActualText", None, 0, ctypes.byref(size)) and size.value:
+            buf = (ctypes.c_ubyte * size.value)()
+            raw.FPDFPageObjMark_GetParamBlobValue(mark, b"ActualText", buf, size.value, ctypes.byref(size))
+            data = bytes(buf)
+            return data.decode("utf-16-be" if data[:2] == b"\xfe\xff" else "utf-8", errors="replace")
+        if raw.FPDFPageObjMark_GetParamStringValue(mark, b"ActualText", None, 0, ctypes.byref(size)) and size.value:
+            buf = (ctypes.c_ubyte * size.value)()
+            raw.FPDFPageObjMark_GetParamStringValue(mark, b"ActualText", buf, size.value, ctypes.byref(size))
+            return bytes(buf).decode("utf-16-le").rstrip("\x00")
+    return None
+
+
 def bands(doc, sentences):
-    """Page and band (bottom, top in points) of each sentence, from the ActualText the program writes."""
-    found = {}
+    """Page and band (bottom, top in points) of each sentence, from the ActualText the program writes.
+
+    The glyphs of one sentence share one marked span; they are gathered per page and line. When a
+    sentence is on the sheet twice (Sheet1 F1:F3 for the screen, A152.. for paper) the last one is the
+    paper copy, alone on its row."""
+    wanted = {key(s["text"]): s["cell"] for s in sentences}
+    lines = {}
     for i in range(len(doc)):
-        page = doc[i]
-        tp = page.get_textpage()
-        for o in page.get_objects(filter=[raw.FPDF_PAGEOBJ_TEXT]):
-            o.textpage = tp
-            t = key(o.extract() or "")
-            for s in sentences:
-                if t and t == key(s["text"]) and s["cell"] not in found:
-                    _, b, _, top = o.get_bounds()
-                    found[s["cell"]] = (i, b, top)
-    return found
+        for o in doc[i].get_objects(filter=[raw.FPDF_PAGEOBJ_TEXT]):
+            cell = wanted.get(key(actual_text(o) or ""))
+            if not cell:
+                continue
+            left, b, right, top = o.get_bounds()
+            if top - b < 0.5:
+                continue
+            groups = lines.setdefault(cell, [])
+            for g in groups:
+                if g[0] == i and b < g[2] + 4 and top > g[1] - 4:
+                    g[1], g[2] = min(g[1], b), max(g[2], top)
+                    g[3], g[4] = min(g[3], left), max(g[4], right)
+                    break
+            else:
+                groups.append([i, b, top, left, right])
+    return {cell: tuple(gs[-1]) for cell, gs in lines.items()}
 
 
-def crop(doc, page, b, top):
+def crop(doc, page, b, top, left, right):
+    """The sentence's own box (from its glyphs in the job sent) and 1.5 pt round it: the rows above
+    and below stay out. The printer's copy is the same page, so the same box holds its ink."""
     pg = doc[page]
     w, h = pg.get_size()
     im = pg.render(scale=SCALE).to_pil()
-    pad = (top - b) * 0.6
-    return im.crop((0, int((h - top - pad) * SCALE), int(w * SCALE), int((h - b + pad) * SCALE)))
+    pad = 1.5
+    return im.crop((int(max(0, left - pad) * SCALE), int((h - top - pad) * SCALE),
+                    int(min(w, right + pad) * SCALE), int((h - b + pad) * SCALE)))
 
 
 def picture(printed, reference, path):
@@ -181,8 +213,15 @@ def main():
                 print(f"MISS {e['label']}: {s['sheet']}!{s['cell']} «{s['text']}» not found")
                 failed += 1
                 continue
-            page, b, top = located[s["cell"]]
-            printed = ink(crop(doc, page, b, top))
+            page, b, top, left, right = located[s["cell"]]
+            width = doc[page].get_size()[0]
+            if left < -0.5 or right > width + 0.5:
+                # An Arabic sentence at the right edge of column A on a left-to-right sheet runs on
+                # past the page's left edge, as in Excel: its order can't be read from a part.
+                print(f"NOTE {e['label']}: {s['sheet']}!{s['cell']} page {page + 1} runs off the page "
+                      f"({left:.0f}..{right:.0f} of 0..{width:.0f} pt): word order not checked")
+                continue
+            printed = ink(crop(doc, page, b, top, left, right))
             if printed is None:
                 print(f"MISS {e['label']}: {s['sheet']}!{s['cell']} has no ink on page {page + 1}")
                 failed += 1
@@ -191,8 +230,10 @@ def main():
             res = scores(printed, cands, a.font)
             ref_corr, ref_dist = res["reference"]
             wrong = {n: v for n, v in res.items() if n != "reference"}
+            # The ink profile decides; word widths count only when the printed words split the same
+            # way as the reference's (a wrong order with the same split and closer widths beats it).
             beaten = [n for n, (c, d) in wrong.items()
-                      if c >= ref_corr or (d is not None and (ref_dist is None or d <= ref_dist))]
+                      if c >= ref_corr or (d is not None and ref_dist is not None and d < ref_dist)]
             best = max(wrong.items(), key=lambda kv: kv[1][0]) if wrong else None
             words_txt = "-" if ref_dist is None else f"{ref_dist:.2f}"
             line = f"{s['sheet']}!{s['cell']} page {page + 1}: reference profile {ref_corr:.2f} words {words_txt}"

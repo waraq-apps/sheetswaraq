@@ -109,9 +109,11 @@ fn open_edit_save_reopen_undo_export_and_print() {
     let wide: Vec<_> = (1..=60).map(|r| (0..12u8).map(|c| json!(format!("خلية {}{r}", (b'A' + c) as char))).collect::<Vec<_>>()).collect();
     again.execute("range.setValues", json!({"range": "A1:L60", "values": wide})).unwrap();
     // The same sentences on this left-to-right sheet, alone on their rows: an Arabic-first sentence
-    // still reads right to left (the cell's direction comes from its first letter, as in Excel).
+    // still reads right to left (the cell's direction comes from its first letter, as in Excel), so
+    // it stands at the cell's right edge and runs on into the empty cells to its left. In column A
+    // it would run off the page's left edge, as it does in Excel; column G leaves it room (A:F empty).
     for (i, text) in BIDI_SENTENCES.iter().enumerate() {
-        again.execute("cell.set", json!({"cell": format!("A{}", 62 + i), "input": text})).unwrap();
+        again.execute("cell.set", json!({"cell": format!("G{}", 62 + i), "input": text})).unwrap();
     }
     again.execute("pageLayout.pageSetup", json!({"orientation": "landscape", "paper": "A4"})).unwrap();
 
@@ -159,7 +161,7 @@ fn open_edit_save_reopen_undo_export_and_print() {
             .flat_map(|(i, text)| {
                 [
                     json!({"sheet": "Sheet1", "cell": format!("A{}", 152 + i), "text": text}),
-                    json!({"sheet": "Landscape", "cell": format!("A{}", 62 + i), "text": text}),
+                    json!({"sheet": "Landscape", "cell": format!("G{}", 62 + i), "text": text}),
                 ]
             })
             .collect();
