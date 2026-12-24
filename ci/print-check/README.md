@@ -19,16 +19,18 @@ One print check for every Waraq program. It proves on a Windows CI runner that a
 
    "Microsoft Print To PDF" keeps no text layer for shaped Arabic glyphs. So the Arabic of a printed file is proven by the job as sent (checked as text) plus the page-by-page likeness of what came out. `--pictures DIR` writes every printed page beside the page sent, at 150 dpi, for the gate. The checker prints one line per PDF and exits 1 on any failure.
 
-   **How the likeness is measured.** It compares the text only, not the white paper or the table lines. Each page is drawn at 150 dpi. Rows and columns that are mostly ink are removed, so rules and borders drop out. Both pages are cropped to their ink, never enlarged. The page is cut into a 40 × 40 grid. In each tile with ink, the score is the F1 of ink pixels that find ink within 1 px in the other page. The page's score is the 10th percentile of its tiles, so one bad word among many good ones still pulls it down.
+   **How the likeness is measured.** It compares the text only, not the white paper or the table lines. Each page is drawn at 150 dpi; a mark is any pixel darker than light grey (< 200), so small grey labels count on both sides. Rows and columns that are mostly ink are removed, and so is any straight run of 80 px or more (frames, axes, bars), with the specks of 3 px or less they leave. The printed page's ink is brought to the size of the sent page's ink first, since a driver that fits a page to other paper (a 960 × 540 pt slide on Letter) prints the same marks smaller. Both are then cropped to their ink, never enlarged. The page is cut into a 40 × 40 grid. In each tile with ink, the score is the F1 of ink pixels that find ink within 1 px in the other page. The page's score is the 10th percentile of its tiles, so one bad word among many good ones still pulls it down.
 
-   **Proof that it can tell.** On every run, each printed page is also scored as three damaged copies, and each must score below the threshold: glyphs replaced by their boxes, every third glyph erased, and glyphs mirrored. `--self-test fixtures/` also scores real wrong pages from a CI run: `sent.pdf` against `printed-ok.pdf` must pass, and against `printed-boxes.pdf` (missing font) and `printed-unjoined.pdf` (Arabic not shaped) must fail. Measured on the real spooler output in December 2026:
+   **Proof that it can tell.** On every run, each printed page is also scored as three damaged copies, and each must score below the threshold: glyphs replaced by their boxes, every third glyph erased, and glyphs mirrored. `--self-test fixtures/` also scores real wrong pages from a CI run: `sent.pdf` against `printed-ok.pdf` must pass, and against `printed-boxes.pdf` (missing font) and `printed-unjoined.pdf` (Arabic not shaped) must fail. Measured on the real spooler output in December 2026 (SheetsWaraq's sheets; SlidesWaraq's slides gave 0.93 – 1.00 on right pages):
 
    | page | score |
    |---|---|
-   | right pages, portrait RTL and landscape | 0.88 – 0.99 |
-   | Arabic as boxes | 0.00 – 0.18 |
-   | Arabic with unjoined letters | 0.00 – 0.36 |
-   | synthetic damage (boxes, erased, mirrored) | up to 0.61 |
+   | right pages, portrait RTL and landscape | 0.91 – 1.00 |
+   | Arabic as boxes (fixture) | 0.27 |
+   | Arabic with unjoined letters (fixture) | 0.36 |
+   | synthetic damage (boxes, erased, mirrored) | up to 0.68 |
+
+   Known limit: very small text (6 slides to a page) can score a mirrored copy above the threshold (0.79 seen). Print such test pages with larger text.
 
    Put your own program's right and wrong pages in its fixtures folder.
 

@@ -11,9 +11,9 @@ description = "SheetsWaraq desktop app"
 workspace = true
 
 [dependencies]
-waraq-licence = { git = "https://github.com/waraq-apps/waraq-licence", tag = "v1.1.0", features = ["ui"] }
+waraq-licence = { git = "https://github.com/waraq-apps/waraq-licence", tag = "v1.3.0", features = ["ui"] }
 # The in-app notice of a newer version (waraq-libs crates/update-notice); the Hub installs it.
-waraq-update-notice = { git = "https://github.com/waraq-apps/waraq-libs", tag = "v1.0.7-update-notice" }
+waraq-update-notice = { git = "https://github.com/waraq-apps/waraq-libs", tag = "v1.0.11-update-notice" }
 sheetswaraq-engine = { workspace = true }
 sheetswaraq-ui-egui = { workspace = true }
 sheetswaraq-sandbox = { workspace = true }
@@ -46,7 +46,7 @@ sheetswaraq-mcp = { workspace = true }
 waraq-control = { workspace = true, features = ["agents"] }
 # `--control`: the framework's control server and its token, the ones the agents link runs.
 waraq-automation = { workspace = true, features = ["agents", "ui"] }
-waraq-ui = { git = "https://github.com/waraq-apps/waraq-libs", tag = "v1.0.31-menus" }
+waraq-ui = { git = "https://github.com/waraq-apps/waraq-libs", tag = "v1.0.32-menus" }
 
 [target.'cfg(any(target_os = "linux", target_os = "freebsd"))'.dependencies]
 arboard = { workspace = true, features = ["image-data", "wayland-data-control"] }

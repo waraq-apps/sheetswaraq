@@ -64,13 +64,14 @@ pub(super) fn paste_special(app: &mut SheetApp, ui: &mut egui::Ui, d: &mut Dialo
             d.values.insert("link".into(), json!(true));
             *confirm = true;
         }
+        // OK first in reading order, as in every dialog (see show::ok_cancel).
         ui.with_layout(crate::rtl::end(ui.ctx()), |ui| {
+            if ui.button(format!(" {} ", lang.tr("Cancel"))).clicked() {
+                *open = false;
+            }
             let ok = ui.add(egui::Button::new(egui::RichText::new(format!("   {}   ", lang.tr("OK"))).color(t.on_accent)).fill(t.accent));
             if ok.clicked() || ui.input(|i| i.key_pressed(Key::Enter)) {
                 *confirm = true;
-            }
-            if ui.button(format!(" {} ", lang.tr("Cancel"))).clicked() {
-                *open = false;
             }
         });
     });
