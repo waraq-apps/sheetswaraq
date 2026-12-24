@@ -40,8 +40,18 @@ fn harness(s: Session) -> Harness {
             },
             SheetApp::new(s, Default::default()),
         );
+    root_env(&mut h);
     h.run_steps(8);
     h
+}
+
+/// The root values the desktop app gives the shared components between frames (direction, theme),
+/// as its `raw_input_hook` does; without them a language switch leaves egui's own widgets (check
+/// boxes, combo arrows) laid out for the old direction. The design gate does the same.
+fn root_env(h: &mut Harness) {
+    h.run_steps(1);
+    let ctx = h.ctx.clone();
+    h.state_mut().before_input(&ctx);
 }
 
 fn shot(h: &mut Harness, name: &str) {
@@ -76,6 +86,7 @@ fn waraq_arabic_interface_screens() {
     h.state_mut().session.execute("view.rightToLeft", json!({"on": false})).unwrap();
     h.run_steps(4);
     h.state_mut().run("app.language.set", json!({"language": "ar"})).unwrap();
+    root_env(&mut h);
     // A new workbook in an Arabic interface is a right-to-left sheet.
     h.state_mut().session.execute("view.rightToLeft", json!({"on": true})).unwrap();
     h.run_steps(10);
@@ -160,6 +171,7 @@ fn waraq_advisor_screens() {
     s.execute("selection.set", json!({"cell": "B2"})).unwrap();
     let mut h = harness(s);
     h.state_mut().run("app.language.set", json!({"language": "ar"})).unwrap();
+    root_env(&mut h);
     h.state_mut().session.execute("view.rightToLeft", json!({"on": true})).unwrap();
     h.run_steps(8);
     h.state_mut().toggle_advisor();
@@ -208,10 +220,12 @@ fn waraq_advisor_screens() {
     ask(&mut h, "أبغى أصغّر الملف");
     shot(&mut h, "advisor-shrink-question");
     h.state_mut().run("app.language.set", json!({"language": "en"})).unwrap();
+    root_env(&mut h);
     ask(&mut h, "filter المبلغ over 1000");
     shot(&mut h, "advisor-en-filter");
     // Asking for a tool: it is found, its tab shown and its list opened.
     h.state_mut().run("app.language.set", json!({"language": "ar"})).unwrap();
+    root_env(&mut h);
     h.run_steps(10);
     for (sentence, name) in [("أداة البوردر", "advisor-tool-borders"), ("وين الفلتر تيبل", "advisor-tool-table"), ("وين التجميد", "advisor-tool-freeze"), ("zxqv", "advisor-tool-unsure")] {
         h.key_press(Key::Escape);
@@ -249,6 +263,7 @@ fn waraq_borders_screens() {
     for lang in ["en", "ar"] {
         let mut h = harness(session(None, false));
         h.state_mut().run("app.language.set", json!({"language": lang})).unwrap();
+        root_env(&mut h);
         h.run_steps(10);
         h.get_by_label("Border presets").click();
         h.run_steps(6);

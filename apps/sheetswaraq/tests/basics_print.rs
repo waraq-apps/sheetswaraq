@@ -60,6 +60,15 @@ fn open_edit_save_reopen_undo_export_and_print() {
     let rows: Vec<_> = (1..=150).map(|r| json!([format!("Row {r}"), r, format!("نص {r}")])).collect();
     s.execute("range.setValues", json!({"range": "A1:C150", "values": rows})).unwrap();
     s.execute("cell.set", json!({"cell": "D1", "input": "=SUM(B1:B150)"})).unwrap();
+    // Arabic sentences with punctuation, a number and an English word: the order of their words on
+    // screen and on paper is checked against an independent bidi reference
+    // (ci/print-check/check-bidi.py reads these from the manifest).
+    // Sheet1 is the right-to-left sheet: F1:F3 show on screen beside the numbers, A152:A154 stand
+    // alone on their rows for the paper check.
+    for (i, text) in BIDI_SENTENCES.iter().enumerate() {
+        s.execute("cell.set", json!({"cell": format!("F{}", i + 1), "input": text})).unwrap();
+        s.execute("cell.set", json!({"cell": format!("A{}", 152 + i), "input": text})).unwrap();
+    }
     assert_eq!(value(&mut s, "D1"), json!(11325.0), "the formula computes");
 
     // Edit, then undo.
@@ -93,8 +102,19 @@ fn open_edit_save_reopen_undo_export_and_print() {
     again.execute("pageLayout.pageSetup", json!({"orientation": "portrait", "paper": "A4"})).unwrap();
     again.execute("home.insertSheet", json!({"name": "Landscape"})).unwrap();
     again.execute("sheet.activate", json!({"sheet": "Landscape"})).unwrap();
-    let wide: Vec<_> = (1..=60).map(|r| (0..12).map(|c| json!(format!("خلية {r}-{c}"))).collect::<Vec<_>>()).collect();
+    // Each cell names its own address («خلية B10»), so a reader can check every printed cell: an
+    // address reads left to right even after Arabic, where «10-0» would show as «0-10» by the
+    // Unicode bidi rules (digits after an Arabic letter are Arabic numbers; the hyphen between them
+    // takes the paragraph's direction).
+    let wide: Vec<_> = (1..=60).map(|r| (0..12u8).map(|c| json!(format!("خلية {}{r}", (b'A' + c) as char))).collect::<Vec<_>>()).collect();
     again.execute("range.setValues", json!({"range": "A1:L60", "values": wide})).unwrap();
+    // The same sentences on this left-to-right sheet, alone on their rows: an Arabic-first sentence
+    // still reads right to left (the cell's direction comes from its first letter, as in Excel), so
+    // it stands at the cell's right edge and runs on into the empty cells to its left. In column A
+    // it would run off the page's left edge, as it does in Excel; column G leaves it room (A:F empty).
+    for (i, text) in BIDI_SENTENCES.iter().enumerate() {
+        again.execute("cell.set", json!({"cell": format!("G{}", 62 + i), "input": text})).unwrap();
+    }
     again.execute("pageLayout.pageSetup", json!({"orientation": "landscape", "paper": "A4"})).unwrap();
 
     let printer = std::env::var("WARAQ_CI_PRINTER").ok();
@@ -125,12 +145,38 @@ fn open_edit_save_reopen_undo_export_and_print() {
         manifest.push(json!({"label": format!("{label} (sent)"), "file": source.to_string_lossy(), "pages": pages, "page_size": size, "arabic": true}));
         manifest.push(json!({"label": label, "file": kept.to_string_lossy(), "pages": pages, "page_size": size, "arabic": true, "source": source.to_string_lossy()}));
     }
+    // The workbook these jobs were laid out from, the right-to-left sheet active, for the shipped
+    // exe to open and print with its own Print button (ci/print-check/press-print.ps1): its pages
+    // are checked against the job sent above.
+    if let Ok(path) = std::env::var("WARAQ_PRINT_WORKBOOK") {
+        again.execute("sheet.activate", json!({"sheet": "Sheet1"})).unwrap();
+        again.execute("file.saveAs", json!({"path": path})).unwrap();
+        println!("BASICS: workbook for the exe written to {path}");
+    }
     // Part 2 of the shared print check (ci/print-check/check-pdf.py) reads this.
     if let Ok(path) = std::env::var("WARAQ_PRINT_MANIFEST") {
-        std::fs::write(&path, serde_json::to_string_pretty(&json!({"entries": manifest})).unwrap()).unwrap();
+        let bidi: Vec<_> = BIDI_SENTENCES
+            .iter()
+            .enumerate()
+            .flat_map(|(i, text)| {
+                [
+                    json!({"sheet": "Sheet1", "cell": format!("A{}", 152 + i), "text": text}),
+                    json!({"sheet": "Landscape", "cell": format!("G{}", 62 + i), "text": text}),
+                ]
+            })
+            .collect();
+        std::fs::write(&path, serde_json::to_string_pretty(&json!({"entries": manifest, "bidi": bidi})).unwrap()).unwrap();
         println!("BASICS: manifest written to {path}");
     }
 }
+
+/// Arabic sentences with a colon, comma, full stop, dash, brackets, numbers and an English word,
+/// for the word-order check of the print check (ci/print-check/check-bidi.py).
+const BIDI_SENTENCES: [&str; 3] = [
+    "عروض ورق: مرحباً بالعالم",
+    "جداول ورق، الإصدار 2.5 (تجريبي) - Excel متوافق.",
+    "المجموع: 150 صفاً، من (A1) إلى (C150).",
+];
 
 /// Sends `bytes` the way the desktop app's Print button does (apps/sheetswaraq/src/print.rs) and
 /// returns the PDF the file printer wrote.

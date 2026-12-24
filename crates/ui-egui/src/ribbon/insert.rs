@@ -349,8 +349,8 @@ fn shapes_gallery(app: &mut SheetApp, ui: &mut Ui) {
     let lang = app.ui.language;
     ui.set_width(250.0);
     for (title, items) in SHAPE_SECTIONS {
-        ui.label(egui::RichText::new(lang.tr(title)).strong().small());
         crate::rtl::scope(ui, |ui| {
+            ui.label(egui::RichText::new(lang.tr(title)).strong().small());
             ui.horizontal_wrapped(|ui| {
                 ui.spacing_mut().item_spacing = vec2(2.0, 2.0);
                 for (name, key) in *items {

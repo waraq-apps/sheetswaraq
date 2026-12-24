@@ -358,8 +358,21 @@ pub(super) fn draw_text(pg: &mut Page, b: &Block, placement: TextPlacement<'_>) 
     }
     let clip_l = clip_l.max(limits.0);
     let clip_r = clip_r.min(limits.1);
+    // Upright text may reach a little past the row: the marks above and below Arabic letters
+    // (tanween, shadda, kasra) sit outside a 15 pt row in an 11 pt line and were cut off on paper
+    // while the screen shows them. The clip reaches the text's own ink, at most a third of the font
+    // size past the row, so a wrapped paragraph in a short row is still cut at the row as in Excel.
+    let (clip_y, clip_h) = match (rotated, extents) {
+        (false, Some((ascent, descent))) if rot != 255 => {
+            let reach = size / 3.0;
+            let top = (first_baseline - ascent).max(y - reach).min(y);
+            let bottom = (first_baseline + (n - 1.0) * line_h + descent).min(y + h + reach).max(y + h);
+            (top, bottom - top)
+        }
+        _ => (y, h),
+    };
     pg.save();
-    pg.clip_rect(b.text_x(clip_l, clip_r - clip_l), y, (clip_r - clip_l).max(0.0), h);
+    pg.clip_rect(b.text_x(clip_l, clip_r - clip_l), clip_y, (clip_r - clip_l).max(0.0), clip_h);
     if rotated {
         // Rotated text: anchored at the bottom-left (upward) or top-left (downward) of the cell.
         // Wrapped lines stack rightward for upward text and leftward for downward text, so
