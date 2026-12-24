@@ -295,7 +295,7 @@ jobs:
           python ci/print-check/check-marks.py $env:WARAQ_PRINT_MANIFEST
           if ($LASTEXITCODE -ne 0) { throw "marks check failed" }
           $proof = Join-Path $env:RUNNER_TEMP 'print-check'
-          python ci/print-check/check-export.py (Join-Path $proof 'exported-exe.pdf') (Join-Path $proof 'printed-exe-button.pdf')
+          python ci/print-check/check-export.py (Join-Path $proof 'exported-exe.pdf') (Join-Path $proof 'source-Sheet1.pdf')
           if ($LASTEXITCODE -ne 0) { throw "export check failed" }
       - name: Upload print check
         if: ${{ !cancelled() }}

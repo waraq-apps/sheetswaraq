@@ -1,6 +1,6 @@
 """The exe's own export (File > Export > Create PDF, press-print.ps1): a PDF with pages whose
-text, read back as the reader's copy-paste sees it, holds every cell of the job printed from the
-same sheet. Usage: check-export.py EXPORTED.pdf PRINTED.pdf"""
+text, read back as the reader's copy-paste sees it, holds every cell of the job the program sent
+for the same sheet. Usage: check-export.py EXPORTED.pdf SENT.pdf"""
 import os
 import sys
 import unicodedata
@@ -38,6 +38,9 @@ def main():
     print(f"export: {len(got)} page(s); the print of the same sheet: {len(want)}")
     if not got:
         print("FAIL export has no pages")
+        return 1
+    if not any(want):
+        print("FAIL the job to compare with has no cell text runs (a printer's copy, not the job sent?)")
         return 1
     have = {norm(t) for page in got for t in page}
     missing = [t for page in want for t in page if norm(t) and norm(t) not in have]
