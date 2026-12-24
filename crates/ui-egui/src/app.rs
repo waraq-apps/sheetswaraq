@@ -92,6 +92,8 @@ impl SheetApp {
             text_box_editor: None,
             dialog: None,
             advisor: Default::default(),
+            #[cfg(not(target_arch = "wasm32"))]
+            ai: Default::default(),
             tool_spot: None,
             backstage: None,
             message: None,
@@ -329,6 +331,8 @@ impl SheetApp {
                 tabs::status_bar(self, ui);
             }
             tabs::sheet_tabs(self, ui);
+            #[cfg(not(target_arch = "wasm32"))]
+            crate::ai::side(self, ui);
             crate::advisor::show(self, ui);
             pivot_pane::show(self, ui);
             panes::show(self, ui);

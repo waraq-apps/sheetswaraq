@@ -102,6 +102,8 @@ pub enum Icon {
     Shapes,
     Link,
     Comment,
+    /// The AI assistants.
+    Sparkle,
     Note,
     TextBox,
     WordArt,
@@ -420,6 +422,7 @@ pub fn shared_id(icon: Icon) -> &'static str {
         Icon::Shapes => "shape",
         Icon::Link => "link",
         Icon::Comment => "comment",
+        Icon::Sparkle => "sparkle",
         Icon::Note => "note",
         Icon::TextBox => "textbox",
         Icon::WordArt => "word_art",

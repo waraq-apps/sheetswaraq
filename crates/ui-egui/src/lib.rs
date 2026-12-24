@@ -29,6 +29,8 @@ pub const UPDATE_APP_AR: waraq_update::app::App = waraq_update::app::App {
 
 #[cfg(not(target_arch = "wasm32"))]
 mod advisor;
+#[cfg(not(target_arch = "wasm32"))]
+mod ai;
 pub mod agents;
 pub mod backstage;
 mod border_preview;
@@ -152,6 +154,9 @@ pub struct UiState {
     pub pinned: Vec<String>,
     /// How often each advisor action was chosen, so it ranks a little higher. Stays on this computer.
     pub advisor_memory: std::collections::BTreeMap<String, u32>,
+    /// The AI assistants' settings (the model chosen and the consent given, per assistant). Never a key: those stay
+    /// in the Credential Manager.
+    pub ai: std::collections::BTreeMap<String, String>,
     /// One-shot keytip request for a ribbon control: set when a keytip action resolves to
     /// [`keytips::Action::Control`], consumed (and cleared) by the control's render site.
     #[serde(skip)]
@@ -204,6 +209,7 @@ impl Default for UiState {
             recent: vec![],
             pinned: vec![],
             advisor_memory: Default::default(),
+            ai: Default::default(),
             keytip_invoke: None,
             keytip_invoke_next: None,
             language: i18n::Language::En,
@@ -321,6 +327,9 @@ pub struct SheetApp {
     pub dialog: Option<dialogs::Dialog>,
     /// «المستشار», the panel that turns a sentence into the app's own commands.
     advisor: advisor::State,
+    /// The AI assistants: the docked panel ([`ai`]).
+    #[cfg(not(target_arch = "wasm32"))]
+    ai: ai::AiState,
     /// The ribbon control the advisor is about to point at (taken by the next frame).
     pub(crate) tool_spot: Option<widgets::Spot>,
     /// The File tab's Backstage view, when open (UI-only; replaces the ribbon, grid and tabs).

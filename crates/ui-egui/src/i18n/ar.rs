@@ -589,6 +589,7 @@ pub(super) fn translate(text: &str) -> Option<&'static str> {
         "Insert\nSlicer" => "إدراج\nمقسّم تصفية",
         "Insert Function (⇧F3)" => "إدراج دالة (⇧F3)",
         "Advisor" => "المستشار",
+        "AI" => "الذكاء",
         "Insert Link" => "إدراج رابط",
         "Insert Sheet" => "إدراج ورقة",
         "Insert Slicer" => "إدراج مقسّم تصفية",

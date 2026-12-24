@@ -113,6 +113,8 @@ pub fn show(app: &mut SheetApp, ui: &mut Ui) {
                         }
                     }
                     crate::advisor::tab_button(app, ui);
+                    #[cfg(not(target_arch = "wasm32"))]
+                    crate::ai::tab_button(app, ui);
                 });
             });
             if collapsed {
