@@ -856,7 +856,9 @@ pub fn toast(app: &mut SheetApp, ctx: &egui::Context) {
     egui::Area::new(egui::Id::unique("toast")).fixed_pos(pos2(rect.center().x - 160.0, rect.bottom() - 48.0)).order(egui::Order::Tooltip).show(
         ctx,
         |ui| {
-            egui::Frame::popup(ui.style()).show(ui, |ui| {
+            // More room at the sides than a popup's default: the mark over a first Arabic letter
+            // («أُرسلت») reaches past the line's own box and crossed the frame's edge.
+            egui::Frame::popup(ui.style()).inner_margin(egui::Margin::symmetric(14, 8)).show(ui, |ui| {
                 ui.set_max_width(320.0);
                 let label = ui.label(msg);
                 ui.ctx().accesskit_node_builder(label.id, |node| node.set_live(egui::accesskit::Live::Polite));
