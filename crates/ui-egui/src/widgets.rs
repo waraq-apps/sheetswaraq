@@ -557,7 +557,7 @@ pub fn color_palette(ui: &mut Ui, theme_colors: &[u32; 12], none_label: &str) ->
     // The caller's label is English or already translated; either way it shows in the interface's
     // language. The palette reads from the right in Arabic: headings, the None row and the swatches.
     let none_label = crate::i18n::current(ui.ctx()).tr(none_label).to_owned();
-    crate::rtl::scope(ui, |ui| palette(ui, theme_colors, &none_label, true)).inner
+    palette_scope(ui, |ui, open_id| palette(ui, theme_colors, &none_label, true, open_id))
 }
 
 /// [`color_palette`] without More Colors…, for a menu that closes on any click inside it (a sub-menu
@@ -566,7 +566,7 @@ pub fn color_palette_fixed(ui: &mut Ui, theme_colors: &[u32; 12], none_label: &s
     // The caller's label is English or already translated; either way it shows in the interface's
     // language. The palette reads from the right in Arabic: headings, the None row and the swatches.
     let none_label = crate::i18n::current(ui.ctx()).tr(none_label).to_owned();
-    crate::rtl::scope(ui, |ui| palette(ui, theme_colors, &none_label, false)).inner
+    palette_scope(ui, |ui, open_id| palette(ui, theme_colors, &none_label, false, open_id))
 }
 
 /// Shared body of [`color_palette`] and [`color_palette_fixed`]: a 7×10 palette (six tinted theme rows
@@ -578,7 +578,18 @@ pub fn color_palette_fixed(ui: &mut Ui, theme_colors: &[u32; 12], none_label: &s
 /// otherwise the result is the picked hex or `None`. Highlight, picker state and recent colours live in
 /// egui temp storage, and More Colors… OK falls back to the picker colour for an invalid typed hex and
 /// records the result as the newest recent colour (capped at `RECENT_COLORS`).
-fn palette(ui: &mut Ui, theme_colors: &[u32; 12], none_label: &str, more_colors: bool) -> Option<String> {
+/// The palette's column in the reading direction, as wide as its ten swatches while More Colors… is
+/// closed: a right-to-left column in a menu takes all the width it may, which made the Arabic menu
+/// three times as wide with an empty strip at its left. `open_id` holds whether the picker is open.
+fn palette_scope(ui: &mut Ui, add: impl FnOnce(&mut Ui, egui::Id) -> Option<String>) -> Option<String> {
+    let open_id = ui.id().with("__color_palette_picker_open");
+    if !ui.data(|d| d.get_temp::<bool>(open_id)).unwrap_or(false) {
+        ui.set_max_width(10.0 * 16.0 + 9.0 * 2.0);
+    }
+    crate::rtl::scope(ui, |ui| add(ui, open_id)).inner
+}
+
+fn palette(ui: &mut Ui, theme_colors: &[u32; 12], none_label: &str, more_colors: bool, open_id: egui::Id) -> Option<String> {
     let t = Tokens::get(ui.ctx());
     let mut picked = None;
     const ROWS: usize = 7; // 6 tint rows + 1 standard row
@@ -587,12 +598,6 @@ fn palette(ui: &mut Ui, theme_colors: &[u32; 12], none_label: &str, more_colors:
     let mut cur: Option<(usize, usize)> = ui.data_mut(|d| d.get_temp(pal_id)).unwrap_or(None);
     let more_id = pal_id.with("more");
     let mut more: Option<MoreColors> = ui.data_mut(|d| d.get_temp(more_id)).unwrap_or(None);
-    // As wide as its ten swatches: rows that run from the right take all the width they are given,
-    // which made the Arabic menu twice as wide with an empty strip at its left. The More Colors…
-    // picker needs more room, so the limit holds only while it is closed.
-    if more.is_none() {
-        ui.set_max_width(COLS as f32 * 16.0 + (COLS - 1) as f32 * 2.0);
-    }
     let (mut dl, mut dr, mut du, mut dd, mut ent) = (false, false, false, false, false);
     if more.is_none() {
         ui.input(|i| {
@@ -783,6 +788,7 @@ fn palette(ui: &mut Ui, theme_colors: &[u32; 12], none_label: &str, more_colors:
         }
     }
     ui.ctx().data_mut(|d| d.insert_temp(recent_colors_id(), recent));
+    ui.data_mut(|d| d.insert_temp(open_id, more.is_some()));
     ui.data_mut(|d| d.insert_temp(more_id, more));
     ui.data_mut(|d| d.insert_temp(pal_id, cur));
     picked
