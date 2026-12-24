@@ -512,7 +512,11 @@ fn paint_cell(q: &QuadrantPaint<'_>, painted: &(CellRef, Rect, Look, Option<CfLo
     let (text_top, text_bottom) = galley_baseline_bounds(&galley);
     let text_height = text_bottom - text_top;
     let y = cell_text_y(st.align.v, *rect, text_height, z) - text_top;
-    let cp = p.with_clip_rect(clip.intersect(p.clip_rect()));
+    // Arabic marks reach past the row: tanween over a first line, kasra under it. Like the print
+    // (engine text.rs), unrotated text may draw a third of its size above and below its cell, so
+    // a row of the default height keeps its marks; the pane's own clip still bounds it.
+    let reach = if rotated { 0.0 } else { font.size / 3.0 };
+    let cp = p.with_clip_rect(clip.expand2(vec2(0.0, reach)).intersect(p.clip_rect()));
     if rotated {
         let angle = -(st.align.rotation as f32).to_radians();
         // Upright (±90°) wrapped text wraps to the row height: lines then stack across the column.

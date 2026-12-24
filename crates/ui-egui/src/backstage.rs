@@ -793,12 +793,17 @@ fn action_row(ui: &mut Ui, icon: Icon, title: &str, detail: &str) -> egui::Respo
     if resp.hovered() {
         p.rect_filled(rect, 4.0, t.hover);
     }
-    icons::paint(p, Rect::from_center_size(pos2(rect.left() + 24.0, rect.center().y), vec2(24.0, 24.0)), icon, t.text);
+    // The icon at the reading start (the right edge in Arabic), its title and detail beside it.
+    let rtl = crate::rtl::on(ui.ctx());
+    let icon_x = if rtl { rect.right() - 24.0 } else { rect.left() + 24.0 };
+    icons::paint(p, Rect::from_center_size(pos2(icon_x, rect.center().y), vec2(24.0, 24.0)), icon, t.text);
     // The title through the shared line layout, so a file type's "(.html)" reads right in Arabic.
     let heading = crate::rtl::line_as(ui, title, waraq_ui::style::TypeRole::BodyStrong);
     let p = ui.painter();
-    p.galley(pos2(rect.left() + 52.0, rect.center().y - 9.0 - heading.size().y / 2.0), heading, t.text);
-    p.text(pos2(rect.left() + 52.0, rect.center().y + 10.0), Align2::LEFT_CENTER, detail, theme::ui_font(12.0), t.text_dim);
+    let (text_x, align) = if rtl { (rect.right() - 52.0, Align2::RIGHT_CENTER) } else { (rect.left() + 52.0, Align2::LEFT_CENTER) };
+    let heading_left = if rtl { text_x - heading.size().x } else { text_x };
+    p.galley(pos2(heading_left, rect.center().y - 9.0 - heading.size().y / 2.0), heading, t.text);
+    p.text(pos2(text_x, rect.center().y + 10.0), align, detail, theme::ui_font(12.0), t.text_dim);
     resp
 }
 
@@ -929,22 +934,39 @@ fn info(app: &mut SheetApp, ui: &mut Ui, bs: &mut Backstage) {
     });
     ui.add_space(22.0);
     section(ui, lang, "Properties");
+    // egui's Grid lays its cells out left to right: in Arabic each row adds its field first, so the
+    // label lands at the right of its field, where an Arabic reader starts.
+    let rtl = crate::rtl::on(ui.ctx());
     egui::Grid::new("backstage_props").num_columns(2).spacing(vec2(18.0, 8.0)).show(ui, |ui| {
-        ui.label(RichText::new(lang.tr("Location")).color(t.text_dim));
-        ui.label(path.as_deref().unwrap_or(lang.tr("Not saved yet")));
-        ui.end_row();
-        ui.label(RichText::new(lang.tr("Sheets")).color(t.text_dim));
-        ui.label(sheets.to_string());
-        ui.end_row();
+        let pair = |ui: &mut Ui, label: &str, value: &str| {
+            if rtl {
+                ui.label(value);
+                ui.label(RichText::new(label).color(t.text_dim));
+            } else {
+                ui.label(RichText::new(label).color(t.text_dim));
+                ui.label(value);
+            }
+            ui.end_row();
+        };
+        pair(ui, lang.tr("Location"), path.as_deref().unwrap_or(lang.tr("Not saved yet")));
+        pair(ui, lang.tr("Sheets"), &sheets.to_string());
         for (i, (key, label)) in PROPERTIES.iter().enumerate() {
             let (Some(draft), Some(saved)) = (bs.props.get_mut(i), current.get(i)) else { continue };
-            let label = ui.label(RichText::new(lang.tr(label)).color(t.text_dim));
             let id = ui.make_persistent_id(("backstage_prop", *key));
             // Show the workbook's value unless the field is being edited (undo, another window).
             if !ui.ctx().memory(|m| m.has_focus(id)) {
                 draft.clone_from(saved);
             }
-            let resp = ui.add(egui::TextEdit::singleline(draft).id(id).desired_width(360.0)).labelled_by(label.id);
+            let label_text = RichText::new(lang.tr(label)).color(t.text_dim);
+            let field = |ui: &mut Ui, draft: &mut String| ui.add(egui::TextEdit::singleline(draft).id(id).desired_width(360.0));
+            let resp = if rtl {
+                let resp = field(ui, draft);
+                let label = ui.label(label_text);
+                resp.labelled_by(label.id)
+            } else {
+                let label = ui.label(label_text);
+                field(ui, draft).labelled_by(label.id)
+            };
             if resp.lost_focus() && draft != saved {
                 let mut params = serde_json::Map::new();
                 params.insert((*key).to_string(), json!(draft.clone()));

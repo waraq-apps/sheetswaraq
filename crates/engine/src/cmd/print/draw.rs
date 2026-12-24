@@ -319,6 +319,10 @@ impl<'a> Covered<'a> {
 }
 
 /// Draws the cells of a block: fills, gridlines, data bars, borders and text.
+/// How far past a page block's top and bottom rows a cell's text may still be drawn, in points
+/// at 100%: a third of a 36 pt font, the most a cell's own clip lets through.
+const MARK_REACH_PT: f32 = 12.0;
+
 pub(super) fn draw_block(pg: &mut Page, b: &Block, gridlines: bool, cf: &mut crate::cf::CfCache, pics: &mut PicCache) {
     let (bx, by) = (b.xs.first().copied().unwrap_or(0.0), b.ys.first().copied().unwrap_or(0.0));
     let (bw, bh) = (b.xs.last().copied().unwrap_or(bx) - bx, b.ys.last().copied().unwrap_or(by) - by);
@@ -342,7 +346,12 @@ pub(super) fn draw_block(pg: &mut Page, b: &Block, gridlines: bool, cf: &mut cra
         set
     };
     pg.save();
-    pg.clip_rect(b.text_x(bx, bw), by, bw, bh);
+    // Above the first row and below the last the block clip leaves room for the marks of Arabic
+    // letters (tanween over row 1, kasra under the last row): each cell's own clip already stops
+    // its text a third of its font size past the row (text.rs), so only those marks reach here.
+    // Fills, borders and gridlines are drawn at the cells' own edges and don't use the room.
+    let reach = MARK_REACH_PT * b.scale;
+    pg.clip_rect(b.text_x(bx, bw), by - reach, bw, bh + 2.0 * reach);
     if gridlines {
         let grey = [0xB0, 0xB0, 0xB0];
         let lw = (0.35 * b.scale).clamp(0.1, 0.5);

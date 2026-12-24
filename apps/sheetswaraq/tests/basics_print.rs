@@ -69,6 +69,13 @@ fn open_edit_save_reopen_undo_export_and_print() {
         s.execute("cell.set", json!({"cell": format!("F{}", i + 1), "input": text})).unwrap();
         s.execute("cell.set", json!({"cell": format!("A{}", 152 + i), "input": text})).unwrap();
     }
+    // Marks above and below the letters at the edges of a page: tanween on a page's first row and
+    // kasra on its last, for the A4 print (pages break before rows 49, 97, 145) and the Letter
+    // export (before 46, 91, 136). ci/print-check/check-marks.py fails when any of their glyphs
+    // falls outside the clip it is drawn in. F1 holds «مرحباً», the first row of page 1.
+    for (cell, text) in MARK_CELLS {
+        s.execute("cell.set", json!({"cell": cell, "input": text})).unwrap();
+    }
     assert_eq!(value(&mut s, "D1"), json!(11325.0), "the formula computes");
 
     // Edit, then undo.
@@ -87,7 +94,10 @@ fn open_edit_save_reopen_undo_export_and_print() {
     assert_eq!(value(&mut again, "C3"), json!("نص 3"), "Arabic text comes back");
     assert_eq!(value(&mut again, "D1"), json!(11325.0), "the formula comes back");
 
-    // Export a PDF file.
+    // Export a PDF file, from the right-to-left sheet: its Arabic sentences in column A then start at
+    // the page's right edge. Exported left to right they ran off the left edge (as in Excel), which
+    // left «المجموع: 0» of «المجموع: 150» on the page, a misleading sample.
+    again.execute("view.rightToLeft", json!({"on": true})).unwrap();
     let pdf_path = dir.join("Basics.pdf");
     let exported = again.execute("file.exportPdf", json!({"path": pdf_path.to_string_lossy()})).unwrap();
     let expected = exported["pages"].as_u64().unwrap() as usize;
@@ -98,7 +108,6 @@ fn open_edit_save_reopen_undo_export_and_print() {
 
     // Print: the PDFs the Print page hands to the spooler, one job per sheet: a right-to-left
     // Arabic sheet in portrait and a landscape sheet, each checked for its own paper.
-    again.execute("view.rightToLeft", json!({"on": true})).unwrap();
     again.execute("pageLayout.pageSetup", json!({"orientation": "portrait", "paper": "A4"})).unwrap();
     again.execute("home.insertSheet", json!({"name": "Landscape"})).unwrap();
     again.execute("sheet.activate", json!({"sheet": "Landscape"})).unwrap();
@@ -165,7 +174,12 @@ fn open_edit_save_reopen_undo_export_and_print() {
                 ]
             })
             .collect();
-        std::fs::write(&path, serde_json::to_string_pretty(&json!({"entries": manifest, "bidi": bidi})).unwrap()).unwrap();
+        let marks: Vec<_> = [("F1", BIDI_SENTENCES[0])]
+            .into_iter()
+            .chain(MARK_CELLS)
+            .map(|(cell, text)| json!({"sheet": "Sheet1", "cell": cell, "text": text}))
+            .collect();
+        std::fs::write(&path, serde_json::to_string_pretty(&json!({"entries": manifest, "bidi": bidi, "marks": marks})).unwrap()).unwrap();
         println!("BASICS: manifest written to {path}");
     }
 }
@@ -176,6 +190,15 @@ const BIDI_SENTENCES: [&str; 3] = [
     "عروض ورق: مرحباً بالعالم",
     "جداول ورق، الإصدار 2.5 (تجريبي) - Excel متوافق.",
     "المجموع: 150 صفاً، من (A1) إلى (C150).",
+];
+
+/// Cells whose marks sit at a page edge (see where they are set): kasra on a last row, tanween on
+/// a first row.
+const MARK_CELLS: [(&str, &str); 4] = [
+    ("F45", "مِن بِلادِ العِلمِ"),
+    ("F46", "شكراً جزيلاً"),
+    ("F48", "مِن بِلادِ العِلمِ"),
+    ("F49", "شكراً جزيلاً"),
 ];
 
 /// Sends `bytes` the way the desktop app's Print button does (apps/sheetswaraq/src/print.rs) and

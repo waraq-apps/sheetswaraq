@@ -233,6 +233,8 @@ $langs.Add('en-US')
 Set-WinUserLanguageList $langs -Force -WarningAction SilentlyContinue
 Set-WinDefaultInputMethodOverride -InputTip '0401:00000401'
 if (-not [WaraqNative]::SystemParametersInfo(0x005A, 0, [ref] $hklArabic, 2)) { Write-Output 'SPI_SETDEFAULTINPUTLANG refused' }
+# Read-only proof: the workbook the program opens, views, prints and exports stays byte for byte the same.
+$hashBefore = (Get-FileHash $Workbook -Algorithm SHA256).Hash
 $proc = Start-Process -FilePath $Exe -ArgumentList "`"$Workbook`"" -PassThru
 # The program's visible top-level window. Not MainWindowHandle: that can be winit's hidden
 # «Winit Thread Event Target» window, which has no accessibility tree.
@@ -326,6 +328,46 @@ try {
     Click (Find-One @('طباعة', 'Print') 20 -Largest)
     Wait-Printed (Join-Path $Pictures 'printed-exe-ctrlp.pdf')
     Save-Picture 'exe-after-second-print'
+
+    # 3. File > Export > Create PDF through the system Save dialog (export works read-only too).
+    $exported = Join-Path $Pictures 'exported-exe.pdf'
+    Remove-Item $exported -Force -ErrorAction SilentlyContinue
+    Back-To-Sheet
+    Click (Find-One @('ملف', 'File'))
+    Click (Find-One @('تصدير', 'Export') 10)
+    Start-Sleep -Seconds 1
+    Save-Picture 'exe-file-export-page'
+    Click (Find-One @('إنشاء PDF', 'Create PDF') 10)
+    # The Save dialog is the system's own window of the program (class #32770).
+    $dialog = Wait-Until {
+        $cond = New-Object System.Windows.Automation.PropertyCondition($AE::ProcessIdProperty, $proc.Id)
+        @($AE::RootElement.FindAll([System.Windows.Automation.TreeScope]::Children, $cond)) | Where-Object { $_.Current.ClassName -eq '#32770' } | Select-Object -First 1
+    } 30 'the Save dialog'
+    $nameCond = New-Object System.Windows.Automation.PropertyCondition($AE::AutomationIdProperty, '1001')
+    $nameBox = Wait-Until { $dialog.FindFirst([System.Windows.Automation.TreeScope]::Descendants, $nameCond) } 15 'the file name box'
+    # Typed as a person does (setting the box's value alone left the dialog's suggested name).
+    $nameBox.SetFocus()
+    Start-Sleep -Milliseconds 300
+    $value = $nameBox.GetCurrentPattern([System.Windows.Automation.ValuePattern]::Pattern)
+    # Emptied first (Ctrl+A in this box types an «a» instead of selecting), then typed.
+    $value.SetValue('')
+    [System.Windows.Forms.SendKeys]::SendWait($exported)
+    Start-Sleep -Milliseconds 400
+    $typed = $value.Current.Value
+    Write-Output ("save dialog: file name '{0}'" -f $typed)
+    if ($typed -ne $exported) { throw "the Save dialog's file name is '$typed', not '$exported': the fault is in the script" }
+    [System.Windows.Forms.SendKeys]::SendWait('{ENTER}')
+    try {
+        Wait-Until { if ((Test-Path $exported) -and (Get-Item $exported).Length -gt 1000) { $true } } 60 'the exported PDF' | Out-Null
+    } catch {
+        # Where it went instead, for the gate.
+        Get-ChildItem -Path (Split-Path $Workbook), ([Environment]::GetFolderPath('MyDocuments')), $Pictures -Filter '*.pdf' -ErrorAction SilentlyContinue |
+            Where-Object { $_.LastWriteTime -gt (Get-Date).AddMinutes(-3) } | ForEach-Object { Write-Output "recent pdf: $($_.FullName) ($($_.Length) bytes)" }
+        throw
+    }
+    Start-Sleep -Seconds 2
+    Save-Picture 'exe-after-export'
+    Write-Output ("export: File > Export > Create PDF wrote {0} bytes" -f (Get-Item $exported).Length)
 } catch {
     Save-Picture 'exe-failed'
     Save-Seen
@@ -340,6 +382,10 @@ try {
         Get-Content $log.FullName -Encoding UTF8 | Select-String -Pattern 'KeyP|ControlLeft' | Select-Object -Last 24 | ForEach-Object { "  $($_.Line)" }
     } else { Write-Output 'program log: not found' }
 }
+
+$hashAfter = (Get-FileHash $Workbook -Algorithm SHA256).Hash
+if ($hashAfter -ne $hashBefore) { throw "read-only: the workbook changed ($hashBefore -> $hashAfter)" }
+Write-Output "read-only: opened, viewed, printed twice and exported; the workbook is unchanged (sha256 $hashBefore)"
 
 # 3. Into the manifest, against the job the engine sent for the same sheet.
 $m = Get-Content $Manifest -Raw -Encoding UTF8 | ConvertFrom-Json

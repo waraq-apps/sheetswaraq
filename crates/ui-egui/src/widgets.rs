@@ -557,7 +557,7 @@ pub fn color_palette(ui: &mut Ui, theme_colors: &[u32; 12], none_label: &str) ->
     // The caller's label is English or already translated; either way it shows in the interface's
     // language. The palette reads from the right in Arabic: headings, the None row and the swatches.
     let none_label = crate::i18n::current(ui.ctx()).tr(none_label).to_owned();
-    crate::rtl::scope(ui, |ui| palette(ui, theme_colors, &none_label, true)).inner
+    palette_scope(ui, |ui, open_id| palette(ui, theme_colors, &none_label, true, open_id))
 }
 
 /// [`color_palette`] without More Colors…, for a menu that closes on any click inside it (a sub-menu
@@ -566,7 +566,7 @@ pub fn color_palette_fixed(ui: &mut Ui, theme_colors: &[u32; 12], none_label: &s
     // The caller's label is English or already translated; either way it shows in the interface's
     // language. The palette reads from the right in Arabic: headings, the None row and the swatches.
     let none_label = crate::i18n::current(ui.ctx()).tr(none_label).to_owned();
-    crate::rtl::scope(ui, |ui| palette(ui, theme_colors, &none_label, false)).inner
+    palette_scope(ui, |ui, open_id| palette(ui, theme_colors, &none_label, false, open_id))
 }
 
 /// Shared body of [`color_palette`] and [`color_palette_fixed`]: a 7×10 palette (six tinted theme rows
@@ -578,7 +578,18 @@ pub fn color_palette_fixed(ui: &mut Ui, theme_colors: &[u32; 12], none_label: &s
 /// otherwise the result is the picked hex or `None`. Highlight, picker state and recent colours live in
 /// egui temp storage, and More Colors… OK falls back to the picker colour for an invalid typed hex and
 /// records the result as the newest recent colour (capped at `RECENT_COLORS`).
-fn palette(ui: &mut Ui, theme_colors: &[u32; 12], none_label: &str, more_colors: bool) -> Option<String> {
+/// The palette's column in the reading direction, as wide as its ten swatches while More Colors… is
+/// closed: a right-to-left column in a menu takes all the width it may, which made the Arabic menu
+/// three times as wide with an empty strip at its left. `open_id` holds whether the picker is open.
+fn palette_scope(ui: &mut Ui, add: impl FnOnce(&mut Ui, egui::Id) -> Option<String>) -> Option<String> {
+    let open_id = ui.id().with("__color_palette_picker_open");
+    if !ui.data(|d| d.get_temp::<bool>(open_id)).unwrap_or(false) {
+        ui.set_max_width(10.0 * 16.0 + 9.0 * 2.0);
+    }
+    crate::rtl::scope(ui, |ui| add(ui, open_id)).inner
+}
+
+fn palette(ui: &mut Ui, theme_colors: &[u32; 12], none_label: &str, more_colors: bool, open_id: egui::Id) -> Option<String> {
     let t = Tokens::get(ui.ctx());
     let mut picked = None;
     const ROWS: usize = 7; // 6 tint rows + 1 standard row
@@ -777,6 +788,7 @@ fn palette(ui: &mut Ui, theme_colors: &[u32; 12], none_label: &str, more_colors:
         }
     }
     ui.ctx().data_mut(|d| d.insert_temp(recent_colors_id(), recent));
+    ui.data_mut(|d| d.insert_temp(open_id, more.is_some()));
     ui.data_mut(|d| d.insert_temp(more_id, more));
     ui.data_mut(|d| d.insert_temp(pal_id, cur));
     picked
@@ -850,7 +862,9 @@ pub fn toast(app: &mut SheetApp, ctx: &egui::Context) {
     egui::Area::new(egui::Id::unique("toast")).fixed_pos(pos2(rect.center().x - 160.0, rect.bottom() - 48.0)).order(egui::Order::Tooltip).show(
         ctx,
         |ui| {
-            egui::Frame::popup(ui.style()).show(ui, |ui| {
+            // More room at the sides than a popup's default: the mark over a first Arabic letter
+            // («أُرسلت») reaches past the line's own box and crossed the frame's edge.
+            egui::Frame::popup(ui.style()).inner_margin(egui::Margin::symmetric(14, 8)).show(ui, |ui| {
                 ui.set_max_width(320.0);
                 let label = ui.label(msg);
                 ui.ctx().accesskit_node_builder(label.id, |node| node.set_live(egui::accesskit::Live::Polite));

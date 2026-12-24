@@ -10,7 +10,13 @@ pub use waraq_print::ui::{Destination, Discover, Duplex, Feedback, Printer, Sett
 pub fn show(state: &mut State, ui: &mut egui::Ui, discover: &Discover, translate: impl Fn(&str) -> String) {
     ui.push_id("sheetswaraq_print_settings", |ui| state.run(ui, discover));
     if let Some(message) = &state.message {
-        ui.label(feedback(message, crate::i18n::current(ui.ctx()), translate));
+        let text = feedback(message, crate::i18n::current(ui.ctx()), translate);
+        // A small inset at the reading start: a first letter's mark («أُرسلت») reached past the
+        // column's edge. The line wraps inside the column instead of running out of it.
+        ui.with_layout(crate::rtl::start(ui.ctx(), egui::Align::Min), |ui| {
+            ui.add_space(4.0);
+            ui.add(egui::Label::new(text).wrap());
+        });
     }
 }
 
