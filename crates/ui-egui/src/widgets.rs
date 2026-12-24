@@ -587,6 +587,12 @@ fn palette(ui: &mut Ui, theme_colors: &[u32; 12], none_label: &str, more_colors:
     let mut cur: Option<(usize, usize)> = ui.data_mut(|d| d.get_temp(pal_id)).unwrap_or(None);
     let more_id = pal_id.with("more");
     let mut more: Option<MoreColors> = ui.data_mut(|d| d.get_temp(more_id)).unwrap_or(None);
+    // As wide as its ten swatches: rows that run from the right take all the width they are given,
+    // which made the Arabic menu twice as wide with an empty strip at its left. The More Colors…
+    // picker needs more room, so the limit holds only while it is closed.
+    if more.is_none() {
+        ui.set_max_width(COLS as f32 * 16.0 + (COLS - 1) as f32 * 2.0);
+    }
     let (mut dl, mut dr, mut du, mut dd, mut ent) = (false, false, false, false, false);
     if more.is_none() {
         ui.input(|i| {
