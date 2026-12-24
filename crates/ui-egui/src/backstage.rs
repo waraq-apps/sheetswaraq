@@ -934,48 +934,45 @@ fn info(app: &mut SheetApp, ui: &mut Ui, bs: &mut Backstage) {
     });
     ui.add_space(22.0);
     section(ui, lang, "Properties");
-    // Rows in the reading direction: in Arabic each label sits at the right with its field to its
-    // left (egui's Grid always lays out left to right, which put the labels on the wrong side).
-    crate::rtl::scope(ui, |ui| {
-        ui.spacing_mut().item_spacing.y = 8.0;
-        let label_w = 110.0;
-        let row = |ui: &mut Ui, text: &str, add: &mut dyn FnMut(&mut Ui, egui::Id)| {
-            ui.with_layout(crate::rtl::start(ui.ctx(), egui::Align::Center), |ui| {
-                ui.spacing_mut().item_spacing.x = 18.0;
-                let label = ui
-                    .allocate_ui_with_layout(vec2(label_w, 22.0), crate::rtl::start(ui.ctx(), egui::Align::Center), |ui| {
-                        ui.set_min_width(label_w);
-                        ui.label(RichText::new(text).color(t.text_dim))
-                    })
-                    .inner;
-                add(ui, label.id);
-            });
+    // egui's Grid lays its cells out left to right: in Arabic each row adds its field first, so the
+    // label lands at the right of its field, where an Arabic reader starts.
+    let rtl = crate::rtl::on(ui.ctx());
+    egui::Grid::new("backstage_props").num_columns(2).spacing(vec2(18.0, 8.0)).show(ui, |ui| {
+        let pair = |ui: &mut Ui, label: &str, value: &str| {
+            if rtl {
+                ui.label(value);
+                ui.label(RichText::new(label).color(t.text_dim));
+            } else {
+                ui.label(RichText::new(label).color(t.text_dim));
+                ui.label(value);
+            }
+            ui.end_row();
         };
-        row(ui, lang.tr("Location"), &mut |ui, _| {
-            ui.label(path.as_deref().unwrap_or(lang.tr("Not saved yet")));
-        });
-        row(ui, lang.tr("Sheets"), &mut |ui, _| {
-            ui.label(sheets.to_string());
-        });
+        pair(ui, lang.tr("Location"), path.as_deref().unwrap_or(lang.tr("Not saved yet")));
+        pair(ui, lang.tr("Sheets"), &sheets.to_string());
         for (i, (key, label)) in PROPERTIES.iter().enumerate() {
             let (Some(draft), Some(saved)) = (bs.props.get_mut(i), current.get(i)) else { continue };
-            let mut edited = None;
-            row(ui, lang.tr(label), &mut |ui, label_id| {
-                let id = ui.make_persistent_id(("backstage_prop", *key));
-                // Show the workbook's value unless the field is being edited (undo, another window).
-                if !ui.ctx().memory(|m| m.has_focus(id)) {
-                    draft.clone_from(saved);
-                }
-                let resp = ui.add(egui::TextEdit::singleline(draft).id(id).desired_width(360.0)).labelled_by(label_id);
-                if resp.lost_focus() && draft != saved {
-                    edited = Some(draft.clone());
-                }
-            });
-            if let Some(value) = edited {
+            let id = ui.make_persistent_id(("backstage_prop", *key));
+            // Show the workbook's value unless the field is being edited (undo, another window).
+            if !ui.ctx().memory(|m| m.has_focus(id)) {
+                draft.clone_from(saved);
+            }
+            let label_text = RichText::new(lang.tr(label)).color(t.text_dim);
+            let field = |ui: &mut Ui, draft: &mut String| ui.add(egui::TextEdit::singleline(draft).id(id).desired_width(360.0));
+            let resp = if rtl {
+                let resp = field(ui, draft);
+                let label = ui.label(label_text);
+                resp.labelled_by(label.id)
+            } else {
+                let label = ui.label(label_text);
+                field(ui, draft).labelled_by(label.id)
+            };
+            if resp.lost_focus() && draft != saved {
                 let mut params = serde_json::Map::new();
-                params.insert((*key).to_string(), json!(value));
+                params.insert((*key).to_string(), json!(draft.clone()));
                 app.run_or_alert("file.properties", Json::Object(params));
             }
+            ui.end_row();
         }
     });
 }

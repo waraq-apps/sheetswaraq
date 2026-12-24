@@ -406,9 +406,7 @@ fn paint_cell(q: &QuadrantPaint<'_>, painted: &(CellRef, Rect, Look, Option<CfLo
         };
         let (text_top, text_bottom) = galley_baseline_bounds(&galley);
         let y = wrapped_cell_text_y(st.align.v, *rect, text_bottom - text_top, z) - text_top;
-        let mut text_clip = wrapped_text_clip(p, *rect, &galley, y, st.align.v);
-        // The marks over the first line may reach above the cell (see the unwrapped case below).
-        text_clip.min.y = (text_clip.min.y - size / 3.0).max(p.clip_rect().top());
+        let text_clip = wrapped_text_clip(p, *rect, &galley, y, st.align.v);
         paint_cell_galley(&p.with_clip_rect(text_clip), pos2(x, y), galley, color, bold_dx(size));
         return;
     }

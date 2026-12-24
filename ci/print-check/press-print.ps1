@@ -345,12 +345,22 @@ try {
     } 30 'the Save dialog'
     $nameCond = New-Object System.Windows.Automation.PropertyCondition($AE::AutomationIdProperty, '1001')
     $nameBox = Wait-Until { $dialog.FindFirst([System.Windows.Automation.TreeScope]::Descendants, $nameCond) } 15 'the file name box'
-    $nameBox.GetCurrentPattern([System.Windows.Automation.ValuePattern]::Pattern).SetValue($exported)
+    # Typed as a person does (setting the box's value alone left the dialog's suggested name).
+    $nameBox.SetFocus()
+    Start-Sleep -Milliseconds 300
+    [System.Windows.Forms.SendKeys]::SendWait('^a')
+    [System.Windows.Forms.SendKeys]::SendWait($exported)
     Start-Sleep -Milliseconds 400
-    $saveCond = New-Object System.Windows.Automation.PropertyCondition($AE::AutomationIdProperty, '1')
-    $saveBtn = $dialog.FindFirst([System.Windows.Automation.TreeScope]::Descendants, $saveCond)
-    $saveBtn.GetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern).Invoke()
-    Wait-Until { if ((Test-Path $exported) -and (Get-Item $exported).Length -gt 1000) { $true } } 60 'the exported PDF' | Out-Null
+    Write-Output ("save dialog: file name '{0}'" -f $nameBox.GetCurrentPattern([System.Windows.Automation.ValuePattern]::Pattern).Current.Value)
+    [System.Windows.Forms.SendKeys]::SendWait('{ENTER}')
+    try {
+        Wait-Until { if ((Test-Path $exported) -and (Get-Item $exported).Length -gt 1000) { $true } } 60 'the exported PDF' | Out-Null
+    } catch {
+        # Where it went instead, for the gate.
+        Get-ChildItem -Path (Split-Path $Workbook), ([Environment]::GetFolderPath('MyDocuments')), $Pictures -Filter '*.pdf' -ErrorAction SilentlyContinue |
+            Where-Object { $_.LastWriteTime -gt (Get-Date).AddMinutes(-3) } | ForEach-Object { Write-Output "recent pdf: $($_.FullName) ($($_.Length) bytes)" }
+        throw
+    }
     Start-Sleep -Seconds 2
     Save-Picture 'exe-after-export'
     Write-Output ("export: File > Export > Create PDF wrote {0} bytes" -f (Get-Item $exported).Length)
