@@ -348,10 +348,14 @@ try {
     # Typed as a person does (setting the box's value alone left the dialog's suggested name).
     $nameBox.SetFocus()
     Start-Sleep -Milliseconds 300
-    [System.Windows.Forms.SendKeys]::SendWait('^a')
+    $value = $nameBox.GetCurrentPattern([System.Windows.Automation.ValuePattern]::Pattern)
+    # Emptied first (Ctrl+A in this box types an «a» instead of selecting), then typed.
+    $value.SetValue('')
     [System.Windows.Forms.SendKeys]::SendWait($exported)
     Start-Sleep -Milliseconds 400
-    Write-Output ("save dialog: file name '{0}'" -f $nameBox.GetCurrentPattern([System.Windows.Automation.ValuePattern]::Pattern).Current.Value)
+    $typed = $value.Current.Value
+    Write-Output ("save dialog: file name '{0}'" -f $typed)
+    if ($typed -ne $exported) { throw "the Save dialog's file name is '$typed', not '$exported': the fault is in the script" }
     [System.Windows.Forms.SendKeys]::SendWait('{ENTER}')
     try {
         Wait-Until { if ((Test-Path $exported) -and (Get-Item $exported).Length -gt 1000) { $true } } 60 'the exported PDF' | Out-Null
