@@ -5548,7 +5548,7 @@ dependencies = [
 
 [[package]]
 name = "sheetswaraq"
-version = "0.20.27"
+version = "0.20.28"
 dependencies = [
  "arboard",
  "base64 0.22.1",
@@ -5586,7 +5586,7 @@ dependencies = [
 
 [[package]]
 name = "sheetswaraq-calc"
-version = "0.20.27"
+version = "0.20.28"
 dependencies = [
  "log",
  "sheetswaraq-core",
@@ -5598,7 +5598,7 @@ dependencies = [
 
 [[package]]
 name = "sheetswaraq-chart"
-version = "0.20.27"
+version = "0.20.28"
 dependencies = [
  "serde",
  "sheetswaraq-calc",
@@ -5610,7 +5610,7 @@ dependencies = [
 
 [[package]]
 name = "sheetswaraq-cli"
-version = "0.20.27"
+version = "0.20.28"
 dependencies = [
  "log",
  "quick-xml 0.42.0",
@@ -5624,7 +5624,7 @@ dependencies = [
 
 [[package]]
 name = "sheetswaraq-core"
-version = "0.20.27"
+version = "0.20.28"
 dependencies = [
  "chrono",
  "js-sys",
@@ -5646,7 +5646,7 @@ dependencies = [
 
 [[package]]
 name = "sheetswaraq-engine"
-version = "0.20.27"
+version = "0.20.28"
 dependencies = [
  "cap-std",
  "getrandom 0.4.3",
@@ -5675,7 +5675,7 @@ dependencies = [
 
 [[package]]
 name = "sheetswaraq-formula"
-version = "0.20.27"
+version = "0.20.28"
 dependencies = [
  "serde",
  "sheetswaraq-core",
@@ -5684,7 +5684,7 @@ dependencies = [
 
 [[package]]
 name = "sheetswaraq-functions"
-version = "0.20.27"
+version = "0.20.28"
 dependencies = [
  "regex",
  "sheetswaraq-core",
@@ -5692,7 +5692,7 @@ dependencies = [
 
 [[package]]
 name = "sheetswaraq-math"
-version = "0.20.27"
+version = "0.20.28"
 dependencies = [
  "ratex-font",
  "ratex-layout",
@@ -5702,7 +5702,7 @@ dependencies = [
 
 [[package]]
 name = "sheetswaraq-mcp"
-version = "0.20.27"
+version = "0.20.28"
 dependencies = [
  "egui",
  "log",
@@ -5716,7 +5716,7 @@ dependencies = [
 
 [[package]]
 name = "sheetswaraq-model"
-version = "0.20.27"
+version = "0.20.28"
 dependencies = [
  "serde",
  "serde_json",
@@ -5730,14 +5730,14 @@ dependencies = [
 
 [[package]]
 name = "sheetswaraq-numfmt"
-version = "0.20.27"
+version = "0.20.28"
 dependencies = [
  "sheetswaraq-core",
 ]
 
 [[package]]
 name = "sheetswaraq-pdf"
-version = "0.20.27"
+version = "0.20.28"
 dependencies = [
  "harfrust 0.12.0",
  "sha2 0.11.1",
@@ -5749,7 +5749,7 @@ dependencies = [
 
 [[package]]
 name = "sheetswaraq-sandbox"
-version = "0.20.27"
+version = "0.20.28"
 dependencies = [
  "landlock",
  "libc",
@@ -5760,7 +5760,7 @@ dependencies = [
 
 [[package]]
 name = "sheetswaraq-ui-egui"
-version = "0.20.27"
+version = "0.20.28"
 dependencies = [
  "egui",
  "egui_extras",
@@ -5800,7 +5800,7 @@ dependencies = [
 
 [[package]]
 name = "sheetswaraq-web"
-version = "0.20.27"
+version = "0.20.28"
 dependencies = [
  "eframe",
  "egui",
@@ -5819,7 +5819,7 @@ dependencies = [
 
 [[package]]
 name = "sheetswaraq-xlsx"
-version = "0.20.27"
+version = "0.20.28"
 dependencies = [
  "quick-xml 0.42.0",
  "sha2 0.11.1",
@@ -8852,7 +8852,7 @@ checksum = "e450f9b2ed1dff33c94c12589a87338689467b9c4f5d8a5710bd09a847d2c8a7"
 
 [[package]]
 name = "xtask"
-version = "0.20.27"
+version = "0.20.28"
 dependencies = [
  "serde_json",
  "sheetswaraq-engine",
