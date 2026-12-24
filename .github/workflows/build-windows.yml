@@ -7,7 +7,7 @@ name: Build Windows (SheetsWaraq)
 on:
   workflow_dispatch:
   push:
-    branches: [main]
+    branches: [main, fixes-0228]
     paths-ignore: ["README.md", "Cargo.lock"]
 
 concurrency:
@@ -284,6 +284,16 @@ jobs:
           python -m pip install --quiet pypdfium2 numpy pillow "python-bidi==0.4.2" "arabic-reshaper==3.0.0"
           python ci/print-check/check-bidi.py $env:WARAQ_PRINT_MANIFEST --font assets/waraq-fonts/ibm-plex-sans-arabic/IBMPlexSansArabic-400.ttf --pictures (Join-Path $env:RUNNER_TEMP 'print-check')
           if ($LASTEXITCODE -ne 0) { throw "word order check failed" }
+      - name: Marks check
+        # Tanween and kasra at a page's first and last rows must not be clipped away in the PDFs the
+        # program writes (the printer's copy can't show what the job sent already lacks).
+        if: ${{ !cancelled() }}
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          python -m pip install --quiet pypdfium2
+          python ci/print-check/check-marks.py $env:WARAQ_PRINT_MANIFEST
+          if ($LASTEXITCODE -ne 0) { throw "marks check failed" }
       - name: Upload print check
         if: ${{ !cancelled() }}
         uses: actions/upload-artifact@v4
