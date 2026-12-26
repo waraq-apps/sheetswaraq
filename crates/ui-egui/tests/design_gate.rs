@@ -253,6 +253,9 @@ fn design_gate_screens() {
                     ("settings", "ui.backstage", json!({"page": "options"})),
                     ("account", "ui.backstage", json!({"page": "account"})),
                     ("save-as", "ui.backstage", json!({"page": "saveAs"})),
+                    ("info", "ui.backstage", json!({"page": "info"})),
+                    ("export", "ui.backstage", json!({"page": "export"})),
+                    ("print", "ui.backstage", json!({"page": "print"})),
                     ("about", "ui.dialog", json!({"name": "about"})),
                 ] {
                     if let Err(e) = h.state_mut().run(id, params) {
@@ -262,6 +265,14 @@ fn design_gate_screens() {
                     h.run_steps(8);
                     std::thread::sleep(std::time::Duration::from_millis(250));
                     h.run_steps(4);
+                    if page == "print" {
+                        // The message after a job is sent, in the interface language (the exe shows it in
+                        // Arabic only, its printer run being Arabic).
+                        let lang = h.state().ui.language;
+                        let sent = lang.tr("Sent to the printer (pages: {n}).").replace("{n}", "4");
+                        h.state_mut().toast = Some((sent, sheetswaraq_ui_egui::now_ms()));
+                        h.run_steps(4);
+                    }
                     shot(&mut h, &format!("{page}-{tag}"));
                     if page == "save-as" {
                         // The file-type list open, to see each type's "(.xlsx)" in the reading order.
@@ -322,6 +333,28 @@ fn design_gate_screens() {
                     h.run_steps(3);
                 }
                 println!("MENU SHOTS MISSING ({}): {missing:?}", missing.len());
+                // Fill Color with More Colors… open: the palette may then be wider than its swatches.
+                if open_menu(&mut h, "Home", "Fill Color") {
+                    let more = sheetswaraq_ui_egui::i18n::current(&h.ctx).tr("More Colors…").to_owned();
+                    let more = h.query_by_label(&more).or_else(|| h.query_by_label("More Colors…")).map(|n| n.rect().center());
+                    match more {
+                        Some(at) => {
+                            h.hover_at(at);
+                            h.run_steps(2);
+                            for pressed in [true, false] {
+                                h.input_mut().events.push(egui::Event::PointerButton { pos: at, button: egui::PointerButton::Primary, pressed, modifiers: Default::default() });
+                                h.step();
+                            }
+                            h.run_steps(8);
+                            shot(&mut h, &format!("menu-home-fill-color-more-colors-{tag}"));
+                        }
+                        None => println!("SCREEN SKIPPED menu-home-fill-color-more-colors-{tag}: no More Colors entry"),
+                    }
+                    h.key_press(Key::Escape);
+                    h.run_steps(3);
+                    h.key_press(Key::Escape);
+                    h.run_steps(3);
+                }
                 // The dialogs with number fields (rule D5): margins, indent and orientation, font size,
                 // row height and column width.
                 for (shot_name, dialog, params) in [
@@ -381,6 +414,18 @@ fn design_gate_screens() {
                 h.run_steps(6);
                 shot(&mut h, &format!("pick-list-{tag}"));
                 h.key_press(Key::Escape);
+                h.run_steps(4);
+                // Packed rows lower than the default, full of marked Arabic and Latin text: where a mark may
+                // now reach a third of the font size into the row above or below (to compare with Excel).
+                let packed: Vec<serde_json::Value> = (0..12)
+                    .map(|i| json!([if i % 2 == 0 { "مِن بِلادِ العِلمِ" } else { "شكراً جزيلاً" }, if i % 3 == 0 { "Ågård Éclair" } else { "Typography" }, "مرحباً بالعالم"]))
+                    .collect();
+                h.state_mut().session.execute("range.setValues", json!({"range": "J1", "values": packed})).unwrap();
+                h.state_mut().session.execute("home.rowHeight", json!({"rows": "1:12", "height": 12})).unwrap();
+                h.state_mut().session.execute("selection.set", json!({"cell": "N14"})).unwrap();
+                h.run_steps(8);
+                shot(&mut h, &format!("packed-rows-{tag}"));
+                h.state_mut().session.execute("home.rowHeight", json!({"rows": "1:12", "height": 15})).unwrap();
                 h.run_steps(4);
                 // The main tool panel: the grid under the ribbon with the advisor open.
                 h.state_mut().toggle_advisor();

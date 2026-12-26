@@ -329,45 +329,63 @@ try {
     Wait-Printed (Join-Path $Pictures 'printed-exe-ctrlp.pdf')
     Save-Picture 'exe-after-second-print'
 
-    # 3. File > Export > Create PDF through the system Save dialog (export works read-only too).
-    $exported = Join-Path $Pictures 'exported-exe.pdf'
-    Remove-Item $exported -Force -ErrorAction SilentlyContinue
-    Back-To-Sheet
-    Click (Find-One @('ملف', 'File'))
-    Click (Find-One @('تصدير', 'Export') 10)
-    Start-Sleep -Seconds 1
-    Save-Picture 'exe-file-export-page'
-    Click (Find-One @('إنشاء PDF', 'Create PDF') 10)
-    # The Save dialog is the system's own window of the program (class #32770).
-    $dialog = Wait-Until {
-        $cond = New-Object System.Windows.Automation.PropertyCondition($AE::ProcessIdProperty, $proc.Id)
-        @($AE::RootElement.FindAll([System.Windows.Automation.TreeScope]::Children, $cond)) | Where-Object { $_.Current.ClassName -eq '#32770' } | Select-Object -First 1
-    } 30 'the Save dialog'
-    $nameCond = New-Object System.Windows.Automation.PropertyCondition($AE::AutomationIdProperty, '1001')
-    $nameBox = Wait-Until { $dialog.FindFirst([System.Windows.Automation.TreeScope]::Descendants, $nameCond) } 15 'the file name box'
-    # Typed as a person does (setting the box's value alone left the dialog's suggested name).
-    $nameBox.SetFocus()
-    Start-Sleep -Milliseconds 300
-    $value = $nameBox.GetCurrentPattern([System.Windows.Automation.ValuePattern]::Pattern)
-    # Emptied first (Ctrl+A in this box types an «a» instead of selecting), then typed.
-    $value.SetValue('')
-    [System.Windows.Forms.SendKeys]::SendWait($exported)
-    Start-Sleep -Milliseconds 400
-    $typed = $value.Current.Value
-    Write-Output ("save dialog: file name '{0}'" -f $typed)
-    if ($typed -ne $exported) { throw "the Save dialog's file name is '$typed', not '$exported': the fault is in the script" }
-    [System.Windows.Forms.SendKeys]::SendWait('{ENTER}')
-    try {
-        Wait-Until { if ((Test-Path $exported) -and (Get-Item $exported).Length -gt 1000) { $true } } 60 'the exported PDF' | Out-Null
-    } catch {
-        # Where it went instead, for the gate.
-        Get-ChildItem -Path (Split-Path $Workbook), ([Environment]::GetFolderPath('MyDocuments')), $Pictures -Filter '*.pdf' -ErrorAction SilentlyContinue |
-            Where-Object { $_.LastWriteTime -gt (Get-Date).AddMinutes(-3) } | ForEach-Object { Write-Output "recent pdf: $($_.FullName) ($($_.Length) bytes)" }
-        throw
+    # 3. File > Export through the system Save dialog (export works read-only too): Create PDF, then the CSV
+    # and web page rows. Excel shows no message after an export; the File view closing is the sign.
+    function Export-Through([string[]] $Row, [string] $Path, [string] $Picture) {
+        Remove-Item $Path -Force -ErrorAction SilentlyContinue
+        Back-To-Sheet
+        Click (Find-One @('ملف', 'File'))
+        Click (Find-One @('تصدير', 'Export') 10)
+        Start-Sleep -Seconds 1
+        if ($Picture) { Save-Picture $Picture }
+        Click (Find-One $Row 10)
+        # The Save dialog is the system's own window of the program (class #32770).
+        $dialog = Wait-Until {
+            $cond = New-Object System.Windows.Automation.PropertyCondition($AE::ProcessIdProperty, $proc.Id)
+            @($AE::RootElement.FindAll([System.Windows.Automation.TreeScope]::Children, $cond)) | Where-Object { $_.Current.ClassName -eq '#32770' } | Select-Object -First 1
+        } 30 'the Save dialog'
+        $nameCond = New-Object System.Windows.Automation.PropertyCondition($AE::AutomationIdProperty, '1001')
+        $nameBox = Wait-Until { $dialog.FindFirst([System.Windows.Automation.TreeScope]::Descendants, $nameCond) } 15 'the file name box'
+        # Typed as a person does (setting the box's value alone left the dialog's suggested name).
+        $nameBox.SetFocus()
+        Start-Sleep -Milliseconds 300
+        $value = $nameBox.GetCurrentPattern([System.Windows.Automation.ValuePattern]::Pattern)
+        # Emptied first (Ctrl+A in this box types an «a» instead of selecting), then typed.
+        $value.SetValue('')
+        [System.Windows.Forms.SendKeys]::SendWait($Path)
+        Start-Sleep -Milliseconds 400
+        $typed = $value.Current.Value
+        Write-Output ("save dialog: file name '{0}'" -f $typed)
+        if ($typed -ne $Path) { throw "the Save dialog's file name is '$typed', not '$Path': the fault is in the script" }
+        [System.Windows.Forms.SendKeys]::SendWait('{ENTER}')
+        try {
+            Wait-Until { if ((Test-Path $Path) -and (Get-Item $Path).Length -gt 200) { $true } } 60 "the exported $([IO.Path]::GetExtension($Path))" | Out-Null
+        } catch {
+            # Where it went instead, for the gate.
+            Get-ChildItem -Path (Split-Path $Workbook), ([Environment]::GetFolderPath('MyDocuments')), $Pictures -ErrorAction SilentlyContinue |
+                Where-Object { $_.LastWriteTime -gt (Get-Date).AddMinutes(-3) } | ForEach-Object { Write-Output "recent file: $($_.FullName) ($($_.Length) bytes)" }
+            throw
+        }
+        Start-Sleep -Seconds 2
     }
-    Start-Sleep -Seconds 2
+    $exported = Join-Path $Pictures 'exported-exe.pdf'
+    Export-Through @('إنشاء PDF', 'Create PDF') $exported 'exe-file-export-page'
     Save-Picture 'exe-after-export'
     Write-Output ("export: File > Export > Create PDF wrote {0} bytes" -f (Get-Item $exported).Length)
+    $csv = Join-Path $Pictures 'exported-exe.csv'
+    Export-Through @('CSV (محدد بفواصل)', 'CSV (Comma delimited)') $csv $null
+    Save-Picture 'exe-after-export-csv'
+    $html = Join-Path $Pictures 'exported-exe.html'
+    Export-Through @(('صفحة ويب (' + [char]0x200E + '.html)'), 'صفحة ويب (.html)', 'Web Page (.html)') $html $null
+    Save-Picture 'exe-after-export-html'
+    # Both copies hold the sheet's Latin and Arabic cells, as UTF-8.
+    foreach ($file in @($csv, $html)) {
+        $text = [IO.File]::ReadAllText($file, [Text.Encoding]::UTF8)
+        foreach ($want in @('Row 1', 'نص 1')) {
+            if (-not $text.Contains($want)) { throw "export: $([IO.Path]::GetFileName($file)) lacks the cell text '$want'" }
+        }
+        Write-Output ("export: File > Export wrote {0} ({1} bytes) with the sheet's Latin and Arabic cells" -f [IO.Path]::GetFileName($file), (Get-Item $file).Length)
+    }
 } catch {
     Save-Picture 'exe-failed'
     Save-Seen
@@ -385,7 +403,7 @@ try {
 
 $hashAfter = (Get-FileHash $Workbook -Algorithm SHA256).Hash
 if ($hashAfter -ne $hashBefore) { throw "read-only: the workbook changed ($hashBefore -> $hashAfter)" }
-Write-Output "read-only: opened, viewed, printed twice and exported; the workbook is unchanged (sha256 $hashBefore)"
+Write-Output "read-only: opened, viewed, printed twice and exported (PDF, CSV, web page); the workbook is unchanged (sha256 $hashBefore)"
 
 # 3. Into the manifest, against the job the engine sent for the same sheet.
 $m = Get-Content $Manifest -Raw -Encoding UTF8 | ConvertFrom-Json

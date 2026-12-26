@@ -124,6 +124,18 @@ fn open_edit_save_reopen_undo_export_and_print() {
     for (i, text) in BIDI_SENTENCES.iter().enumerate() {
         again.execute("cell.set", json!({"cell": format!("G{}", 62 + i), "input": text})).unwrap();
     }
+    // Marks on landscape paper, in a larger font, in a wrapped cell and in a turned one (column N
+    // still prints on page 1): ci/print-check/check-marks.py reads them as LANDSCAPE_MARKS.
+    for (cell, text) in [("N1", LANDSCAPE_MARKS[0].1), ("N3", LANDSCAPE_MARKS[1].1), ("N7", LANDSCAPE_MARKS[4].1)] {
+        again.execute("cell.set", json!({"cell": cell, "input": text})).unwrap();
+    }
+    again.execute("home.fontSize", json!({"range": "N3", "size": 20})).unwrap();
+    again.execute("home.rowHeight", json!({"rows": "3:3", "height": 30})).unwrap();
+    again.execute("cell.set", json!({"cell": "N5", "input": format!("{}\n{}", LANDSCAPE_MARKS[2].1, LANDSCAPE_MARKS[3].1)})).unwrap();
+    again.execute("home.wrapText", json!({"range": "N5", "on": true})).unwrap();
+    again.execute("home.rowHeight", json!({"rows": "5:5", "height": 36})).unwrap();
+    again.execute("home.orientation", json!({"range": "N7", "angle": 45})).unwrap();
+    again.execute("home.rowHeight", json!({"rows": "7:7", "height": 48})).unwrap();
     again.execute("pageLayout.pageSetup", json!({"orientation": "landscape", "paper": "A4"})).unwrap();
 
     let printer = std::env::var("WARAQ_CI_PRINTER").ok();
@@ -178,6 +190,7 @@ fn open_edit_save_reopen_undo_export_and_print() {
             .into_iter()
             .chain(MARK_CELLS)
             .map(|(cell, text)| json!({"sheet": "Sheet1", "cell": cell, "text": text}))
+            .chain(LANDSCAPE_MARKS.iter().map(|(cell, text)| json!({"sheet": "Landscape", "cell": cell, "text": text})))
             .collect();
         std::fs::write(&path, serde_json::to_string_pretty(&json!({"entries": manifest, "bidi": bidi, "marks": marks})).unwrap()).unwrap();
         println!("BASICS: manifest written to {path}");
@@ -190,6 +203,16 @@ const BIDI_SENTENCES: [&str; 3] = [
     "عروض ورق: مرحباً بالعالم",
     "جداول ورق، الإصدار 2.5 (تجريبي) - Excel متوافق.",
     "المجموع: 150 صفاً، من (A1) إلى (C150).",
+];
+
+/// Marks on the landscape sheet: N1 on the first row, N3 at 20 points, the two lines of the wrapped N5 (each line is
+/// its own text run), and N7 turned 45°. Each text is its own, so a cut glyph names its cell.
+const LANDSCAPE_MARKS: [(&str, &str); 5] = [
+    ("N1", "أهلاً وسهلاً"),
+    ("N3", "بِلادٍ بَعيدةٍ"),
+    ("N5", "كِتابٌ جَديدٌ"),
+    ("N5", "قَلَمٌ أزرقُ"),
+    ("N7", "سلاماً دائماً"),
 ];
 
 /// Cells whose marks sit at a page edge (see where they are set): kasra on a last row, tanween on

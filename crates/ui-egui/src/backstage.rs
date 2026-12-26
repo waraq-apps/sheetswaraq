@@ -786,15 +786,23 @@ fn age(lang: Language, seconds: f64) -> String {
 /// A large clickable row (icon, title, one-line description).
 fn action_row(ui: &mut Ui, icon: Icon, title: &str, detail: &str) -> egui::Response {
     let t = Tokens::get(ui.ctx());
+    // The row takes the line's whole width and keeps its content at the reading start: in Arabic a
+    // row narrower than the page sat at the page's left, leaving a gap before its right edge.
+    let rtl = crate::rtl::on(ui.ctx());
     let width = ui.available_width().min(CONTENT_W);
-    let (rect, resp) = ui.allocate_exact_size(vec2(width, 56.0), Sense::click());
+    let (line, _) = ui.allocate_exact_size(vec2(ui.available_width(), 56.0), Sense::hover());
+    let rect = if rtl {
+        Rect::from_min_max(pos2(line.right() - width, line.top()), line.max)
+    } else {
+        Rect::from_min_size(line.min, vec2(width, line.height()))
+    };
+    let resp = ui.interact(rect, ui.id().with(("action_row", title)), Sense::click());
     resp.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, true, title));
     let p = ui.painter();
     if resp.hovered() {
         p.rect_filled(rect, 4.0, t.hover);
     }
     // The icon at the reading start (the right edge in Arabic), its title and detail beside it.
-    let rtl = crate::rtl::on(ui.ctx());
     let icon_x = if rtl { rect.right() - 24.0 } else { rect.left() + 24.0 };
     icons::paint(p, Rect::from_center_size(pos2(icon_x, rect.center().y), vec2(24.0, 24.0)), icon, t.text);
     // The title through the shared line layout, so a file type's "(.html)" reads right in Arabic.
@@ -934,45 +942,51 @@ fn info(app: &mut SheetApp, ui: &mut Ui, bs: &mut Backstage) {
     });
     ui.add_space(22.0);
     section(ui, lang, "Properties");
-    // egui's Grid lays its cells out left to right: in Arabic each row adds its field first, so the
-    // label lands at the right of its field, where an Arabic reader starts.
-    let rtl = crate::rtl::on(ui.ctx());
-    egui::Grid::new("backstage_props").num_columns(2).spacing(vec2(18.0, 8.0)).show(ui, |ui| {
-        let pair = |ui: &mut Ui, label: &str, value: &str| {
-            if rtl {
-                ui.label(value);
-                ui.label(RichText::new(label).color(t.text_dim));
-            } else {
-                ui.label(RichText::new(label).color(t.text_dim));
-                ui.label(value);
-            }
-            ui.end_row();
+    // Rows in the reading direction: in Arabic each label starts at the page's right edge with its
+    // 360-point field to its left (egui's Grid always lays out from the left, which put the Arabic
+    // labels mid-page and narrowed the fields).
+    crate::rtl::scope(ui, |ui| {
+        ui.spacing_mut().item_spacing.y = 8.0;
+        let label_w = 110.0;
+        let row = |ui: &mut Ui, text: &str, add: &mut dyn FnMut(&mut Ui, egui::Id)| {
+            // A row of its own height: `with_layout` alone would hand the row the page's whole remaining
+            // height, centring it there over the rows below (0.20.28's first try).
+            ui.allocate_ui_with_layout(vec2(ui.available_width(), 24.0), crate::rtl::start(ui.ctx(), egui::Align::Center), |ui| {
+                ui.spacing_mut().item_spacing.x = 18.0;
+                let label = ui
+                    .allocate_ui_with_layout(vec2(label_w, 22.0), crate::rtl::start(ui.ctx(), egui::Align::Center), |ui| {
+                        ui.set_min_width(label_w);
+                        ui.label(RichText::new(text).color(t.text_dim))
+                    })
+                    .inner;
+                add(ui, label.id);
+            });
         };
-        pair(ui, lang.tr("Location"), path.as_deref().unwrap_or(lang.tr("Not saved yet")));
-        pair(ui, lang.tr("Sheets"), &sheets.to_string());
+        row(ui, lang.tr("Location"), &mut |ui, _| {
+            ui.label(path.as_deref().unwrap_or(lang.tr("Not saved yet")));
+        });
+        row(ui, lang.tr("Sheets"), &mut |ui, _| {
+            ui.label(sheets.to_string());
+        });
         for (i, (key, label)) in PROPERTIES.iter().enumerate() {
             let (Some(draft), Some(saved)) = (bs.props.get_mut(i), current.get(i)) else { continue };
-            let id = ui.make_persistent_id(("backstage_prop", *key));
-            // Show the workbook's value unless the field is being edited (undo, another window).
-            if !ui.ctx().memory(|m| m.has_focus(id)) {
-                draft.clone_from(saved);
-            }
-            let label_text = RichText::new(lang.tr(label)).color(t.text_dim);
-            let field = |ui: &mut Ui, draft: &mut String| ui.add(egui::TextEdit::singleline(draft).id(id).desired_width(360.0));
-            let resp = if rtl {
-                let resp = field(ui, draft);
-                let label = ui.label(label_text);
-                resp.labelled_by(label.id)
-            } else {
-                let label = ui.label(label_text);
-                field(ui, draft).labelled_by(label.id)
-            };
-            if resp.lost_focus() && draft != saved {
+            let mut edited = None;
+            row(ui, lang.tr(label), &mut |ui, label_id| {
+                let id = ui.make_persistent_id(("backstage_prop", *key));
+                // Show the workbook's value unless the field is being edited (undo, another window).
+                if !ui.ctx().memory(|m| m.has_focus(id)) {
+                    draft.clone_from(saved);
+                }
+                let resp = ui.add(egui::TextEdit::singleline(draft).id(id).desired_width(360.0)).labelled_by(label_id);
+                if resp.lost_focus() && draft != saved {
+                    edited = Some(draft.clone());
+                }
+            });
+            if let Some(value) = edited {
                 let mut params = serde_json::Map::new();
-                params.insert((*key).to_string(), json!(draft.clone()));
+                params.insert((*key).to_string(), json!(value));
                 app.run_or_alert("file.properties", Json::Object(params));
             }
-            ui.end_row();
         }
     });
 }

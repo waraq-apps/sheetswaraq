@@ -78,7 +78,9 @@ def main():
     for e in manifest["entries"]:
         if e.get("source"):
             continue
-        sheet_cells = [c for c in cells if c["sheet"] == "Sheet1"] if "Landscape" not in e["file"] else []
+        # The landscape job holds the Landscape sheet's cells; the export and the portrait job, Sheet1's.
+        sheet = "Landscape" if "Landscape" in e["file"] else "Sheet1"
+        sheet_cells = [c for c in cells if c["sheet"] == sheet]
         if not sheet_cells:
             continue
         try:
@@ -104,7 +106,7 @@ def main():
                     over = max(box[1] - b, top - box[3])
                     cut.setdefault(k, []).append((i + 1, round(left, 1), round(b, 1), round(top, 1), round(box[1], 1), round(box[3], 1), round(over, 2)))
         for k, names in wanted.items():
-            label = f"{e['label']}: Sheet1!{'/'.join(names)} «{next(c['text'] for c in sheet_cells if key(c['text']) == k)}»"
+            label = f"{e['label']}: {sheet}!{'/'.join(names)} «{next(c['text'] for c in sheet_cells if key(c['text']) == k)}»"
             if k not in seen:
                 print(f"MISS {label} not found")
                 failed += 1
