@@ -42,8 +42,25 @@ fn ui_fonts() -> UiFonts<'static> {
     UiFonts::new(&SCRIPTS).system_fonts(SystemFonts::Off)
 }
 
+thread_local! {
+    /// The links the shared components asked to open, for [`SheetApp::before_input`] to hand to `Services::open_url`.
+    static LINKS: std::cell::RefCell<Vec<String>> = const { std::cell::RefCell::new(Vec::new()) };
+    /// Whether the pass that made the requests now being run took control-channel input.
+    static SYNTHETIC_PASS: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
+}
+
+/// The runtime's link opener (since waraq-libs v1.0.38 a `Link` opens through it, not through an egui command): a
+/// link opened by control-channel input opens no browser; any other goes to SheetsWaraq's own opener.
+fn open_link(url: &str) -> Result<(), String> {
+    if SYNTHETIC_PASS.with(std::cell::Cell::get) {
+        return Err("control-channel input cannot open a browser".into());
+    }
+    LINKS.with(|links| links.borrow_mut().push(url.to_owned()));
+    Ok(())
+}
+
 fn install_with(ctx: &egui::Context, shell: ShellInfo, windows: Arc<dyn WindowSystem>) -> Result<(), String> {
-    let spec = waraq_ui::InstallSpec::new(shell, windows).app_id(APP_ID);
+    let spec = waraq_ui::InstallSpec::new(shell, windows).app_id(APP_ID).open_links(open_link);
     embed::install(ctx, spec, &ui_fonts()).map(drop).map_err(|error| format!("the UI runtime could not be installed: {error}"))
 }
 
@@ -97,6 +114,12 @@ impl SheetApp {
     /// gathered since the last frame and gives the coming passes the root values (theme mode, interface scale).
     pub fn before_input(&mut self, ctx: &egui::Context) {
         embed::before_input(ctx, |output| self.frame_input(output));
+        // The links the last pass asked for, opened by the runtime above through `open_link`.
+        for url in LINKS.with(|links| std::mem::take(&mut *links.borrow_mut())) {
+            if let Some(open) = &self.services.open_url {
+                open(&url);
+            }
+        }
     }
 
     /// The root values of this frame. SheetsWaraq registers no commands with the runtime (it unbinds the framework's
@@ -121,37 +144,12 @@ impl SheetApp {
 
     /// The framework dialogs open on [`SheetApp::framework_dialogs`], once per frame after SheetsWaraq's own UI.
     pub(crate) fn run_framework_dialogs(&mut self, ui: &mut egui::Ui) {
-        #[cfg(not(target_arch = "wasm32"))]
-        let commands_before = ui.ctx().output(|output| output.commands.len());
         self.framework_dialogs.run(ui);
-        #[cfg(not(target_arch = "wasm32"))]
-        if let Some(open) = &self.services.open_url
-            && let Some(prompt) = self.framework_dialogs.get::<waraq_update::stack_dialogs::UpdatePromptDialog>()
-        {
-            let url = &prompt.release().html_url;
-            if take_startup_release_link(ui.ctx(), commands_before, url) && !self.synthetic_pending {
-                open(url);
-            }
-        }
+        // The links this pass asked for open at the next `before_input`; remember whose input they came from.
+        SYNTHETIC_PASS.with(|pass| pass.set(self.synthetic_pending));
     }
 }
 
-/// The shared startup prompt emits an egui URL command, which the desktop eframe build does
-/// not handle. Take that release link only, leaving commands from earlier widgets in place.
-#[cfg(not(target_arch = "wasm32"))]
-fn take_startup_release_link(ctx: &egui::Context, commands_before: usize, url: &str) -> bool {
-    ctx.output_mut(|output| {
-        let mut index = 0;
-        let mut clicked = false;
-        output.commands.retain(|command| {
-            let release_link = index >= commands_before && matches!(command, egui::OutputCommand::OpenUrl(open) if open.url == url);
-            index += 1;
-            clicked |= release_link;
-            !release_link
-        });
-        clicked
-    })
-}
 
 /// Declares the grid `id`, drawn in this pass, as the window's document canvas. Tab, the edit chords and the
 /// clipboard events stay in egui's input for SheetsWaraq's shortcuts, as do the arrows, Enter and the page keys.
@@ -208,35 +206,33 @@ mod tests {
         app.framework_dialogs.enqueue(StartupStage::Update, UpdatePromptDialog::new(release, "0.19.1", false));
         let ctx = egui::Context::default();
         install_headless(&ctx);
-        app.before_input(&ctx);
-        let mut harness = egui_kittest::Harness::builder().with_size(egui::vec2(800.0, 600.0)).with_context(ctx).build_ui_state(
-            |ui, app: &mut SheetApp| {
-                // An earlier widget may also have emitted this URL. It is not the prompt's request.
-                ui.ctx().open_url(egui::OpenUrl::new_tab(RELEASE_URL));
-                app.run_framework_dialogs(ui);
-            },
-            app,
-        );
-        harness.run_steps(4);
+        let mut harness = egui_kittest::Harness::builder()
+            .with_size(egui::vec2(800.0, 600.0))
+            .with_context(ctx)
+            .build_ui_state(|ui, app: &mut SheetApp| app.run_framework_dialogs(ui), app);
+        // As the desktop app runs a frame: the runtime's frame input (which runs the links the last pass asked
+        // for), then the pass.
+        let frames = |harness: &mut egui_kittest::Harness<'_, SheetApp>, n: usize| {
+            for _ in 0..n {
+                let ctx = harness.ctx.clone();
+                harness.state_mut().before_input(&ctx);
+                harness.step();
+            }
+        };
+        frames(&mut harness, 4);
         assert!(opened.borrow().is_empty());
 
         harness.state_mut().synthetic_pending = true;
         harness.get_by_label("What's New").click();
-        harness.run();
+        frames(&mut harness, 1);
+        harness.state_mut().synthetic_pending = false;
+        frames(&mut harness, 3);
         assert!(opened.borrow().is_empty(), "control-channel input cannot open a browser");
 
-        harness.state_mut().synthetic_pending = false;
         harness.get_by_label("What's New").click();
-        harness.run();
-        assert_eq!(opened.borrow().as_slice(), [RELEASE_URL]);
+        frames(&mut harness, 4);
+        assert_eq!(opened.borrow().as_slice(), [RELEASE_URL], "the link opens once, through SheetsWaraq's opener");
         assert!(harness.state().framework_dialogs.is_open::<UpdatePromptDialog>());
-
-        let remaining = harness
-            .output()
-            .platform_output
-            .commands
-            .iter()
-            .filter(|command| matches!(command, egui::OutputCommand::OpenUrl(open) if open.url == RELEASE_URL));
-        assert_eq!(remaining.count(), 1, "the command from the earlier widget is still pending");
     }
+
 }

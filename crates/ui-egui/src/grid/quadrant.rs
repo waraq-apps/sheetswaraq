@@ -512,6 +512,7 @@ fn paint_cell(q: &QuadrantPaint<'_>, painted: &(CellRef, Rect, Look, Option<CfLo
     let (text_top, text_bottom) = galley_baseline_bounds(&galley);
     let text_height = text_bottom - text_top;
     let y = cell_text_y(st.align.v, *rect, text_height, z) - text_top;
+    let y = if rotated { y } else { ink_inside_row(y, &galley, *rect) };
     // Arabic marks reach past the row: tanween over a first line, kasra under it. Like the print
     // (engine text.rs), unrotated text may draw a third of its size above and below its cell, so
     // a row of the default height keeps its marks; the pane's own clip still bounds it.
@@ -537,6 +538,29 @@ fn paint_cell(q: &QuadrantPaint<'_>, painted: &(CellRef, Rect, Look, Option<CfLo
         &cp,
         TextDecoration { x, y: y + text_top, width: w, height: text_height, color, underline: st.font.underline, strike: st.font.strike },
     );
+}
+
+/// Whether [`ink_inside_row`] moves text; always on in the program. The test of the first row turns it off to show
+/// the cut it prevents, in its own process.
+static KEEP_MARKS_IN_ROW: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(true);
+
+/// Test hook: turns [`ink_inside_row`] off or on for this process.
+#[doc(hidden)]
+pub fn keep_marks_in_row(on: bool) {
+    KEEP_MARKS_IN_ROW.store(on, std::sync::atomic::Ordering::Relaxed);
+}
+
+/// Moves one-line text down so its ink starts no higher than its row, as far as the room under the ink allows. A
+/// mark over a first letter («مرحباً») can rise above a row of the default height; where the row is the first one a
+/// pane shows, the pane's own edge cut it. No move when the ink already fits or when nothing is free below it.
+pub(crate) fn ink_inside_row(y: f32, galley: &egui::Galley, rect: Rect) -> f32 {
+    let ink = galley.mesh_bounds;
+    if galley.rows.len() != 1 || !ink.is_finite() || !KEEP_MARKS_IN_ROW.load(std::sync::atomic::Ordering::Relaxed) {
+        return y;
+    }
+    let over = rect.top() - (y + ink.top());
+    let room = rect.bottom() - (y + ink.bottom());
+    if over > 0.0 && room > 0.0 { y + over.min(room) } else { y }
 }
 
 /// Cancel the RTL paint pass's ink offset so it reflects the logical alignment box.

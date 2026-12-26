@@ -723,11 +723,15 @@ fn editor_confirm_keys(ui: &mut egui::Ui, ed: &mut crate::editor::EditState) -> 
         let alt_enter = i.consume_key(egui::Modifiers::ALT, Key::Enter) || i.consume_key(egui::Modifiers::CTRL | egui::Modifiers::ALT, Key::Enter);
         let ctrl_shift_enter = i.consume_key(egui::Modifiers::CTRL | egui::Modifiers::SHIFT, Key::Enter);
         let cmd_enter = i.consume_key(egui::Modifiers::COMMAND, Key::Enter);
-        let enter = i.consume_key(egui::Modifiers::NONE, Key::Enter) || i.consume_key(egui::Modifiers::SHIFT, Key::Enter);
-        let tab = i.consume_key(egui::Modifiers::NONE, Key::Tab) || i.consume_key(egui::Modifiers::SHIFT, Key::Tab);
+        // Shift as the key press carries it, not only as held now: a press that comes with its own
+        // modifiers (assistive tools, automation) still moves back with Shift+Tab and Shift+Enter.
+        let shift_enter = i.consume_key(egui::Modifiers::SHIFT, Key::Enter);
+        let enter = i.consume_key(egui::Modifiers::NONE, Key::Enter) || shift_enter;
+        let shift_tab = i.consume_key(egui::Modifiers::SHIFT, Key::Tab);
+        let tab = i.consume_key(egui::Modifiers::NONE, Key::Tab) || shift_tab;
         let esc = i.consume_key(egui::Modifiers::NONE, Key::Escape);
         dismiss_completion(i, &mut ed.completion);
-        (enter, tab, esc, alt_enter, cmd_enter, ctrl_shift_enter, m.shift)
+        (enter, tab, esc, alt_enter, cmd_enter, ctrl_shift_enter, m.shift || shift_enter || shift_tab)
     });
     if alt_enter {
         let b = ed.text.char_indices().nth(ed.caret).map(|(i, _)| i).unwrap_or(ed.text.len());
