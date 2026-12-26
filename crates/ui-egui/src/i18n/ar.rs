@@ -1710,6 +1710,7 @@ pub(super) fn translate(text: &str) -> Option<&'static str> {
         "From Table/Range" => "من جدول/نطاق",
         "From Text/CSV" => "من نص/CSV",
         "Sent to the printer (pages: {n})." => "أُرسلت إلى الطابعة (عدد الصفحات: {n}).",
+        "The plan has ended: sign in or renew to edit and save." => "البرنامج غير مرخّص: فعّله لتتمكن من التعديل والحفظ.",
         "From Text/CSV…" => "من نص/CSV…",
         "From Clipboard…" => "من الحافظة…",
         "Get Data" => "إحضار البيانات",

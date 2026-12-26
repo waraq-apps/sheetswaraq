@@ -129,13 +129,16 @@ fn open_edit_save_reopen_undo_export_and_print() {
     for (cell, text) in [("N1", LANDSCAPE_MARKS[0].1), ("N3", LANDSCAPE_MARKS[1].1), ("N7", LANDSCAPE_MARKS[4].1)] {
         again.execute("cell.set", json!({"cell": cell, "input": text})).unwrap();
     }
+    // Wide enough that each wrapped line stays one line and the turned text stays inside its cell: the check is for
+    // the marks, not for long text cut at a narrow column.
+    again.execute("home.columnWidth", json!({"cols": "N:N", "width": 200})).unwrap();
     again.execute("home.fontSize", json!({"range": "N3", "size": 20})).unwrap();
     again.execute("home.rowHeight", json!({"rows": "3:3", "height": 30})).unwrap();
     again.execute("cell.set", json!({"cell": "N5", "input": format!("{}\n{}", LANDSCAPE_MARKS[2].1, LANDSCAPE_MARKS[3].1)})).unwrap();
     again.execute("home.wrapText", json!({"range": "N5", "on": true})).unwrap();
     again.execute("home.rowHeight", json!({"rows": "5:5", "height": 36})).unwrap();
     again.execute("home.orientation", json!({"range": "N7", "angle": 45})).unwrap();
-    again.execute("home.rowHeight", json!({"rows": "7:7", "height": 48})).unwrap();
+    again.execute("home.rowHeight", json!({"rows": "7:7", "height": 72})).unwrap();
     again.execute("pageLayout.pageSetup", json!({"orientation": "landscape", "paper": "A4"})).unwrap();
 
     let printer = std::env::var("WARAQ_CI_PRINTER").ok();

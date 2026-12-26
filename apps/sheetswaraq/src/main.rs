@@ -43,6 +43,8 @@ use serde_json::json;
 /// The app, its native window per workbook window, and (macOS) the menu bar and Finder events.
 /// The session record and its notice flag are only meaningful in the nightly channel.
 struct App {
+    /// The window's context, for the exit hook's last placement write.
+    ctx: egui::Context,
     app: SheetApp,
     windows: DocWindows,
     #[cfg(target_os = "macos")]
@@ -145,6 +147,8 @@ impl eframe::App for App {
     fn on_exit(&mut self) {
         print::finish_pending_jobs();
         save_prefs(&self.app);
+        // The window's last place reaches the file before the process ends.
+        sheetswaraq_ui_egui::framework::finish_placement_writes(&self.ctx);
         if self.app.restart_for_update {
             let _ = waraq_update_notice::hand_to_hub(self.update_bar.config());
         }
@@ -718,6 +722,12 @@ fn main() -> eframe::Result<()> {
         viewport = viewport.with_icon(i);
     }
     let window_builder = viewport.clone();
+    // The main window opens where it was last (the shared placement file in the settings folder, as in Write and
+    // Slides); once it exists, a place on a monitor that is gone moves onto a visible one.
+    let placement = sheetswaraq_ui_egui::framework::placement_store(config_dir().filter(|_| prefs_enabled()).as_deref());
+    let saved_root = sheetswaraq_ui_egui::framework::saved_root(&placement);
+    let opened_at = sheetswaraq_ui_egui::framework::root_placement(saved_root.as_ref(), &[]);
+    let viewport = sheetswaraq_ui_egui::framework::with_placement(viewport, &opened_at);
     let options = eframe::NativeOptions { viewport, ..Default::default() };
     #[cfg(target_os = "macos")]
     let mut options = options;
@@ -753,7 +763,13 @@ fn main() -> eframe::Result<()> {
                 let Some(mut app) = pending.take() else {
                     return Err("the app was already created".into());
                 };
-                sheetswaraq_ui_egui::framework::install(&cc.egui_ctx)?;
+                sheetswaraq_ui_egui::framework::install(&cc.egui_ctx, std::sync::Arc::clone(&placement))?;
+                sheetswaraq_ui_egui::framework::fit_root_to_monitors(
+                    &cc.egui_ctx,
+                    &*waraq_ui::shell::embed::listed_monitors(cc),
+                    saved_root.as_ref(),
+                    &opened_at,
+                );
                 SheetApp::setup_context_for_language(&cc.egui_ctx, app.ui.dark, app.ui.language);
                 if let Some(control) = control.take() {
                     let host = waraq_ui::runtime::windows::WindowHost::of(&cc.egui_ctx);
@@ -773,6 +789,7 @@ fn main() -> eframe::Result<()> {
                 app.gate = Some(gate);
                 let windows = DocWindows::new(&mut app, window_builder.clone(), DocWindows::platform_quits_with_last_window());
                 Ok(Box::new(App {
+                    ctx: cc.egui_ctx.clone(),
                     app,
                     windows,
                     #[cfg(target_os = "macos")]

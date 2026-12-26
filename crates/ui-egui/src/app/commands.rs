@@ -96,7 +96,8 @@ impl SheetApp {
     pub(super) fn run_command(&mut self, id: &str, params: Json) -> Result<Json, String> {
         if self.lock_refuses(id) {
             self.explain_refusal(id);
-            return Err("The plan has ended: sign in or renew to edit and save.".into());
+            // In the interface language, as the read-only banner above it.
+            return Err(self.ui.language.tr("The plan has ended: sign in or renew to edit and save.").to_string());
         }
         let switches_window = id.starts_with("window.")
             || matches!(id, "view.newWindow" | "view.hideWindow" | "view.unhideWindow")

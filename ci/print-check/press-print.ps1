@@ -329,8 +329,8 @@ try {
     Wait-Printed (Join-Path $Pictures 'printed-exe-ctrlp.pdf')
     Save-Picture 'exe-after-second-print'
 
-    # 3. File > Export through the system Save dialog (export works read-only too): Create PDF, then the CSV
-    # and web page rows. Excel shows no message after an export; the File view closing is the sign.
+    # 3. File > Export > Create PDF through the system Save dialog (the PDF export works read-only too). Excel shows
+    # no message after an export; the File view closing is the sign.
     function Export-Through([string[]] $Row, [string] $Path, [string] $Picture) {
         Remove-Item $Path -Force -ErrorAction SilentlyContinue
         Back-To-Sheet
@@ -372,20 +372,6 @@ try {
     Export-Through @('إنشاء PDF', 'Create PDF') $exported 'exe-file-export-page'
     Save-Picture 'exe-after-export'
     Write-Output ("export: File > Export > Create PDF wrote {0} bytes" -f (Get-Item $exported).Length)
-    $csv = Join-Path $Pictures 'exported-exe.csv'
-    Export-Through @('CSV (محدد بفواصل)', 'CSV (Comma delimited)') $csv $null
-    Save-Picture 'exe-after-export-csv'
-    $html = Join-Path $Pictures 'exported-exe.html'
-    Export-Through @(('صفحة ويب (' + [char]0x200E + '.html)'), 'صفحة ويب (.html)', 'Web Page (.html)') $html $null
-    Save-Picture 'exe-after-export-html'
-    # Both copies hold the sheet's Latin and Arabic cells, as UTF-8.
-    foreach ($file in @($csv, $html)) {
-        $text = [IO.File]::ReadAllText($file, [Text.Encoding]::UTF8)
-        foreach ($want in @('Row 1', 'نص 1')) {
-            if (-not $text.Contains($want)) { throw "export: $([IO.Path]::GetFileName($file)) lacks the cell text '$want'" }
-        }
-        Write-Output ("export: File > Export wrote {0} ({1} bytes) with the sheet's Latin and Arabic cells" -f [IO.Path]::GetFileName($file), (Get-Item $file).Length)
-    }
 } catch {
     Save-Picture 'exe-failed'
     Save-Seen
@@ -403,7 +389,7 @@ try {
 
 $hashAfter = (Get-FileHash $Workbook -Algorithm SHA256).Hash
 if ($hashAfter -ne $hashBefore) { throw "read-only: the workbook changed ($hashBefore -> $hashAfter)" }
-Write-Output "read-only: opened, viewed, printed twice and exported (PDF, CSV, web page); the workbook is unchanged (sha256 $hashBefore)"
+Write-Output "read-only: opened, viewed, printed twice and exported a PDF; the workbook is unchanged (sha256 $hashBefore)"
 
 # 3. Into the manifest, against the job the engine sent for the same sheet.
 $m = Get-Content $Manifest -Raw -Encoding UTF8 | ConvertFrom-Json

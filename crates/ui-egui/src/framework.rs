@@ -9,7 +9,11 @@
 //! events in egui's input for SheetsWaraq's shortcuts. A grid that holds egui focus keeps Escape and the clipboard
 //! events in egui as one of SheetsWaraq's own widgets does.
 
-use std::sync::{Arc, OnceLock};
+use std::sync::{Arc, Mutex, OnceLock};
+
+use waraq_behavior::Monitor;
+use waraq_behavior::placement::{Defaults, Placement, place};
+use waraq_window::restore::Store;
 
 use waraq_host::target::ShellInfo;
 use waraq_host::{AppInfo, Host};
@@ -59,23 +63,98 @@ fn open_link(url: &str) -> Result<(), String> {
     Ok(())
 }
 
-fn install_with(ctx: &egui::Context, shell: ShellInfo, windows: Arc<dyn WindowSystem>) -> Result<(), String> {
-    let spec = waraq_ui::InstallSpec::new(shell, windows).app_id(APP_ID).open_links(open_link);
+fn install_with(
+    ctx: &egui::Context,
+    shell: ShellInfo,
+    windows: Arc<dyn WindowSystem>,
+    placement: Option<Arc<Mutex<Store>>>,
+) -> Result<(), String> {
+    let mut spec = waraq_ui::InstallSpec::new(shell, windows).app_id(APP_ID).open_links(open_link);
+    if let Some(store) = placement {
+        spec = spec.placement(store);
+    }
     embed::install(ctx, spec, &ui_fonts()).map(drop).map_err(|error| format!("the UI runtime could not be installed: {error}"))
 }
 
 /// Installs the runtime on the desktop window's context, once, before the first pass. SheetsWaraq draws its own title
 /// bar (and, where the desktop leaves the frame to the app, its own window buttons), so no frame decision is handed
 /// over and the runtime answers no hit test of the window.
+/// The root window's place is kept in `placement` ([`placement_store`]); the runtime records it as the window moves.
 #[cfg(not(target_arch = "wasm32"))]
-pub fn install(ctx: &egui::Context) -> Result<(), String> {
+pub fn install(ctx: &egui::Context, placement: Arc<Mutex<Store>>) -> Result<(), String> {
     let shell = ShellInfo::default().backend(waraq_host::target::Backend::from_env());
-    install_with(ctx, shell, Arc::new(waraq_window::system::SystemWindows))
+    install_with(ctx, shell, Arc::new(waraq_window::system::SystemWindows), Some(placement))
+}
+
+/// The window's size before anything is saved, and the least it can be.
+fn root_defaults() -> Defaults {
+    Defaults::new([1440.0, 900.0], [640.0, 420.0])
+}
+
+/// Where the main window's place is kept: the shared placement file in the settings folder `dir`, as Write and Slides
+/// keep theirs; in memory when no settings are kept (`dir` is `None`).
+pub fn placement_store(dir: Option<&std::path::Path>) -> Arc<Mutex<Store>> {
+    let store = dir.map_or_else(Store::in_memory, |dir| Store::at(&dir.join(waraq_window::restore::FILE_NAME)));
+    Arc::new(Mutex::new(store))
+}
+
+/// The main window's saved place, if any.
+pub fn saved_root(store: &Mutex<Store>) -> Option<Placement> {
+    store.lock().unwrap_or_else(std::sync::PoisonError::into_inner).get(waraq_window::restore::MAIN)
+}
+
+/// Where the main window opens: the saved place checked against `monitors` (one on a monitor that is gone comes back
+/// on a visible one), else the default size. Before the window exists no monitor is known and the saved place is
+/// kept as it was.
+pub fn root_placement(saved: Option<&Placement>, monitors: &[Monitor]) -> Placement {
+    place(saved, monitors, None, &root_defaults())
+}
+
+/// `builder` opening at `placed`.
+pub fn with_placement(builder: egui::ViewportBuilder, placed: &Placement) -> egui::ViewportBuilder {
+    let mut builder = builder.with_inner_size(placed.normal.size).with_maximized(placed.maximized);
+    if let Some([x, y]) = placed.position_px {
+        let scale = placed.scale.max(f32::EPSILON);
+        builder = builder.with_position(egui::pos2(x as f32 / scale, y as f32 / scale));
+    }
+    builder
+}
+
+/// What moves a main window opened at `opened` to `placed`: nothing when they are the same place.
+pub fn move_commands(opened: &Placement, placed: &Placement) -> Vec<egui::ViewportCommand> {
+    let mut commands = Vec::new();
+    let scale = placed.scale.max(f32::EPSILON);
+    if placed.position_px != opened.position_px
+        && let Some([x, y]) = placed.position_px
+    {
+        commands.push(egui::ViewportCommand::OuterPosition(egui::pos2(x as f32 / scale, y as f32 / scale)));
+    }
+    if placed.normal.size != opened.normal.size && !placed.maximized {
+        commands.push(egui::ViewportCommand::InnerSize(egui::vec2(placed.normal.size[0], placed.normal.size[1])));
+    }
+    commands
+}
+
+/// Once the window exists: moves the main window from `opened` onto the monitors `system` lists, when its saved place
+/// was on a monitor that is no longer there.
+pub fn fit_root_to_monitors(ctx: &egui::Context, system: &dyn WindowSystem, saved: Option<&Placement>, opened: &Placement) {
+    let monitors = system.monitors();
+    if monitors.is_empty() {
+        return;
+    }
+    for command in move_commands(opened, &root_placement(saved, &monitors)) {
+        ctx.send_viewport_cmd(command);
+    }
+}
+
+/// From the exit hook: writes the main window's last place to the file before the process ends.
+pub fn finish_placement_writes(ctx: &egui::Context) {
+    waraq_ui::runtime::windows::finish_placement_writes(ctx);
 }
 
 /// Installs the runtime on a context with no native window of its own: the browser build's canvas and test windows.
 pub fn install_headless(ctx: &egui::Context) {
-    if let Err(error) = install_with(ctx, ShellInfo::default(), Arc::new(waraq_window::system::NoWindows)) {
+    if let Err(error) = install_with(ctx, ShellInfo::default(), Arc::new(waraq_window::system::NoWindows), None) {
         log::warn!("{error}");
     }
 }
@@ -193,6 +272,42 @@ mod tests {
     use egui_kittest::kittest::Queryable as _;
 
     use super::*;
+
+    #[test]
+    fn a_place_set_just_before_the_exit_is_in_the_file_afterwards() {
+        let dir = std::env::temp_dir().join(format!("sheetswaraq-placement-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        let store = placement_store(Some(&dir));
+        let ctx = egui::Context::default();
+        install_with(&ctx, ShellInfo::default(), Arc::new(waraq_window::system::NoWindows), Some(Arc::clone(&store))).unwrap();
+        let mut moved = Placement::new([1100.0, 720.0], 1.0);
+        moved.position_px = Some([140, 90]);
+        store.lock().unwrap().set(waraq_window::restore::MAIN, &moved);
+        finish_placement_writes(&ctx);
+        let read = saved_root(&placement_store(Some(&dir))).expect("the main window's place is in the file");
+        assert_eq!((read.normal.size, read.position_px), (moved.normal.size, moved.position_px));
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn a_place_on_a_monitor_that_is_gone_opens_on_the_visible_one() {
+        use waraq_behavior::MonitorKey;
+        let mut saved = Placement::new([1100.0, 720.0], 1.0);
+        // On a second monitor right of the main one, which is no longer connected.
+        saved.position_px = Some([2400, 200]);
+        saved.monitor = Some(MonitorKey::new("SECOND", [1920, 1080]));
+        let visible = Monitor::new(MonitorKey::new("MAIN", [1920, 1080]), [0, 0], [1920, 1080], 1.0);
+        let opened = root_placement(Some(&saved), &[]);
+        assert_eq!(opened.position_px, saved.position_px, "before the window exists the saved place is kept");
+        let placed = root_placement(Some(&saved), &[visible]);
+        let [x, y] = placed.position_px.expect("a place on the visible monitor");
+        let [w, h] = placed.normal.size;
+        assert!(x >= 0 && y >= 0 && x as f32 + w <= 1920.0 && y as f32 + h <= 1080.0, "{placed:?} is on the visible monitor");
+        let commands = move_commands(&opened, &placed);
+        assert!(commands.iter().any(|c| matches!(c, egui::ViewportCommand::OuterPosition(_))), "the open window is moved there: {commands:?}");
+        assert!(move_commands(&placed, &placed).is_empty(), "a window already in place is not moved");
+    }
 
     #[test]
     fn startup_release_notes_open_through_the_host() {
